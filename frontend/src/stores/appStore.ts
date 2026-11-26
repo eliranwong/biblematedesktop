@@ -16,6 +16,7 @@ export interface TabItem {
 export const useAppStore = defineStore('app', {
   state: () => ({
     ready: false,
+    mediaBaseURL: '',
     settings: {} as Record<string, any>,
     resources: {
       bibles: [] as string[],
@@ -76,13 +77,15 @@ export const useAppStore = defineStore('app', {
 
   actions: {
     async init() {
-      const [settings, resources, translations, booksData, palette] = await Promise.all([
+      const [mediaBaseURL, settings, resources, translations, booksData, palette] = await Promise.all([
+        callGo<string>('GetMediaBaseURL'),
         callGo('GetSettings'),
         callGo('GetResources'),
         callGo('GetTranslations'),
         callGo('GetBooksData'),
         callGo('GetHighlightPalette'),
       ])
+      this.mediaBaseURL = mediaBaseURL || ''
       this.settings = settings
       this.resources = resources
       this.translations = translations
@@ -187,6 +190,19 @@ export const useAppStore = defineStore('app', {
         }
       }
       if (this.settings.layout === 3) this.settings.layout = 2
+      if (this.syncScrollEnabled) {
+        const t2Idx = this.area2Tabs.findIndex((t) => t.id === this.activeArea2Tab)
+        if (t2Idx >= 0) {
+          const t2 = this.area2Tabs[t2Idx]
+          const syncable = ['Bible', 'ORB', 'OIB', 'OPB', 'ODB', 'OLB', 'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'CompareChapter', 'MultiTool', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Notes']
+          if (syncable.includes(t2.title)) {
+            const newLabel = ['Bible', 'ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(t2.title)
+              ? `${t2.bible || 'KJV'} ${this.bookName(b)} ${c}`
+              : t2.label
+            this.area2Tabs[t2Idx] = { ...t2, b, c, v, label: newLabel }
+          }
+        }
+      }
       this.recordHistory(b, c, v, bible)
       this.saveSettings()
     },

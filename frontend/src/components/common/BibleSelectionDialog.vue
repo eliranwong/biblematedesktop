@@ -4,6 +4,17 @@
       <q-card-section class="row items-center q-pb-none">
         <div class="text-h6">{{ store.t('Bible') }}</div>
         <q-space />
+        <q-btn-toggle
+          v-model="store.bibleSelectTargetArea"
+          dense
+          no-caps
+          toggle-color="primary"
+          :options="[
+            { label: 'Area 1', value: 1 },
+            { label: 'Area 2', value: 2 },
+          ]"
+          class="q-mr-sm"
+        />
         <q-btn icon="close" flat round dense v-close-popup />
       </q-card-section>
 

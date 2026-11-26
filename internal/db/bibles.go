@@ -143,44 +143,89 @@ func GetBibleVerseList(dbPath string, b, c int) ([]int, error) {
 
 var (
 	refDetectRe   = regexp.MustCompile(` [0-9]+?[:：][0-9]`)
-	transTagRe    = regexp.MustCompile(`<trans></trans>`)
-	clauseSlotRe  = regexp.MustCompile(`id="c(\d+)"`)
+	clBlockRe     = regexp.MustCompile(`(?s)<cl[^>]*>.*?</cl>`)
+	otClauseIDRe  = regexp.MustCompile(`class="[^"]*\bch(\d+)\b`)
+	ntClauseIDRe  = regexp.MustCompile(`<cl id="c(\d+)"`)
+	odbClauseIDRe = regexp.MustCompile(`(?:id="c(\d+)"|cl\('(\d+)'\)|class="[^"]*\bch(\d+)\b)`)
 )
+
+func loadClauseMap(clauseDBPath string, b, c int) map[string]string {
+	out := map[string]string{}
+	if clauseDBPath == "" {
+		return out
+	}
+	conn, err := OpenReadOnly(clauseDBPath)
+	if err != nil {
+		return out
+	}
+	rows, err := conn.Query("SELECT ClauseID, Translation FROM clauses WHERE Book=? AND Chapter=?", b, c)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int
+		var tr string
+		if err := rows.Scan(&cid, &tr); err == nil {
+			out[fmt.Sprintf("%d", cid)] = tr
+		}
+	}
+	return out
+}
 
 // InjectOriginalDiscourseClauses fills <trans></trans> in ODB.bible with clauses from *.clause DBs.
 func InjectOriginalDiscourseClauses(content, clauseDBPath string, b, c int) string {
 	if clauseDBPath == "" || !strings.Contains(content, "<trans></trans>") {
 		return content
 	}
-	conn, err := OpenReadOnly(clauseDBPath)
-	if err != nil {
+	clauseMap := loadClauseMap(clauseDBPath, b, c)
+	if len(clauseMap) == 0 {
 		return content
 	}
-	rows, err := conn.Query("SELECT ClauseID, Translation FROM clauses WHERE Book=? AND Chapter=?", b, c)
-	if err != nil {
-		return content
-	}
-	defer rows.Close()
-	clauseMap := map[string]string{}
-	for rows.Next() {
-		var cid int
-		var tr string
-		if err := rows.Scan(&cid, &tr); err == nil {
-			clauseMap[fmt.Sprintf("%d", cid)] = tr
-		}
-	}
-	// Replace each clause's <trans></trans> if followed or preceded by clause id
 	lines := strings.Split(content, "\n")
 	for i, line := range lines {
 		if strings.Contains(line, "<trans></trans>") {
-			if m := clauseSlotRe.FindStringSubmatch(line); len(m) > 1 {
-				if tr, ok := clauseMap[m[1]]; ok {
+			if m := odbClauseIDRe.FindStringSubmatch(line); len(m) > 1 {
+				cid := m[1]
+				if cid == "" {
+					cid = m[2]
+				}
+				if cid == "" {
+					cid = m[3]
+				}
+				if tr, ok := clauseMap[cid]; ok {
 					lines[i] = strings.Replace(line, "<trans></trans>", "<trans>"+tr+"</trans>", 1)
 				}
 			}
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// InjectOriginalParallelClauses fills <trans1></trans1><trans2></trans2> in OPB.bible.
+func InjectOriginalParallelClauses(content, clauseDB1, clauseDB2 string, b, c int) string {
+	if !strings.Contains(content, "<trans1></trans1><trans2></trans2>") {
+		return content
+	}
+	m1 := loadClauseMap(clauseDB1, b, c)
+	m2 := m1
+	if clauseDB2 != clauseDB1 {
+		m2 = loadClauseMap(clauseDB2, b, c)
+	}
+	cidRe := ntClauseIDRe
+	if b < 40 {
+		cidRe = otClauseIDRe
+	}
+	return clBlockRe.ReplaceAllStringFunc(content, func(block string) string {
+		m := cidRe.FindStringSubmatch(block)
+		if len(m) < 2 {
+			return block
+		}
+		cid := m[1]
+		t1 := m1[cid]
+		t2 := m2[cid]
+		return strings.ReplaceAll(block, "<trans1></trans1><trans2></trans2>", fmt.Sprintf("<trans1>%s</trans1><trans2>%s</trans2>", t1, t2))
+	})
 }
 
 // SearchBibleContent searches or retrieves verses across one or more Bible DB paths.

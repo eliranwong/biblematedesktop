@@ -382,20 +382,151 @@ func AvailableWorkspaceBackends(workspaceDir string) map[string]string {
 	return out
 }
 
-// RunWorkspaceCLI delegates a prompt to an installed agentic CLI (agy, claude, codex, grok).
-func RunWorkspaceCLI(ctx context.Context, workspaceDir, backend, prompt string) (string, error) {
+// StreamWorkspaceCLI runs an installed agentic CLI (agy, claude, codex, grok) and streams parsed events.
+func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, backend, prompt string, onEvent func(kind, content string)) error {
+	c.Cancel()
+	ctx, cancel := context.WithCancel(parentCtx)
+	c.mu.Lock()
+	c.cancel = cancel
+	c.mu.Unlock()
+	defer c.Cancel()
+
 	var cmd *exec.Cmd
 	switch backend {
 	case "claude":
-		cmd = exec.CommandContext(ctx, "claude", "-p", prompt)
+		cmd = exec.CommandContext(ctx, "claude", "-p", "--output-format", "stream-json", "--verbose", prompt)
 	case "codex":
-		cmd = exec.CommandContext(ctx, "codex", "exec", "--skip-git-repo-check", prompt)
+		cmd = exec.CommandContext(ctx, "codex", "exec", "--skip-git-repo-check", "--json", prompt)
 	case "grok":
 		cmd = exec.CommandContext(ctx, "grok", "-p", prompt)
 	default:
-		cmd = exec.CommandContext(ctx, "agy", "-p", prompt)
+		cmd = exec.CommandContext(ctx, "agy", "-p", "--output-format", "stream-json", prompt)
 	}
 	cmd.Dir = workspaceDir
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	stderr, _ := cmd.StderrPipe()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+
+	if stderr != nil {
+		go func() {
+			sc := bufio.NewScanner(stderr)
+			for sc.Scan() {
+				line := strings.TrimSpace(sc.Text())
+				if line != "" {
+					onEvent("thinking", line+"\n")
+				}
+			}
+		}()
+	}
+
+	scanner := bufio.NewScanner(stdout)
+	scanner.Buffer(make([]byte, 0, 128*1024), 4*1024*1024)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		if !strings.HasPrefix(line, "{") {
+			onEvent("text", line+"\n")
+			continue
+		}
+		var obj map[string]any
+		if json.Unmarshal([]byte(line), &obj) != nil {
+			onEvent("text", line+"\n")
+			continue
+		}
+		parseStreamJSONEvent(obj, onEvent)
+	}
+	return cmd.Wait()
+}
+
+func parseStreamJSONEvent(obj map[string]any, onEvent func(kind, content string)) {
+	// Direct thinking / thought fields
+	if th, ok := obj["thinking"].(string); ok && th != "" {
+		onEvent("thinking", th+"\n\n")
+	}
+	if th, ok := obj["thought"].(string); ok && th != "" {
+		onEvent("thinking", th+"\n\n")
+	}
+
+	// Claude / Agy stream-json assistant or delta messages
+	evType, _ := obj["type"].(string)
+	if evType == "assistant" {
+		if msg, ok := obj["message"].(map[string]any); ok {
+			if parts, ok := msg["content"].([]any); ok {
+				for _, p := range parts {
+					pm, _ := p.(map[string]any)
+					pt, _ := pm["type"].(string)
+					switch pt {
+					case "thinking":
+						if t, _ := pm["thinking"].(string); t != "" {
+							onEvent("thinking", t+"\n\n")
+						}
+					case "tool_use":
+						name, _ := pm["name"].(string)
+						onEvent("tool", fmt.Sprintf("Using tool: %s", name))
+					case "text":
+						if t, _ := pm["text"].(string); t != "" {
+							onEvent("text", t)
+						}
+					}
+				}
+				return
+			}
+		}
+	}
+
+	if evType == "content_block_delta" {
+		if delta, ok := obj["delta"].(map[string]any); ok {
+			dt, _ := delta["type"].(string)
+			if dt == "thinking_delta" {
+				if t, _ := delta["thinking"].(string); t != "" {
+					onEvent("thinking", t)
+				}
+				return
+			}
+			if dt == "text_delta" {
+				if t, _ := delta["text"].(string); t != "" {
+					onEvent("text", t)
+				}
+				return
+			}
+		}
+	}
+
+	if evType == "result" {
+		if res, ok := obj["result"].(string); ok && res != "" {
+			onEvent("replace_text", res)
+			return
+		}
+	}
+
+	// Codex JSON events
+	if item, ok := obj["item"].(map[string]any); ok {
+		it, _ := item["type"].(string)
+		if it == "reasoning" {
+			if t, _ := item["text"].(string); t != "" {
+				onEvent("thinking", t+"\n\n")
+			}
+			return
+		}
+		if it == "agent_message" {
+			if t, _ := item["text"].(string); t != "" {
+				onEvent("text", t+"\n")
+			}
+			return
+		}
+	}
+
+	if t, ok := obj["text"].(string); ok && t != "" {
+		onEvent("text", t)
+	} else if c, ok := obj["content"].(string); ok && c != "" {
+		onEvent("text", c)
+	}
 }

@@ -5,10 +5,20 @@
       <q-input v-if="tab.title === 'Chronology'" v-model="filter" dense outlined placeholder="Filter events..." @keyup.enter="load" />
       <q-select v-if="tab.title === 'Books'" v-model="selectedBook" :options="store.resources.books" dense outlined style="min-width: 200px" @update:model-value="loadBookChapters" />
       <q-select v-if="tab.title === 'Books' && bookChapters.length" v-model="selectedChapter" :options="bookChapters" dense outlined style="min-width: 180px" @update:model-value="loadBookContent" />
-      <q-select v-if="tab.title === 'Audio'" v-model="selectedAudio" :options="store.resources.audio" dense outlined style="min-width: 120px" @update:model-value="load" />
-      <q-select v-if="tab.title === 'Podcast'" v-model="selectedPodcast" :options="store.resources.podcasts" dense outlined style="min-width: 160px" @update:model-value="load" />
+      <q-select v-if="tab.title === 'Audio'" v-model="selectedAudio" :options="audioVersions" dense outlined style="min-width: 120px" @update:model-value="load" />
       <q-space />
-      <q-badge v-if="['Indexes', 'Summary', 'Analysis', 'Audio'].includes(tab.title)" color="primary">{{ store.bookName(tab.b) }} {{ tab.c }}:{{ tab.v }}</q-badge>
+      <q-badge v-if="['Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast'].includes(tab.title)" color="primary">
+        {{ store.bookName(tab.b) }} {{ tab.c }}:{{ tab.v }}
+      </q-badge>
+    </div>
+
+    <!-- Audio / Podcast Player Bar -->
+    <div v-if="(tab.title === 'Audio' || tab.title === 'Podcast') && tracks.length > 0" class="row items-center q-gutter-sm q-px-md q-py-sm" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+      <div class="text-subtitle2 text-secondary" style="min-width: 120px">
+        {{ currentTrackIndex >= 0 ? tracks[currentTrackIndex]?.label : `${store.bookName(tab.b)} ${tab.c}` }}
+      </div>
+      <audio ref="audioPlayerEl" controls class="col" :src="currentTrackURL" @ended="onTrackEnded" />
+      <q-toggle v-model="loopMedia" dense :label="store.t('Loop')" />
     </div>
 
     <q-scroll-area class="col q-pa-md">
@@ -30,7 +40,7 @@
       <div v-else-if="tab.title === 'Timelines'" class="q-gutter-md">
         <q-card v-for="(pair, key) in timelines" :key="key" flat bordered>
           <q-card-section class="text-subtitle2">{{ pair[0] }}</q-card-section>
-          <img :src="`/timelines/${pair[1]}`" style="max-width: 100%; height: auto;" />
+          <img :src="`${store.mediaBaseURL}/timelines/${pair[1]}`" style="max-width: 100%; height: auto;" />
         </q-card>
       </div>
 
@@ -68,25 +78,44 @@
       <!-- Summary / Analysis -->
       <div v-else-if="tab.title === 'Summary' || tab.title === 'Analysis'" v-html="htmlContent" />
 
-      <!-- Audio / Podcast -->
-      <div v-else-if="tab.title === 'Audio' || tab.title === 'Podcast'" class="q-gutter-sm">
-        <q-card v-for="(src, idx) in mediaFiles" :key="idx" flat bordered>
-          <q-card-section class="row items-center q-py-xs">
-            <div class="col text-caption">{{ src.split('/').pop() }}</div>
-            <audio controls :src="src" style="height: 36px" />
-          </q-card-section>
-        </q-card>
-        <div v-if="mediaFiles.length === 0" class="text-grey">No audio files found for this selection.</div>
+      <!-- Audio / Podcast Track List -->
+      <div v-else-if="tab.title === 'Audio' || tab.title === 'Podcast'">
+        <q-list v-if="tracks.length > 0" bordered separator>
+          <q-item
+            v-for="(trk, idx) in tracks"
+            :key="idx"
+            clickable
+            :active="currentTrackIndex === idx"
+            active-class="bg-primary text-white"
+            @click="toggleTrack(idx)"
+          >
+            <q-item-section avatar>
+              <q-btn flat round dense :icon="currentTrackIndex === idx && isPlaying ? 'volume_up' : 'volume_off'" />
+            </q-item-section>
+            <q-item-section>
+              <div v-if="trk.text" v-html="`<vid>${trk.verse}</vid> ${trk.text}`" />
+              <div v-else>{{ trk.label }}</div>
+            </q-item-section>
+          </q-item>
+        </q-list>
+        <div v-else class="text-grey text-center q-pa-lg">No audio files found for this book/chapter.</div>
       </div>
     </q-scroll-area>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
+
+interface AudioTrack {
+  verse: number
+  label: string
+  text?: string
+  url: string
+}
 
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
@@ -99,9 +128,60 @@ const bookChapters = ref<string[]>([])
 const selectedChapter = ref('')
 const htmlContent = ref('')
 const indexes = ref<Record<string, string>>({})
-const selectedAudio = ref(store.resources.audio[0] || '')
-const selectedPodcast = ref(store.resources.podcasts[0] || '')
-const mediaFiles = ref<string[]>([])
+
+const audioVersions = computed(() => {
+  const list = [...(store.resources.audio || [])]
+  if (!list.includes('BHS5')) list.push('BHS5')
+  if (!list.includes('OGNT')) list.push('OGNT')
+  return list.sort()
+})
+const selectedAudio = ref(store.resources.audio[0] || 'NET')
+const tracks = ref<AudioTrack[]>([])
+const currentTrackIndex = ref(-1)
+const isPlaying = ref(false)
+const loopMedia = ref(true)
+const audioPlayerEl = ref<HTMLAudioElement | null>(null)
+
+const currentTrackURL = computed(() =>
+  currentTrackIndex.value >= 0 && currentTrackIndex.value < tracks.value.length
+    ? tracks.value[currentTrackIndex.value].url
+    : ''
+)
+
+async function playTrack(idx: number) {
+  if (idx < 0 || idx >= tracks.value.length) return
+  currentTrackIndex.value = idx
+  isPlaying.value = true
+  await nextTick()
+  if (audioPlayerEl.value) {
+    audioPlayerEl.value.load()
+    try {
+      await audioPlayerEl.value.play()
+    } catch {
+      // autoplay blocked or aborted
+    }
+  }
+}
+
+function toggleTrack(idx: number) {
+  if (currentTrackIndex.value === idx && isPlaying.value) {
+    audioPlayerEl.value?.pause()
+    isPlaying.value = false
+  } else {
+    playTrack(idx)
+  }
+}
+
+function onTrackEnded() {
+  const nextIdx = currentTrackIndex.value + 1
+  if (nextIdx < tracks.value.length) {
+    playTrack(nextIdx)
+  } else if (loopMedia.value && tracks.value.length > 0) {
+    playTrack(0)
+  } else {
+    isPlaying.value = false
+  }
+}
 
 async function loadBookChapters() {
   if (!selectedBook.value) return
@@ -145,10 +225,14 @@ async function load() {
       break
     }
     case 'Audio':
-      mediaFiles.value = (await callGo<string[]>('GetAudioFiles', selectedAudio.value, props.tab.b, props.tab.c)) || []
+      tracks.value = (await callGo<AudioTrack[]>('GetAudioFiles', selectedAudio.value, props.tab.b, props.tab.c)) || []
+      currentTrackIndex.value = tracks.value.length > 0 ? Math.min(Math.max(0, props.tab.v - 1), tracks.value.length - 1) : -1
+      isPlaying.value = false
       break
     case 'Podcast':
-      mediaFiles.value = (await callGo<string[]>('GetPodcastFiles', selectedPodcast.value)) || []
+      tracks.value = (await callGo<AudioTrack[]>('GetPodcastFilesByBook', props.tab.b)) || []
+      currentTrackIndex.value = tracks.value.length > 0 ? Math.min(Math.max(0, props.tab.c - 1), tracks.value.length - 1) : -1
+      isPlaying.value = false
       break
   }
 }

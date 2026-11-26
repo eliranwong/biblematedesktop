@@ -7,7 +7,19 @@
           BibleMate AI Desktop
         </q-toolbar-title>
 
-        <q-btn flat dense icon="menu_book" label="Bible" @click="openBiblePicker(1)" class="q-mr-xs" />
+        <q-btn flat dense icon="menu_book" label="Bible 1" @click="openBiblePicker(1)" class="q-mr-xs" />
+        <q-btn flat dense icon="vertical_split" label="Bible 2" @click="openBiblePicker(2)" class="q-mr-xs" />
+        <q-btn flat dense icon="compare" label="Compare" @click="store.openInArea2('CompareChapter', {}, false)" class="q-mr-xs" />
+        <q-btn
+          flat
+          dense
+          round
+          :icon="store.syncScrollEnabled ? 'sync' : 'sync_disabled'"
+          :color="store.syncScrollEnabled ? 'secondary' : 'grey-4'"
+          title="Sync Scrolling"
+          @click="toggleSyncScroll"
+          class="q-mr-xs"
+        />
         <q-btn-toggle
           :model-value="store.settings.layout || 2"
           dense
@@ -98,11 +110,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useAppStore } from './stores/appStore'
 import { setupGlobalBibleEvents } from './composables/useBibleEvents'
 import { initTooltipListeners } from './composables/useTooltip'
 import { initOriginalHighlightListeners } from './composables/useOriginalHighlight'
+import { setupSyncScrollForActiveTabs } from './composables/useSyncScroll'
 
 import LeftDrawer from './components/layout/LeftDrawer.vue'
 import BibleSelectionDialog from './components/common/BibleSelectionDialog.vue'
@@ -139,6 +152,15 @@ function toggleDark() {
   store.settings.dark_mode = !store.settings.dark_mode
   store.saveSettings()
 }
+
+function toggleSyncScroll() {
+  store.syncScrollEnabled = !store.syncScrollEnabled
+  setupSyncScrollForActiveTabs()
+}
+
+watch(() => [store.activeArea1Tab, store.activeArea2Tab], () => {
+  setupSyncScrollForActiveTabs()
+})
 
 function openBiblePicker(area: 1 | 2) {
   store.bibleSelectTargetArea = area

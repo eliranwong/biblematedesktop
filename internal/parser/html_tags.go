@@ -10,7 +10,8 @@ import (
 )
 
 var (
-	tagWordRe       = regexp.MustCompile(`(<(?:heb|grk|en|zh) id=")(.*?)"`)
+	tagWordRe       = regexp.MustCompile(`<(heb|grk|en|zh)\s+id="([^"]*)"([^>]*)>`)
+	classAttrRe     = regexp.MustCompile(`\bclass="([^"]*)"`)
 	bnSingleRe      = regexp.MustCompile(`<ref onclick='bn\(([0-9]+?),[ ]*?([0-9]+?),[ ]*?([0-9]+?),[ ]*?"(.*?)"\)'>`)
 	bnDoubleRe      = regexp.MustCompile(`<ref onclick="bn\(([0-9]+?),[ ]*?([0-9]+?),[ ]*?([0-9]+?),[ ]*?'(.*?)'\)">`)
 	lexSingleRe     = regexp.MustCompile(`<ref onclick='lex\("(.*?)"\)'>`)
@@ -29,7 +30,19 @@ func AddBibleWordTooltips(content, version string) string {
 	}
 	content = strings.ReplaceAll(content, "<br<", "<br><")
 	content = strings.ReplaceAll(content, "<heb> </heb>", "<heb>&nbsp;</heb>")
-	content = tagWordRe.ReplaceAllString(content, `$1$2" data-word="$2" class="tooltip-word"`)
+	content = tagWordRe.ReplaceAllStringFunc(content, func(m string) string {
+		sub := tagWordRe.FindStringSubmatch(m)
+		if len(sub) < 4 {
+			return m
+		}
+		tag, id, rest := sub[1], sub[2], sub[3]
+		if classAttrRe.MatchString(rest) {
+			rest = classAttrRe.ReplaceAllString(rest, `class="tooltip-word $1"`)
+		} else {
+			rest = ` class="tooltip-word"` + rest
+		}
+		return fmt.Sprintf(`<%s id="%s" data-word="%s"%s>`, tag, id, id, rest)
+	})
 
 	if strings.Contains(content, "<ref onclick='bn(") {
 		content = bnSingleRe.ReplaceAllString(content, fmt.Sprintf(`<ref data-word="bn,%s,$1,$2,$3,$4" class="tooltip-word">`, version))

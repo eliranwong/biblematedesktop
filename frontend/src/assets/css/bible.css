@@ -19,6 +19,9 @@
   --bm-sn-color: #8e44ad;
   --bm-tooltip-bg: #f7f5f5;
   --bm-tooltip-text: #111111;
+  --bm-clid-color: #641e16;
+  --bm-ckind-color: #00008b;
+  --bm-pfunc-color: #3498db;
 }
 
 body.body--dark {
@@ -28,26 +31,43 @@ body.body--dark {
   --bm-sn-color: #ca96e0;
   --bm-tooltip-bg: #1e1e1e;
   --bm-tooltip-text: #f5f5f5;
+  --bm-clid-color: #cfada9;
+  --bm-ckind-color: #f5e798;
+  --bm-pfunc-color: #7ce6d4;
 }
 
-heb {
+heb, bdbheb, bdbarc, hu {
   font-family: 'Ezra SIL', 'SBL Hebrew', serif;
-  font-size: 1.45em;
+  font-size: 1.55em;
   direction: rtl;
+  display: inline-block;
+  line-height: 1.35em;
   unicode-bidi: isolate;
-  line-height: 1.7;
+  cursor: pointer;
 }
 
-grk, kgrk {
-  font-family: 'KoineGreek', 'SBL Greek', 'Gentium Plus', serif;
-  font-size: 1.2em;
-  line-height: 1.5;
+grk, gu {
+  font-family: 'SBL Greek', 'Galatia SIL', 'Gentium Plus', 'Times New Roman', serif;
+  font-size: 1.35em;
+  direction: ltr;
+  display: inline-block;
+  line-height: 1.35em;
+  cursor: pointer;
+}
+
+kgrk {
+  font-family: 'KoineGreek', serif;
+  font-size: 1.35em;
+  direction: ltr;
+  display: inline-block;
+  line-height: 1.35em;
+  cursor: pointer;
 }
 
 verse {
   display: block;
-  margin-bottom: 12px;
-  line-height: 1.55;
+  margin-bottom: 14px;
+  line-height: 1.5;
 }
 
 vid {
@@ -70,7 +90,7 @@ ref:hover {
   text-decoration: underline;
 }
 
-.int {
+.int, div.bhp, div.bhw, div.w {
   display: inline-block;
   vertical-align: top;
   text-align: center;
@@ -82,18 +102,88 @@ ref:hover {
 }
 .int:hover {
   background-color: var(--bm-bg-hover);
+  border-color: #d6eaf8;
 }
 .int > *, .int > ref > * {
   line-height: 1.15;
   margin: 1px 0;
 }
 
-ntgloss, otgloss, inter, wgloss {
+div.bhc {
+  direction: rtl;
+  border: 1px solid #9b59b6;
+  border-radius: 5px;
+  padding: 2px 5px;
+  margin: 3px 0;
+}
+div.bhp { border: 1px solid gray; }
+div.bhw, div.vword, div.w, div.int { border: 1px solid #f5b041; }
+div.translation {
+  border: 1px solid #9b59b6;
+  border-radius: 5px;
+  padding: 2px 5px;
+  margin: 3px 0;
+}
+div.section, div.point {
+  display: block;
+  border: 1px solid green;
+  border-radius: 5px;
+  padding: 2px 5px;
+  margin: 5px 0;
+}
+div.remarks {
+  display: block;
+  border: 1px solid gray;
+  border-radius: 5px;
+  padding: 2px 5px;
+  margin: 5px 0;
+}
+div.bhs, div.hebch { direction: rtl; }
+div.bhsa {
+  direction: rtl;
+  border-right: 5px solid #f5b041;
+  margin: 0 5%;
+  padding: 5px 10px;
+}
+div.e {
+  border-left: 5px solid #f5b041;
+  margin: 0 5%;
+  padding: 5px 10px;
+}
+div.c {
+  vertical-align: top;
+  text-align: left;
+  border: 1px solid #9b59b6;
+  border-radius: 5px;
+  padding: 2px 5px;
+  margin: 3px 0;
+}
+div.p {
+  display: inline-block;
+  vertical-align: top;
+  text-align: left;
+  border: 1px solid gray;
+  border-radius: 5px;
+  padding: 2px 5px;
+  margin: 3px 0;
+}
+div.cltrans {
+  margin: 3px 10px;
+  display: block;
+  border: 1px solid var(--bm-ckind-color);
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+div.wrap { display: inline-block; }
+cl { display: table; }
+
+ntgloss, otgloss, inter, wgloss, hbint, gntint, gloss {
   direction: ltr;
   display: inline-block;
   font-size: 0.85em;
   color: var(--bm-gloss-color);
 }
+hbint, gntint, gloss { vertical-align: super; }
 
 wsbl, wphono {
   direction: ltr;
@@ -131,11 +221,28 @@ wtrans {
   color: #2980b9;
 }
 
+clid, morphCode, clinfo, subclinfo { color: var(--bm-clid-color); font-weight: bold; }
+subclinfo { font-size: 0.8rem; }
+mclid { color: var(--bm-clid-color); font-style: italic; }
+connector, cllevel { color: #9b59b6; }
+ckind, ctyp, crela, morphContent { color: var(--bm-ckind-color); display: inline-block; direction: ltr; }
+ptyp { text-decoration: underline; color: gray; }
+pfunction, funcinfo { color: var(--bm-pfunc-color); font-size: 0.9rem; }
+det { font-weight: bold; }
+undet { font-style: italic; }
+prela { display: none; }
+wordid { text-decoration: underline; font-size: 0.8rem; color: gray; }
+
+cit, clt, cst, cbhs, cbsb, cleb, trans, trans1, trans2 { display: block; }
+clt, cbsb, trans1, trans { color: var(--bm-pfunc-color); }
+cst, cleb, trans2 { color: var(--bm-ckind-color); }
+cbsb, cleb, trans1, trans2 { direction: ltr; }
+trans, trans1, trans2 { font-size: 1.15em; margin-top: 2px; }
+
 red, z { color: #ef4444; }
 blu { color: #3b82f6; font-size: 0.85em; }
 points { color: gray; font-weight: bold; font-size: 0.85em; }
 bb, hp { color: #a16207; font-weight: bold; }
-trans { display: block; color: #38bdf8; font-size: 0.92em; margin-top: 2px; }
 
 .tooltip-word {
   cursor: help;
@@ -162,4 +269,27 @@ trans { display: block; color: #38bdf8; font-size: 0.92em; margin-top: 2px; }
   background-color: rgba(34, 197, 94, 0.18);
   border-radius: 4px;
   transition: background-color 0.4s;
+}
+
+/* Ensure Quasar tab panels and scroll areas fill remaining flex height */
+html, body, #app, .q-layout, .q-page-container {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.q-tab-panels,
+.q-tab-panels > .q-panel-parent,
+.q-tab-panels .q-panel,
+.q-tab-panel {
+  height: 100%;
+  min-height: 0;
+}
+
+.q-scrollarea {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
 }

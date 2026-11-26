@@ -2,7 +2,21 @@
   <q-drawer v-model="store.leftDrawerOpen" side="left" bordered :width="260">
     <q-scroll-area class="fit">
       <q-list dense padding>
-        <q-item-label header class="text-weight-bold text-primary">{{ store.t('Bible') }}</q-item-label>
+        <div class="row items-center q-px-md q-pt-sm q-pb-xs">
+          <div class="text-caption text-weight-bold text-primary">{{ store.t('Bible') }}</div>
+          <q-space />
+          <q-btn-toggle
+            v-model="bibleTargetArea"
+            dense
+            size="xs"
+            no-caps
+            toggle-color="primary"
+            :options="[
+              { label: 'Area 1', value: 1 },
+              { label: 'Area 2', value: 2 },
+            ]"
+          />
+        </div>
         <q-item clickable v-for="mode in bibleModes" :key="mode.id" @click="openBibleMode(mode.id)">
           <q-item-section avatar><q-icon :name="mode.icon" size="xs" /></q-item-section>
           <q-item-section>{{ mode.label }}</q-item-section>
@@ -46,9 +60,11 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useAppStore } from '../../stores/appStore'
 
 const store = useAppStore()
+const bibleTargetArea = ref<1 | 2>(1)
 
 const bibleModes = [
   { id: 'Bible', label: 'Bible Translation', icon: 'menu_book' },
@@ -103,8 +119,19 @@ const aiTools = [
 
 function openBibleMode(mode: string) {
   const bcv = store.currentBCV
-  const bible = mode === 'Bible' ? store.settings.primary_bible || 'NET' : mode
-  store.openInArea1(bible, bcv.b, bcv.c, bcv.v, true)
+  const bible = mode === 'Bible' ? (bibleTargetArea.value === 2 ? store.settings.secondary_bible || 'KJV' : store.settings.primary_bible || 'NET') : mode
+  if (bibleTargetArea.value === 2) {
+    const title = ['ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(bible) ? bible : 'Bible'
+    store.openInArea2(title, {
+      bible,
+      b: bcv.b,
+      c: bcv.c,
+      v: bcv.v,
+      label: `${bible} ${store.bookName(bcv.b)} ${bcv.c}`,
+    }, true)
+  } else {
+    store.openInArea1(bible, bcv.b, bcv.c, bcv.v, true)
+  }
 }
 
 function openTool(id: string) {

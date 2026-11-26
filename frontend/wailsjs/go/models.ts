@@ -367,6 +367,29 @@ export namespace i18n {
 
 }
 
+export namespace main {
+	
+	export class AudioTrack {
+	    verse: number;
+	    label: string;
+	    text: string;
+	    url: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AudioTrack(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.verse = source["verse"];
+	        this.label = source["label"];
+	        this.text = source["text"];
+	        this.url = source["url"];
+	    }
+	}
+
+}
+
 export namespace mcp_tools {
 	
 	export class Data {

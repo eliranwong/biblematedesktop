@@ -118,6 +118,10 @@ export function GetMCPTools() {
   return window['go']['main']['App']['GetMCPTools']();
 }
 
+export function GetMediaBaseURL() {
+  return window['go']['main']['App']['GetMediaBaseURL']();
+}
+
 export function GetMorphology(arg1, arg2, arg3) {
   return window['go']['main']['App']['GetMorphology'](arg1, arg2, arg3);
 }
@@ -134,8 +138,8 @@ export function GetPeopleRelationships(arg1) {
   return window['go']['main']['App']['GetPeopleRelationships'](arg1);
 }
 
-export function GetPodcastFiles(arg1) {
-  return window['go']['main']['App']['GetPodcastFiles'](arg1);
+export function GetPodcastFilesByBook(arg1) {
+  return window['go']['main']['App']['GetPodcastFilesByBook'](arg1);
 }
 
 export function GetReadingPlan() {
@@ -190,10 +194,6 @@ export function RescanResources() {
   return window['go']['main']['App']['RescanResources']();
 }
 
-export function RunWorkspacePrompt(arg1, arg2) {
-  return window['go']['main']['App']['RunWorkspacePrompt'](arg1, arg2);
-}
-
 export function SaveNote(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SaveNote'](arg1, arg2, arg3, arg4);
 }
@@ -228,4 +228,8 @@ export function SearchLexiconTopics(arg1, arg2) {
 
 export function StreamAIChat(arg1, arg2) {
   return window['go']['main']['App']['StreamAIChat'](arg1, arg2);
+}
+
+export function StreamWorkspacePrompt(arg1, arg2, arg3) {
+  return window['go']['main']['App']['StreamWorkspacePrompt'](arg1, arg2, arg3);
 }

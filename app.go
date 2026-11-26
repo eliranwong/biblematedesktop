@@ -23,11 +23,12 @@ import (
 )
 
 type App struct {
-	ctx       context.Context
-	cfg       *config.Manager
-	apiEngine *api.Engine
-	notes     *notes.Store
-	aiClient  *ai.Client
+	ctx          context.Context
+	cfg          *config.Manager
+	apiEngine    *api.Engine
+	notes        *notes.Store
+	aiClient     *ai.Client
+	mediaBaseURL string
 }
 
 func NewApp() *App {
@@ -50,6 +51,10 @@ func (a *App) shutdown(ctx context.Context) {
 }
 
 // --- Settings & Resources ---
+
+func (a *App) GetMediaBaseURL() string {
+	return a.mediaBaseURL
+}
 
 func (a *App) GetSettings() config.UserSettings {
 	return a.cfg.GetSettings()
@@ -157,6 +162,15 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 			content = db.InjectOriginalDiscourseClauses(content, clausePath, b, c)
 		}
 	}
+	if bible == "OPB" && strings.Contains(content, "<trans1></trans1><trans2></trans2>") {
+		t1Mod, t2Mod := s.OpbOtTrans1, s.OpbOtTrans2
+		if b >= 40 {
+			t1Mod, t2Mod = s.OpbNtTrans1, s.OpbNtTrans2
+		}
+		p1 := a.cfg.GetClausePath(t1Mod, custom)
+		p2 := a.cfg.GetClausePath(t2Mod, custom)
+		content = db.InjectOriginalParallelClauses(content, p1, p2, b, c)
+	}
 	content = parser.AddBibleWordTooltips(content, bible)
 
 	palette := map[string][2]string{}
@@ -235,7 +249,12 @@ func (a *App) GetTooltipData(word string) *db.TooltipData {
 	for _, l := range a.cfg.GetLexiconList(custom) {
 		avail[l] = true
 	}
-	return db.GetTooltipData(word, hebPath, grkPath, s.HebrewLexicon, s.GreekLexicon, morphDB, bnPath, avail)
+	td := db.GetTooltipData(word, hebPath, grkPath, s.HebrewLexicon, s.GreekLexicon, morphDB, bnPath, avail)
+	if td != nil && a.mediaBaseURL != "" {
+		td.Description = strings.ReplaceAll(td.Description, `src="/bhs5_audio/`, fmt.Sprintf(`src="%s/bhs5_audio/`, a.mediaBaseURL))
+		td.Description = strings.ReplaceAll(td.Description, `src="/ognt_audio/`, fmt.Sprintf(`src="%s/ognt_audio/`, a.mediaBaseURL))
+	}
+	return td
 }
 
 // --- Study Tools & Reference Search ---
@@ -422,10 +441,29 @@ func (a *App) GetReadingPlan() map[string][]string {
 	return staticdata.Get().Readings
 }
 
-func (a *App) GetAudioFiles(version string, b, c int) []string {
-	dir := a.cfg.Audio[version]
-	if dir == "" {
-		dir = a.cfg.AudioCustom[version]
+type AudioTrack struct {
+	Verse int    `json:"verse"`
+	Label string `json:"label"`
+	Text  string `json:"text"`
+	URL   string `json:"url"`
+}
+
+func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
+	if version == "ORB" || version == "OIB" || version == "OPB" || version == "ODB" || version == "OLB" || version == "OHGB" || version == "OHGBi" {
+		if b < 40 {
+			version = "BHS5"
+		} else {
+			version = "OGNT"
+		}
+	}
+	var dir string
+	if version == "BHS5" || version == "OGNT" {
+		dir = filepath.Join(a.cfg.DataDir, "audio", "bibles", version, "default")
+	} else {
+		dir = a.cfg.Audio[version]
+		if dir == "" {
+			dir = a.cfg.AudioCustom[version]
+		}
 	}
 	if dir == "" {
 		return nil
@@ -435,33 +473,77 @@ func (a *App) GetAudioFiles(version string, b, c int) []string {
 	if err != nil {
 		return nil
 	}
-	var out []string
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".mp3") {
-			out = append(out, fmt.Sprintf("/audio/%s/%d_%d/%s", version, b, c, e.Name()))
+	verseTexts := map[int]string{}
+	if biblePath := a.cfg.GetBiblePath(version, a.cfg.IsCustomAuthorized()); biblePath != "" {
+		if rows, err := db.GetBibleChapterVerses(biblePath, b, c); err == nil {
+			for _, r := range rows {
+				verseTexts[r.Verse] = parser.AddBibleWordTooltips(r.Text, version)
+			}
 		}
 	}
-	sort.Strings(out)
+	var files []string
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".mp3") {
+			files = append(files, e.Name())
+		}
+	}
+	sort.Strings(files)
+	var out []AudioTrack
+	for idx, fn := range files {
+		out = append(out, AudioTrack{
+			Verse: idx + 1,
+			Label: fn,
+			Text:  verseTexts[idx+1],
+			URL:   fmt.Sprintf("%s/audio/%s/%d_%d/%s", a.mediaBaseURL, version, b, c, fn),
+		})
+	}
 	return out
 }
 
-func (a *App) GetPodcastFiles(folder string) []string {
-	dir := a.cfg.Podcasts[folder]
+func (a *App) GetPodcastFilesByBook(b int) []AudioTrack {
+	prefix := fmt.Sprintf("%02d_", b)
+	var folder string
+	var dir string
+	for k, v := range a.cfg.Podcasts {
+		if strings.HasPrefix(k, prefix) || strings.HasPrefix(k, fmt.Sprintf("%d_", b)) {
+			folder = k
+			dir = v
+			break
+		}
+	}
 	if dir == "" {
 		return nil
 	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, e := range entries {
-		lower := strings.ToLower(e.Name())
-		if !e.IsDir() && (strings.HasSuffix(lower, ".mp3") || strings.HasSuffix(lower, ".m4a") || strings.HasSuffix(lower, ".wav")) {
-			out = append(out, fmt.Sprintf("/podcast/%s/%s", folder, e.Name()))
+	var files []string
+	if m3u, err := filepath.Glob(filepath.Join(dir, "*.m3u")); err == nil && len(m3u) > 0 {
+		if raw, err := os.ReadFile(m3u[0]); err == nil {
+			for _, line := range strings.Split(string(raw), "\n") {
+				line = strings.TrimSpace(line)
+				if line != "" && !strings.HasPrefix(line, "#") {
+					files = append(files, line)
+				}
+			}
 		}
 	}
-	sort.Strings(out)
+	if len(files) == 0 {
+		if entries, err := os.ReadDir(dir); err == nil {
+			for _, e := range entries {
+				lower := strings.ToLower(e.Name())
+				if !e.IsDir() && (strings.HasSuffix(lower, ".mp3") || strings.HasSuffix(lower, ".m4a") || strings.HasSuffix(lower, ".wav")) {
+					files = append(files, e.Name())
+				}
+			}
+			sort.Strings(files)
+		}
+	}
+	var out []AudioTrack
+	for idx, fn := range files {
+		out = append(out, AudioTrack{
+			Verse: idx + 1,
+			Label: strings.TrimSuffix(strings.ReplaceAll(fn, "_", " "), filepath.Ext(fn)),
+			URL:   fmt.Sprintf("%s/podcast/%s/%s", a.mediaBaseURL, folder, fn),
+		})
+	}
 	return out
 }
 
@@ -584,8 +666,24 @@ func (a *App) GetWorkspaceBackends() map[string]string {
 	return ai.AvailableWorkspaceBackends(a.cfg.UserDir)
 }
 
-func (a *App) RunWorkspacePrompt(backend, prompt string) (string, error) {
-	return ai.RunWorkspaceCLI(a.ctx, a.cfg.UserDir, backend, prompt)
+func (a *App) StreamWorkspacePrompt(streamID, backend, prompt string) error {
+	err := a.aiClient.StreamWorkspaceCLI(a.ctx, a.cfg.UserDir, backend, prompt, func(kind, content string) {
+		runtime.EventsEmit(a.ctx, "workspace:event", map[string]string{
+			"id":      streamID,
+			"kind":    kind,
+			"content": content,
+		})
+	})
+	errStr := ""
+	if err != nil {
+		errStr = err.Error()
+	}
+	runtime.EventsEmit(a.ctx, "workspace:event", map[string]string{
+		"id":      streamID,
+		"kind":    "done",
+		"content": errStr,
+	})
+	return err
 }
 
 func (a *App) OpenExternalURL(url string) {

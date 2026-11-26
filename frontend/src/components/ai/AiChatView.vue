@@ -10,7 +10,7 @@
           { label: 'Chat', value: 'Chat' },
           { label: 'Partner', value: 'Partner' },
           { label: 'Agent', value: 'Agent' },
-          { label: 'Workspace', value: 'Workspace' },
+          { label: 'Studio', value: 'Workspace' },
         ]"
       />
       <q-select
@@ -29,9 +29,9 @@
     <q-scroll-area ref="scrollArea" class="col q-pa-md">
       <div v-if="messages.length === 0" class="text-center text-grey q-pa-xl">
         <q-icon name="smart_toy" size="48px" color="secondary" />
-        <div class="text-h6 q-mt-sm">BibleMate AI ({{ mode }})</div>
+        <div class="text-h6 q-mt-sm">BibleMate AI ({{ mode === 'Workspace' ? 'Studio' : mode }})</div>
         <div class="text-caption q-mt-xs">
-          Tip: Prefix with <code>@tool_name</code> or ask any Bible study question. Current verse: {{ store.bookName(tab.b) }} {{ tab.c }}:{{ tab.v }}
+          Current verse: {{ store.bookName(tab.b) }} {{ tab.c }}:{{ tab.v }}
         </div>
       </div>
 
@@ -43,7 +43,28 @@
           :text-color="m.role === 'user' ? 'white' : (store.settings.dark_mode ? 'white' : 'black')"
         >
           <div v-if="m.role === 'user'" style="white-space: pre-wrap">{{ m.content }}</div>
-          <div v-else v-html="renderMarkdown(m.content)" />
+          <div v-else>
+            <!-- Separated Reasoning / Thinking Panel -->
+            <q-expansion-item
+              v-if="m.thinking"
+              dense
+              icon="psychology"
+              label="Reasoning"
+              header-class="text-caption text-secondary text-weight-bold"
+              class="q-mb-sm bordered rounded-borders"
+              style="border: 1px solid rgba(199,194,121,0.35); border-radius: 6px;"
+            >
+              <div class="q-pa-sm text-caption" style="opacity: 0.9" v-html="renderMarkdown(m.thinking)" />
+            </q-expansion-item>
+
+            <!-- Tool activity status -->
+            <div v-if="m.toolStatus && streaming && idx === messages.length - 1" class="text-caption text-amber-4 q-mb-xs">
+              <q-spinner-dots size="14px" class="q-mr-xs" /> {{ m.toolStatus }}
+            </div>
+
+            <!-- Final Response -->
+            <div v-html="renderMarkdown(m.content)" />
+          </div>
         </q-chat-message>
       </div>
     </q-scroll-area>
@@ -56,7 +77,7 @@
         outlined
         dense
         class="col"
-        :placeholder="`Ask BibleMate AI (${mode})...`"
+        :placeholder="`Ask BibleMate AI (${mode === 'Workspace' ? 'Studio' : mode})...`"
         :disable="streaming"
         @keydown.ctrl.enter.prevent="send"
         @keydown.meta.enter.prevent="send"
@@ -74,22 +95,39 @@ import { marked } from 'marked'
 import { callGo, onGoEvent } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
 
+interface ChatMsg {
+  role: string
+  content: string
+  thinking?: string
+  toolStatus?: string
+}
+
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
 
 const mode = ref(props.tab.title === 'Partner' || props.tab.title === 'Agent' || props.tab.title === 'Workspace' ? props.tab.title : 'Chat')
 const input = ref(props.tab.query || '')
-const messages = ref<{ role: string; content: string }[]>([])
+const messages = ref<ChatMsg[]>([])
 const streaming = ref(false)
 const workspaceBackends = ref<Record<string, string>>({})
 const workspaceBackend = ref(store.settings.workspace_backend || 'agy')
 let currentStreamId = ''
+let rawBuffer = ''
 let offChunk: (() => void) | null = null
 let offDone: (() => void) | null = null
+let offWorkspace: (() => void) | null = null
 
 function renderMarkdown(md: string): string {
   return marked.parse(md || '') as string
+}
+
+function splitThinkTags(raw: string): { thinking: string; content: string } {
+  const match = raw.match(/<think>([\s\S]*?)(?:<\/think>|$)/)
+  if (!match) return { thinking: '', content: raw }
+  const thinking = match[1].trim()
+  const content = raw.replace(/<think>[\s\S]*?(?:<\/think>|$)/, '').trim()
+  return { thinking, content }
 }
 
 async function send() {
@@ -97,19 +135,18 @@ async function send() {
   if (!text || streaming.value) return
   input.value = ''
   messages.value.push({ role: 'user', content: text })
-  messages.value.push({ role: 'assistant', content: '' })
+  messages.value.push({ role: 'assistant', content: '', thinking: '', toolStatus: '' })
   const assistantIdx = messages.value.length - 1
   streaming.value = true
+  currentStreamId = `s_${Date.now()}`
+  rawBuffer = ''
 
   try {
     if (mode.value === 'Workspace') {
-      const res = await callGo<string>('RunWorkspacePrompt', workspaceBackend.value, text)
-      messages.value[assistantIdx].content = res || '(No output)'
-      streaming.value = false
+      await callGo('StreamWorkspacePrompt', currentStreamId, workspaceBackend.value, text)
       return
     }
 
-    currentStreamId = `s_${Date.now()}`
     const sysPrompt =
       mode.value === 'Agent'
         ? `You are BibleMate AI Autonomous Agent. Current active verse: ${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v}. Provide thorough biblical analysis with references.`
@@ -117,7 +154,10 @@ async function send() {
         ? `You are BibleMate AI Study Partner. Current active verse: ${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v}.`
         : `You are BibleMate AI, an assistant for Bible study. Current active verse: ${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v}.`
 
-    const payload = [{ role: 'system', content: sysPrompt }, ...messages.value.slice(0, -1)]
+    const payload = [
+      { role: 'system', content: sysPrompt },
+      ...messages.value.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
+    ]
     await callGo('StreamAIChat', currentStreamId, payload)
   } catch (err: any) {
     if (!messages.value[assistantIdx].content) {
@@ -146,12 +186,41 @@ onMounted(async () => {
   workspaceBackends.value = (await callGo<Record<string, string>>('GetWorkspaceBackends')) || {}
   offChunk = onGoEvent('ai:chunk', (data: any) => {
     if (data?.id === currentStreamId && messages.value.length > 0) {
-      messages.value[messages.value.length - 1].content += data.chunk || ''
+      rawBuffer += data.chunk || ''
+      const parsed = splitThinkTags(rawBuffer)
+      const last = messages.value[messages.value.length - 1]
+      last.thinking = parsed.thinking
+      last.content = parsed.content
     }
   })
   offDone = onGoEvent('ai:done', (data: any) => {
     if (data?.id === currentStreamId) {
       streaming.value = false
+    }
+  })
+  offWorkspace = onGoEvent('workspace:event', (data: any) => {
+    if (data?.id !== currentStreamId || messages.value.length === 0) return
+    const last = messages.value[messages.value.length - 1]
+    switch (data.kind) {
+      case 'thinking':
+        last.thinking = (last.thinking || '') + (data.content || '')
+        break
+      case 'tool':
+        last.toolStatus = data.content || ''
+        break
+      case 'text':
+        last.content += data.content || ''
+        break
+      case 'replace_text':
+        last.content = data.content || ''
+        break
+      case 'done':
+        last.toolStatus = ''
+        if (data.content && !last.content) {
+          last.content = `Error: ${data.content}`
+        }
+        streaming.value = false
+        break
     }
   })
   if (input.value) send()
@@ -160,6 +229,7 @@ onMounted(async () => {
 onUnmounted(() => {
   offChunk?.()
   offDone?.()
+  offWorkspace?.()
 })
 
 watch(() => props.tab.query, (q) => {

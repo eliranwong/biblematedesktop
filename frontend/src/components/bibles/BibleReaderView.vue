@@ -9,6 +9,16 @@
       @verse="onVerseSelect"
     >
       <template #actions>
+        <q-btn
+          v-if="area === 1"
+          flat
+          dense
+          round
+          icon="vertical_split"
+          size="sm"
+          title="Open Parallel Bible in Area 2"
+          @click="openParallelInArea2"
+        />
         <q-btn flat dense round icon="download" size="sm" title="Export">
           <q-menu>
             <q-list dense>
@@ -44,6 +54,7 @@ import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
 import { scrollToVerse } from '../../composables/useBibleEvents'
+import { setupSyncScrollForActiveTabs } from '../../composables/useSyncScroll'
 import BibleSelector from '../common/BibleSelector.vue'
 
 const props = defineProps<{
@@ -62,6 +73,7 @@ async function loadChapter() {
   if (props.tab.v > 1) {
     scrollToVerse(`v${props.tab.b}.${props.tab.c}.${props.tab.v}`)
   }
+  setupSyncScrollForActiveTabs()
 }
 
 function onNavigate(p: { bible: string; b: number; c: number; v: number }) {
@@ -81,6 +93,17 @@ function onNavigate(p: { bible: string; b: number; c: number; v: number }) {
 function onVerseSelect(v: number) {
   props.tab.v = v
   scrollToVerse(`v${props.tab.b}.${props.tab.c}.${v}`)
+}
+
+function openParallelInArea2() {
+  const sec = store.settings.secondary_bible || 'KJV'
+  store.openInArea2('Bible', {
+    bible: sec,
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v,
+    label: `${sec} ${store.bookName(props.tab.b)} ${props.tab.c}`,
+  }, true)
 }
 
 async function exportFile(ext: 'txt' | 'docx') {

@@ -27,4 +27,10 @@ func TestAddBibleWordTooltips(t *testing.T) {
 	if out == "" || out == in {
 		t.Fatalf("expected tooltip-word injection, got %s", out)
 	}
+
+	in2 := `<grk id="w050393" class="c10398 G1510">Ἦν</grk>`
+	out2 := AddBibleWordTooltips(in2, "ORB")
+	if out2 != `<grk id="w050393" data-word="w050393" class="tooltip-word c10398 G1510">Ἦν</grk>` {
+		t.Fatalf("expected merged class attribute, got %s", out2)
+	}
 }
