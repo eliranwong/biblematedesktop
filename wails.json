@@ -9,5 +9,14 @@
   "author": {
     "name": "eliranwong",
     "email": "hkwebtech@gmail.com"
+  },
+  "info": {
+    "protocols": [
+      {
+        "scheme": "biblemate",
+        "description": "BibleMate link",
+        "role": "Viewer"
+      }
+    ]
   }
 }

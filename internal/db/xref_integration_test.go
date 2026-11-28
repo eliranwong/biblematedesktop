@@ -1,0 +1,59 @@
+package db
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"BibleMateDesktop/internal/parser"
+)
+
+func TestMarkLeadingSourcesSkipsLaterCitation(t *testing.T) {
+	verses := []SearchVerseResult{
+		{Book: 1, Chapter: 1, Verse: 1},
+		{Book: 58, Chapter: 11, Verse: 3},
+		{Book: 1, Chapter: 1, Verse: 1},
+	}
+	got := MarkLeadingSources(verses, [][3]int{{1, 1, 1}})
+	if !got[0].Source || got[1].Source || got[2].Source {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestLiveCrossReferences(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	xrefPath := filepath.Join(home, "biblemate", "data", "cross-reference.sqlite")
+	biblePath := filepath.Join(home, "biblemate", "data", "bibles", "NET.bible")
+	if _, err := os.Stat(xrefPath); err != nil {
+		t.Skip("cross-reference database not installed")
+	}
+	if _, err := os.Stat(biblePath); err != nil {
+		t.Skip("NET bible not installed")
+	}
+	raw := FetchXrefs(xrefPath, 1, 1, 1)
+	if !strings.Contains(raw, "Heb 11:3") || !strings.Contains(raw, "Exod 20:11") {
+		t.Fatalf("unexpected ScrollMapper text: %.120q", raw)
+	}
+	p := parser.NewVerseParser("eng")
+	expanded := p.ExtractExhaustiveReferences("Gen 1:1; " + raw)
+	if len(expanded) < 40 {
+		t.Fatalf("expected a full cross-reference set, got %d", len(expanded))
+	}
+	verses := MarkLeadingSources(FetchVersesByRef(biblePath, "NET", "eng", expanded), [][3]int{{1, 1, 1}})
+	if len(verses) == 0 || !verses[0].Source || verses[0].Book != 1 || verses[0].Verse != 1 {
+		t.Fatalf("source verse = %+v", verses[0])
+	}
+	if len(verses) < 40 {
+		t.Fatalf("expected verse texts, got %d", len(verses))
+	}
+	foundHeb := false
+	for _, v := range verses {
+		if v.Book == 58 && v.Chapter == 11 && v.Verse == 3 && strings.TrimSpace(v.Content) != "" {
+			foundHeb = true
+		}
+	}
+	if !foundHeb {
+		t.Fatal("Hebrews 11:3 was not loaded from the cross-reference list")
+	}
+}

@@ -1,66 +1,212 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <q-badge color="primary">{{ store.bookName(tab.b) }} {{ tab.c }}:{{ tab.v }}</q-badge>
-      <div class="text-caption text-grey">{{ words.length }} words</div>
-      <q-space />
-      <q-btn flat dense round icon="table_view" size="sm" @click="exportExcel" title="Export XLSX" />
+      <q-btn flat dense round icon="chevron_left" size="sm" @click="step(-1)" :title="store.t('Previous verse')" />
+      <q-input v-model="passage" dense outlined class="col" placeholder="John 1:1" @keyup.enter="jump" />
+      <q-btn color="primary" dense icon="search" @click="jump" />
+      <q-btn flat dense round icon="chevron_right" size="sm" @click="step(1)" :title="store.t('Next verse')" />
+      <div class="text-caption text-grey">{{ words.length }} {{ store.t('words') }}</div>
+      <q-btn flat dense round icon="table_view" size="sm" @click="exportExcel" :title="store.t('Export XLSX')" />
     </div>
     <q-scroll-area class="col q-pa-sm">
-      <q-markup-table dense flat bordered wrap-cells>
-        <thead>
-          <tr>
-            <th>Word</th>
-            <th>Lexeme</th>
-            <th>Translit</th>
-            <th>Strong's</th>
-            <th>Morphology</th>
-            <th>Gloss</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="w in words" :key="w.word_id">
-            <td>
-              <span :class="w.b < 40 ? 'text-amber-4' : 'text-light-blue-4'" :style="{ fontFamily: w.b < 40 ? 'Ezra SIL' : 'KoineGreek', fontSize: '1.2em' }">
-                {{ w.word }}
-              </span>
-            </td>
-            <td>{{ w.lexeme }}</td>
-            <td class="text-italic">{{ w.transliteration }}</td>
-            <td>
-              <ref @click="store.openInArea2('Lexicons', { query: w.lexical_entry.split(',')[0] })">
-                {{ w.lexical_entry }}
-              </ref>
-            </td>
-            <td class="text-caption text-green-5">{{ w.morphology }}</td>
-            <td>{{ w.gloss || w.interlinear }}</td>
-          </tr>
-        </tbody>
-      </q-markup-table>
+      <q-card v-for="w in words" :key="w.word_id" flat bordered class="q-mb-sm">
+        <q-card-section class="q-py-sm">
+          <div class="row items-baseline q-gutter-sm">
+            <heb v-if="w.b < 40" class="tooltip-word" :id="`wh${w.word_id}`" :data-word="`wh${w.word_id}`">{{ w.word }}</heb>
+            <grk v-else class="tooltip-word" :id="`w${w.word_id}`" :data-word="`w${w.word_id}`">{{ w.word }}</grk>
+            <ref @click="openLex(strongLex(w), strongId(w))">
+              <heb v-if="w.b < 40">{{ w.lexeme }}</heb>
+              <grk v-else>{{ w.lexeme }}</grk>
+            </ref>
+            <span class="text-body2">{{ w.interlinear || w.gloss }}</span>
+            <span v-if="spoken(w)" class="text-body2 text-weight-medium">{{ spoken(w) }}</span>
+          </div>
+          <div v-if="w.transliteration || w.pronunciation" class="text-caption text-grey">
+            {{ w.transliteration }}<span v-if="w.pronunciation"> · {{ w.pronunciation }}</span>
+          </div>
+          <div class="q-mt-xs">
+            <q-chip
+              v-for="(code, i) in codes(w)"
+              :key="code + i"
+              clickable
+              dense
+              color="orange"
+              text-color="white"
+              :outline="!isOn(w, i)"
+              @click="toggle(w, i)"
+            >
+              {{ code }}
+            </q-chip>
+          </div>
+          <div class="row q-gutter-xs q-mt-xs">
+            <q-btn flat dense no-caps color="primary" label="OHGB" @click="searchIn(w, 'OHGB')" />
+            <q-btn flat dense no-caps color="primary" label="OHGBi" @click="searchIn(w, 'OHGBi')" />
+            <q-btn v-for="bible in searchBibles" :key="bible" flat dense no-caps color="primary" :label="bible" @click="searchIn(w, bible)" />
+            <q-btn flat dense no-caps color="secondary" :label="store.t('Forms')" @click="openLex('Morphology', formId(w))" />
+            <q-btn v-if="hasLex('ConcordanceMorphology')" flat dense no-caps color="secondary" :label="store.t('Concordance')" @click="openLex('ConcordanceMorphology', formId(w))" />
+            <q-btn v-if="hasLex('ConcordanceBook')" flat dense no-caps color="secondary" :label="store.t('By book')" @click="openLex('ConcordanceBook', formId(w))" />
+            <q-btn flat dense no-caps color="secondary" :label="store.t('Lexicon')" @click="openLex(strongLex(w), strongId(w))" />
+          </div>
+        </q-card-section>
+      </q-card>
+      <div v-if="!words.length" class="text-grey text-center q-pa-lg">{{ store.t('No morphology for this verse.') }}</div>
     </q-scroll-area>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
+import { originalBibleOrder } from '../../utils/bibleOptions'
+
+interface MorphWord {
+  word_id: number
+  b: number
+  word: string
+  lexical_entry: string
+  morphology: string
+  lexeme: string
+  transliteration: string
+  pronunciation: string
+  interlinear: string
+  gloss: string
+  clause_id: number
+  morphology_code: string
+  translation: string
+}
 
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
-const words = ref<any[]>([])
+const words = ref<MorphWord[]>([])
+const passage = ref('')
+const selected = reactive<Record<number, boolean[]>>({})
+const searchBibles = computed(() => {
+  const names = [store.currentBible, store.settings.primary_bible, store.settings.secondary_bible]
+  const out: string[] = []
+  for (const name of names) {
+    if (name && !originalBibleOrder.includes(name) && !out.includes(name)) out.push(name)
+  }
+  return out
+})
+
+function spoken(w: MorphWord) {
+  const gloss = (w.interlinear || w.gloss || '').trim()
+  const said = (w.translation || '').trim()
+  if (!said || said.toLowerCase() === gloss.toLowerCase()) return ''
+  return said
+}
+
+function codes(w: MorphWord) {
+  return String(w.morphology || '').replace(/,+$/, '').split(',').filter((c) => c && c !== 'unknown')
+}
+
+function lexicalIds(w: MorphWord) {
+  return String(w.lexical_entry || '').split(',').map((part) => part.trim()).filter(Boolean)
+}
+
+function formId(w: MorphWord) {
+  return lexicalIds(w)[0] || ''
+}
+
+function strongId(w: MorphWord) {
+  const ids = lexicalIds(w)
+  return ids[ids.length - 1] || ''
+}
+
+function hasLex(name: string) {
+  return (store.resources.lexicons || []).includes(name)
+}
+
+function strongLex(w: MorphWord) {
+  return w.b < 40 ? store.settings.hebrew_lexicon || 'TBESH' : store.settings.greek_lexicon || 'TBESG'
+}
+
+function isOn(w: MorphWord, i: number) {
+  return selected[w.word_id]?.[i] !== false
+}
+
+function toggle(w: MorphWord, i: number) {
+  const cur = selected[w.word_id] || codes(w).map(() => true)
+  cur[i] = !isOn(w, i)
+  selected[w.word_id] = cur
+}
+
+function queryFor(w: MorphWord) {
+  const bits = [formId(w)]
+  codes(w).forEach((el, i) => {
+    if (!isOn(w, i)) return
+    bits.push(i === 0 ? `${el},%` : `%,${el},%`)
+  })
+  return bits.join('|')
+}
+
+function searchIn(w: MorphWord, bible: string) {
+  const q = queryFor(w)
+  store.openInArea2('Verses', { query: q, bible, label: formId(w) }, true)
+}
+
+function openLex(module: string, id: string) {
+  if (!id) return
+  store.openInArea2('Lexicons', { query: `${module}:::${id}`, label: id }, true)
+}
+
+async function step(dir: 1 | -1) {
+  const bible = props.tab.bible || store.currentBible
+  let book = props.tab.b
+  let chapter = props.tab.c
+  let verse = props.tab.v + dir
+  if (dir > 0 && verse > await store.verseCountFor(bible, book, chapter)) {
+    verse = 1
+    chapter += 1
+    if (chapter > await store.chapterCountFor(bible, book)) {
+      book = await store.neighborBook(bible, book, 1)
+      chapter = 1
+    }
+  }
+  if (dir < 0 && verse < 1) {
+    chapter -= 1
+    if (chapter < 1) {
+      book = await store.neighborBook(bible, book, -1)
+      chapter = await store.chapterCountFor(bible, book)
+    }
+    verse = await store.verseCountFor(bible, book, chapter)
+  }
+  props.tab.b = book
+  props.tab.c = chapter
+  props.tab.v = verse
+  store.followFromTool(book, chapter, verse)
+}
+
+async function jump() {
+  const refs = (await callGo<{ b: number; c: number; v: number }[]>('FindReferences', passage.value)) || []
+  if (!refs.length) {
+    $q.notify({ message: store.t('No passage in that reference'), type: 'warning' })
+    return
+  }
+  props.tab.b = refs[0].b
+  props.tab.c = refs[0].c
+  props.tab.v = refs[0].v
+  store.followFromTool(props.tab.b, props.tab.c, props.tab.v)
+}
 
 async function load() {
-  words.value = (await callGo<any[]>('GetMorphology', props.tab.b, props.tab.c, props.tab.v)) || []
+  passage.value = `${store.bookName(props.tab.b, true)} ${props.tab.c}:${props.tab.v}`
+  words.value = (await callGo<MorphWord[]>('GetMorphology', props.tab.b, props.tab.c, props.tab.v)) || []
+  for (const key of Object.keys(selected)) delete selected[Number(key)]
 }
 
 async function exportExcel() {
-  const headers = ['WordID', 'Word', 'Lexeme', 'Transliteration', 'LexicalEntry', 'Morphology', 'Gloss']
-  const rows = words.value.map((w) => [String(w.word_id), w.word, w.lexeme, w.transliteration, w.lexical_entry, w.morphology, w.gloss || w.interlinear])
+  const headers = ['WordID', 'ClauseID', 'Book', 'Chapter', 'Verse', 'Word', 'LexicalEntry', 'MorphologyCode', 'Morphology', 'Lexeme', 'Transliteration', 'Pronunciation', 'Interlinear', 'Translation', 'Gloss']
+  const rows = words.value.map((w) => [
+    String(w.word_id), String(w.clause_id ?? ''), String(w.b), String(props.tab.c), String(props.tab.v),
+    w.word, (w.lexical_entry || '').replace(/,+$/, ''), w.morphology_code || '', (w.morphology || '').replace(/,+$/, ''),
+    w.lexeme, w.transliteration, w.pronunciation || '', w.interlinear, w.translation || '', w.gloss,
+  ])
   const saved = await callGo<string>('ExportXLSX', `Morphology_${store.bookName(props.tab.b)}_${props.tab.c}_${props.tab.v}`, headers, rows, 'Morphology')
-  if (saved) $q.notify({ message: `Saved to ${saved}`, type: 'positive' })
+  if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 
 watch(() => [props.tab.b, props.tab.c, props.tab.v], load)

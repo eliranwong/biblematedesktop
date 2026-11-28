@@ -12,6 +12,7 @@ export const tooltipState = ref({
 const cache = new Map<string, string>()
 let hideTimer: any = null
 let showTimer: any = null
+let pinned = false
 
 export function initTooltipListeners() {
   const store = useAppStore()
@@ -61,6 +62,7 @@ export function initTooltipListeners() {
   })
 
   document.addEventListener('mouseout', (e) => {
+    if (pinned) return
     const target = (e.target as HTMLElement)?.closest?.('.tooltip-word')
     if (!target) return
     clearTimeout(showTimer)
@@ -72,9 +74,11 @@ export function initTooltipListeners() {
   document.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement)?.closest?.('.tooltip-word') as HTMLElement | null
     if (target) {
+      pinned = true
       clearTimeout(hideTimer)
       showForElement(target)
     } else if (!(e.target as HTMLElement)?.closest?.('.tooltip-content')) {
+      pinned = false
       tooltipState.value.visible = false
     }
   })
@@ -85,6 +89,7 @@ export function keepTooltipOpen() {
 }
 
 export function scheduleTooltipHide() {
+  if (pinned) return
   hideTimer = setTimeout(() => {
     tooltipState.value.visible = false
   }, 260)

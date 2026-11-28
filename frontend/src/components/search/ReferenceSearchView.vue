@@ -3,11 +3,36 @@
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <q-select v-if="tab.title === 'Lexicons'" v-model="selectedLex" :options="store.resources.lexicons" dense outlined style="min-width: 110px" @update:model-value="search" />
       <q-select v-if="tab.title === 'Encyclopedias'" v-model="selectedEnc" :options="Object.keys(store.resources.encyclopedias)" dense outlined style="min-width: 90px" @update:model-value="search" />
-      <q-input v-model="query" dense outlined :placeholder="`Search ${tab.title}...`" class="col" @keyup.enter="search" />
+      <q-input v-model="query" dense outlined :placeholder="searchPlaceholder" class="col" @keyup.enter="search" @keyup.up="restoreLast">
+        <template #append>
+          <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
+        </template>
+      </q-input>
       <q-btn color="primary" dense icon="search" @click="search" />
+      <q-btn v-if="verseQuery" flat dense no-caps icon="auto_stories" :label="store.t('Show All Verses')" @click="openVerses" />
+      <q-btn v-if="tab.title === 'Characters' && activeKey" flat dense no-caps icon="hub" :label="store.t('Relationships')" @click="openRelations" />
+      <q-btn v-if="tab.title === 'Locations' && activeKey" flat dense no-caps icon="map" :label="store.t('Maps')" @click="openPlaceMap" />
+      <q-btn v-if="canExport" flat dense round icon="download" :title="store.t('Download')">
+        <q-menu>
+          <q-list dense>
+            <q-item clickable v-close-popup @click="exportArticle('txt')">
+              <q-item-section>{{ store.t('Export TXT') }}</q-item-section>
+            </q-item>
+            <q-item v-if="tab.title !== 'Names'" clickable v-close-popup @click="exportArticle('docx')">
+              <q-item-section>{{ store.t('Export DOCX') }}</q-item-section>
+            </q-item>
+            <q-item v-if="tab.title === 'Names'" clickable v-close-popup @click="exportNamesSheet">
+              <q-item-section>{{ store.t('Export XLSX') }}</q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
     </div>
 
-    <q-splitter v-model="split" class="col" style="min-height: 0">
+    <q-scroll-area v-if="tab.title === 'API'" class="col q-pa-md">
+      <div v-if="detailHtml" class="bm-study-html" v-html="detailHtml" />
+    </q-scroll-area>
+    <q-splitter v-else v-model="split" class="col" style="min-height: 0">
       <template #before>
         <q-scroll-area class="full-height">
           <q-list dense separator>
@@ -22,12 +47,22 @@
               <q-item-section>{{ item.label }}</q-item-section>
             </q-item>
           </q-list>
+          <div v-if="browseMore" class="q-pa-sm">
+            <q-btn flat dense no-caps color="primary" :label="store.t('More...')" @click="moreEntries" />
+          </div>
         </q-scroll-area>
       </template>
       <template #after>
         <q-scroll-area class="full-height q-pa-md">
-          <div v-if="detailHtml" :style="{ fontSize: (store.settings.font_size || 100) + '%' }" v-html="detailHtml" />
-          <div v-else class="text-grey text-center q-pa-lg">Select an entry to view details.</div>
+          <div v-if="location && location.lat" class="relative-position q-mb-sm">
+            <div ref="locMapEl" class="bm-leaflet" style="height: 280px" />
+            <q-btn class="absolute-top-right q-ma-sm" style="z-index: 500" round dense color="primary" icon="center_focus_strong" :title="store.t('Restore Center')" @click="restoreMapCenter" />
+          </div>
+          <div v-if="detailHtml" class="bm-study-html" v-html="detailHtml" />
+          <div v-if="verseQuery" class="row justify-center q-mt-md">
+            <q-btn color="primary" no-caps icon="auto_stories" size="lg" rounded :label="store.t('Show All Verses')" @click="openVerses" />
+          </div>
+          <div v-else-if="!detailHtml" class="text-grey text-center q-pa-lg">{{ store.t('Select an entry to view details.') }}</div>
         </q-scroll-area>
       </template>
     </q-splitter>
@@ -35,50 +70,273 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useQuasar } from 'quasar'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
 
+interface StudyHit {
+  path: string
+  title: string
+}
+
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
+const $q = useQuasar()
 const query = ref(props.tab.query || '')
+const lastQuery = ref('')
 const selectedLex = ref(store.settings.hebrew_lexicon || 'TBESH')
 const selectedEnc = ref(store.settings.favorite_encyclopedia || 'ISB')
 const items = ref<{ key: string; label: string; extra?: any }[]>([])
+const browseMore = ref(false)
+const lexiconPage = 80
 const activeKey = ref('')
 const detailHtml = ref('')
+interface LocationArticle { html: string; name: string; lat: number; lng: number }
+const location = ref<LocationArticle | null>(null)
+const locMapEl = ref<HTMLElement | null>(null)
+let locMap: L.Map | null = null
+let locCenter: L.LatLngExpression | null = null
+let locZoom = 9
+const searchPlaceholder = computed(() => {
+  switch (props.tab.title) {
+    case 'Dictionaries': return store.t('Search Bible dictionaries')
+    case 'Topics': return store.t('Search for a bible topic')
+    case 'Locations':
+    case 'Maps': return store.t('Search for a bible location')
+    case 'Characters': return store.t('Search for a bible character')
+    case 'Names': return store.t('Search for a name or meaning')
+    case 'Promises': return store.t('Search for bible promises')
+    case 'Parallels': return store.t('Search for parallel passages')
+    case 'API': return '.help · verses:::John 3:16'
+    case 'Lexicons': return `${store.t('Search')} ${selectedLex.value}`
+    case 'Encyclopedias': return `${store.t('Search')} ${selectedEnc.value}`
+    default: return `${store.t('Search')} ${store.t(props.tab.title)}`
+  }
+})
+
+function clearLocationMap() {
+  locMap?.remove()
+  locMap = null
+  location.value = null
+}
+
+async function showLocationMap() {
+  locMap?.remove()
+  locMap = null
+  await nextTick()
+  const place = location.value
+  if (!place?.lat || !locMapEl.value) return
+  locCenter = [place.lat, place.lng]
+  locZoom = 9
+  locMap = L.map(locMapEl.value, { center: locCenter, zoom: locZoom })
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap',
+    maxZoom: 18,
+  }).addTo(locMap)
+  const icon = L.divIcon({ className: 'bm-map-pin', html: '<span></span>', iconSize: [14, 14], iconAnchor: [7, 7] })
+  L.marker([place.lat, place.lng], { icon }).addTo(locMap).bindPopup(place.name || 'Location')
+  setTimeout(() => locMap?.invalidateSize(), 200)
+}
 const split = ref(32)
+const indexPrefixes = /^(BP|BL|HIT|NAV|TCR|TOR|TOP|AMT|BBD|BMC|BUC|CBA|DRE|EAS|FAU|FOS|HBN|MOR|PMD|SBD|USS|VNT|DAC|DCG|HAS|ISBE|ISB|KIT|MSC)\d+$/
+const verseQuery = computed(() => {
+  const q = (activeKey.value || query.value).trim()
+  return indexPrefixes.test(q) ? q : ''
+})
+
+function lexiconModuleFor(q: string) {
+  const available = new Set(store.resources.lexicons || [])
+  const pick = (name: string) => (available.has(name) ? name : '')
+  if (q.startsWith('E')) return pick('Morphology')
+  for (const prefix of ['BDBE', 'BDAG', 'HALOT', 'CHALOT', 'LSJ', 'BDB']) {
+    if (q.startsWith(prefix)) return pick(prefix)
+  }
+  if (/^H\d/.test(q)) return pick(store.settings.hebrew_lexicon || 'TBESH')
+  if (/^G\d/.test(q)) return pick(store.settings.greek_lexicon || 'TBESG')
+  return ''
+}
+
+const canExport = computed(() => (props.tab.title === 'Names' ? items.value.length > 0 : !!detailHtml.value.trim()))
+
+function htmlPlain(html: string) {
+  const tmp = document.createElement('div')
+  tmp.innerHTML = html || ''
+  return tmp.innerText.trim()
+}
+
+function exportBody() {
+  if (props.tab.title === 'Names') {
+    return items.value.map((item) => `${item.label}: ${String(item.extra || '').trim()}`).join('\n')
+  }
+  const title = items.value.find((item) => item.key === activeKey.value)?.label || query.value || props.tab.title
+  const body = htmlPlain(detailHtml.value)
+  return body ? `# ${title}\n\n${body}` : ''
+}
+
+async function exportArticle(fmt: 'txt' | 'docx') {
+  const text = exportBody()
+  if (!text) {
+    $q.notify({ message: store.t('Nothing to export'), type: 'warning' })
+    return
+  }
+  const name = `${props.tab.title}_${(activeKey.value || 'entry').replace(/[^\w\-]+/g, '_')}`
+  const saved = await callGo<string>(fmt === 'docx' ? 'ExportDOCX' : 'ExportTXT', name, text)
+  if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
+}
+
+async function exportNamesSheet() {
+  const rows = items.value.map((item) => [item.label, String(item.extra || '').trim()])
+  if (!rows.length) return
+  const saved = await callGo<string>('ExportXLSX', 'BibleNames', ['Name', 'Meaning'], rows, 'Names')
+  if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
+}
+
+function restoreMapCenter() {
+  if (locMap && locCenter) locMap.setView(locCenter, locZoom)
+}
+
+function openRelations() {
+  if (!activeKey.value) return
+  const label = items.value.find((item) => item.key === activeKey.value)?.label || activeKey.value
+  store.openInNextArea2('Relationships', { query: activeKey.value, label })
+}
+
+function openPlaceMap() {
+  if (!activeKey.value) return
+  const label = location.value?.name || activeKey.value
+  store.openInNextArea2('Maps', { query: activeKey.value, label })
+}
+
+function openVerses() {
+  if (!verseQuery.value) return
+  store.openInArea2('Verses', { query: verseQuery.value, label: verseQuery.value }, true)
+}
+
+function studyKind() {
+  if (props.tab.title === 'Topics') return 'exlbt'
+  if (props.tab.title === 'Characters') return 'exlbp'
+  return 'exlbl'
+}
+
+function appendHits(list: { key: string; label: string; extra?: string }[]) {
+  const seen = new Set(items.value.map((item) => item.key))
+  for (const hit of list) {
+    if (!seen.has(hit.key)) items.value.push(hit)
+  }
+}
+
+async function moreEntries() {
+  const offset = items.value.length
+  if (props.tab.title === 'Lexicons') {
+    const list = (await callGo<{ topic: string; label: string }[]>('ListLexiconTopics', selectedLex.value, '', offset, lexiconPage)) || []
+    appendHits(list.map((x) => ({ key: x.topic, label: x.label || x.topic })))
+    browseMore.value = list.length === lexiconPage
+    return
+  }
+  let hits: StudyHit[] = []
+  if (props.tab.title === 'Dictionaries') {
+    hits = (await callGo<StudyHit[]>('ListDictionaryTitles', offset, lexiconPage)) || []
+  } else if (props.tab.title === 'Encyclopedias') {
+    hits = (await callGo<StudyHit[]>('ListEncyclopediaTitles', selectedEnc.value, offset, lexiconPage)) || []
+  } else {
+    hits = (await callGo<StudyHit[]>('ListEXLBTitles', studyKind(), offset, lexiconPage)) || []
+  }
+  const extra = props.tab.title === 'Dictionaries' || props.tab.title === 'Encyclopedias' ? undefined : studyKind()
+  appendHits(hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path, extra })))
+  browseMore.value = hits.length === lexiconPage
+}
+
+function restoreLast() {
+  if (!query.value.trim() && lastQuery.value) query.value = lastQuery.value
+}
 
 async function search() {
   detailHtml.value = ''
+  browseMore.value = false
   const q = query.value.trim()
+  if (q) lastQuery.value = q
   switch (props.tab.title) {
     case 'Lexicons': {
       if (q.includes(':::')) {
         const [lx, tp] = q.split(':::')
         selectedLex.value = lx
         query.value = tp
-      } else if (/^H\d+/.test(q)) {
-        selectedLex.value = store.settings.hebrew_lexicon || 'TBESH'
-      } else if (/^G\d+/.test(q)) {
-        selectedLex.value = store.settings.greek_lexicon || 'TBESG'
+      } else {
+        const module = lexiconModuleFor(q)
+        if (module) selectedLex.value = module
       }
-      const list = (await callGo<string[]>('SearchLexiconTopics', selectedLex.value, query.value)) || []
-      items.value = list.map((x) => ({ key: x, label: x }))
+      if (!query.value.trim()) {
+        const list = (await callGo<{ topic: string; label: string }[]>('ListLexiconTopics', selectedLex.value, '', 0, lexiconPage)) || []
+        items.value = list.map((x) => ({ key: x.topic, label: x.label || x.topic }))
+        browseMore.value = list.length === lexiconPage
+        break
+      }
+      const list = (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, query.value)) || []
+      items.value = list.map((x) => ({ key: x.topic, label: x.label || x.topic }))
       if (list.length > 0) await selectItem(items.value[0])
       break
     }
     case 'Dictionaries': {
-      const list = (await callGo<string[]>('SearchDictionary', q)) || []
-      items.value = list.map((x) => ({ key: x, label: x }))
-      if (list.length > 0) await selectItem(items.value[0])
+      let prefer = ''
+      let term = q
+      const sep = q.indexOf(':::')
+      if (sep > 0) {
+        prefer = q.slice(0, sep)
+        term = q.slice(sep + 3).trim()
+        query.value = term
+      }
+      if (!term) {
+        const hits = (await callGo<StudyHit[]>('ListDictionaryTitles', 0, lexiconPage)) || []
+        items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
+        browseMore.value = hits.length === lexiconPage
+        break
+      }
+      const direct = await callGo<string>('GetDictionaryEntry', term)
+      if (direct && !prefer) {
+        items.value = [{ key: term, label: term }]
+        detailHtml.value = direct
+        activeKey.value = term
+        break
+      }
+      const hits = (await callGo<StudyHit[]>('SearchDictionaryTitles', term)) || []
+      items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
+      if (hits.length > 0) {
+        const wanted = prefer.toUpperCase()
+        const pick = (wanted && items.value.find((item) => item.key.toUpperCase().startsWith(wanted))) || items.value[0]
+        await selectItem(pick)
+      }
       break
     }
     case 'Encyclopedias': {
-      const list = (await callGo<string[]>('SearchEncyclopedia', selectedEnc.value, q)) || []
-      items.value = list.map((x) => ({ key: x, label: x }))
-      if (list.length > 0) await selectItem(items.value[0])
+      let table = selectedEnc.value
+      let term = q
+      if (q.includes(':::')) {
+        const [t, p] = q.split(':::')
+        table = t || table
+        selectedEnc.value = table
+        term = p || ''
+        query.value = term
+      }
+      if (!term) {
+        const hits = (await callGo<StudyHit[]>('ListEncyclopediaTitles', table, 0, lexiconPage)) || []
+        items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
+        browseMore.value = hits.length === lexiconPage
+        break
+      }
+      const direct = term ? await callGo<string>('GetEncyclopediaEntry', table, term) : ''
+      if (direct) {
+        items.value = [{ key: term, label: term }]
+        detailHtml.value = direct
+        activeKey.value = term
+        break
+      }
+      const hits = (await callGo<StudyHit[]>('SearchEncyclopediaTitles', table, term)) || []
+      items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
+      if (hits.length > 0) await selectItem(items.value[0])
       break
     }
     case 'Topics':
@@ -86,14 +344,30 @@ async function search() {
     case 'Locations':
     case 'Maps': {
       const tbl = props.tab.title === 'Topics' ? 'exlbt' : props.tab.title === 'Characters' ? 'exlbp' : 'exlbl'
-      const list = (await callGo<string[]>('SearchEXLB', tbl, q)) || []
-      items.value = list.map((x) => ({ key: x, label: x, extra: tbl }))
-      if (list.length > 0) await selectItem(items.value[0])
+      if (!q && props.tab.title !== 'Maps') {
+        const hits = (await callGo<StudyHit[]>('ListEXLBTitles', tbl, 0, lexiconPage)) || []
+        items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path, extra: tbl }))
+        browseMore.value = hits.length === lexiconPage
+        break
+      }
+      const direct = q ? await callGo<string>('GetEXLBEntry', tbl, q) : ''
+      const hits = q ? (await callGo<StudyHit[]>('SearchEXLBTitles', tbl, q)) || [] : []
+      items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path, extra: tbl }))
+      if (direct) {
+        if (!items.value.some((i) => i.key === q)) items.value.unshift({ key: q, label: q, extra: tbl })
+        await selectItem(items.value.find((i) => i.key === q)!)
+      } else if (hits.length > 0) {
+        await selectItem(items.value[0])
+      }
       break
     }
     case 'Names': {
       const res = (await callGo<Record<string, string>>('GetBibleNames', q)) || {}
       items.value = Object.keys(res).map((k) => ({ key: k, label: k, extra: res[k] }))
+      if (!items.value.length && q) {
+        const hits = (await callGo<StudyHit[]>('SearchBibleNames', q)) || []
+        items.value = hits.map((h) => ({ key: h.path, label: h.path, extra: h.title }))
+      }
       if (items.value.length > 0) await selectItem(items.value[0])
       break
     }
@@ -116,15 +390,20 @@ async function search() {
       break
     }
     case 'API': {
-      const md = await callGo<string>('ExecuteAPIQuery', q)
+      const md = await callGo<string>('ExecuteAPIQuery', q || '.help')
       detailHtml.value = marked.parse(md || '') as string
       break
     }
+  }
+  const meaningSearch = ['Dictionaries', 'Encyclopedias', 'Topics', 'Characters', 'Locations', 'Maps', 'Names', 'Promises', 'Parallels']
+  if (q && !items.value.length && meaningSearch.includes(props.tab.title)) {
+    $q.notify({ message: store.t('No matching articles. Meaning search uses the local paraphrase-multilingual model.'), type: 'warning' })
   }
 }
 
 async function selectItem(item: { key: string; label: string; extra?: any }) {
   activeKey.value = item.key
+  if (props.tab.title !== 'Locations' && props.tab.title !== 'Maps') clearLocationMap()
   switch (props.tab.title) {
     case 'Lexicons':
       detailHtml.value = await callGo<string>('GetLexiconEntry', selectedLex.value, item.key)
@@ -137,19 +416,30 @@ async function selectItem(item: { key: string; label: string; extra?: any }) {
       break
     case 'Topics':
     case 'Characters':
-    case 'Locations':
-    case 'Maps':
       detailHtml.value = await callGo<string>('GetEXLBEntry', item.extra, item.key)
       break
+    case 'Locations':
+    case 'Maps': {
+      const article = (await callGo<LocationArticle>('GetLocationArticle', item.key)) || { html: '', name: '', lat: 0, lng: 0 }
+      location.value = article.lat || article.lng ? article : null
+      detailHtml.value = article.html
+      await showLocationMap()
+      break
+    }
     case 'Names':
     case 'Relationships':
       detailHtml.value = item.extra
       break
     case 'Promises':
     case 'Parallels': {
-      const res = await callGo<any>('SearchBible', item.extra, [store.currentBible], [], 1, false)
-      const verses = res?.results || []
-      detailHtml.value = verses.map((v: any) => `<div class="q-mb-sm"><ref onclick="bcv(${v.b},${v.c},${v.v})">${v.ref}</ref><br>${v.content}</div>`).join('')
+      const table = props.tab.title === 'Promises' ? 'PROMISES' : 'PARALLEL'
+      const res = await callGo<{ topic?: string; verses?: { b: number; c: number; v: number; ref: string; content: string }[] }>('GetCollectionVerses', table, item.key, store.currentBible)
+      const verses = res?.verses || []
+      const topic = (res?.topic || '').replace(/[&<>]/g, (ch) => (ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : '&gt;'))
+      const heading = topic ? `<div class="text-h6 q-mb-sm">${topic}</div>` : ''
+      detailHtml.value = verses.length
+        ? heading + verses.map((v) => `<div class="q-mb-sm"><ref onclick="emitEvent('bcv', [${v.b},${v.c},${v.v}]); return false;">${v.ref}</ref><br>${v.content}</div>`).join('')
+        : heading + `<div class="text-grey">${store.t('No verses for this topic.')}</div>`
       break
     }
   }
@@ -160,4 +450,8 @@ watch(() => [props.tab.title, props.tab.query], ([, nq]) => {
   search()
 })
 onMounted(search)
+onUnmounted(() => {
+  locMap?.remove()
+  locMap = null
+})
 </script>

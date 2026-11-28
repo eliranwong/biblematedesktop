@@ -5,24 +5,31 @@
         v-model="query"
         dense
         outlined
-        placeholder="Search verses, e.g. John 3:16 or love..."
+        :placeholder="store.t('Search for words or refs')"
         class="col"
         @keyup.enter="runSearch"
-      />
+        @keyup.up="restoreLast"
+      >
+        <template #append>
+          <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
+        </template>
+      </q-input>
       <q-select
         v-model="selectedBibles"
-        :options="store.resources.bibles"
+        :options="bibleOptions"
         multiple
+        use-chips
         dense
         outlined
         options-dense
-        style="min-width: 130px; max-width: 240px"
+        style="min-width: 140px; max-width: 280px"
       />
       <q-select
         v-model="searchMode"
         :options="[
-          { label: 'Literal', value: 1 },
-          { label: 'Regex', value: 2 },
+          { label: store.t('Literal'), value: 1 },
+          { label: store.t('Regex'), value: 2 },
+          { label: store.t('Semantic'), value: 3 },
         ]"
         emit-value
         map-options
@@ -30,76 +37,701 @@
         outlined
         style="width: 100px"
       />
-      <q-checkbox v-model="caseSensitive" dense label="Aa" />
-      <q-btn color="primary" dense icon="search" @click="runSearch" :loading="loading" />
-      <q-btn flat dense round icon="download" size="sm" @click="exportResults" title="Export XLSX" />
+      <q-checkbox v-model="caseSensitive" dense :label="store.t('Case-sensitive')" />
+      <q-btn color="primary" dense icon="search" :title="store.t('Search')" @click="runSearch" :loading="loading" />
+      <q-btn flat dense round icon="download" size="sm" :title="store.t('Download')">
+        <q-menu>
+          <q-list dense>
+            <q-item clickable v-close-popup @click="exportResults('txt')">
+              <q-item-section>{{ store.t('Download') }} TXT</q-item-section>
+            </q-item>
+            <q-item clickable v-close-popup @click="exportResults('docx')">
+              <q-item-section>{{ store.t('Download') }} DOCX</q-item-section>
+            </q-item>
+            <q-item clickable v-close-popup @click="exportResults('xlsx')">
+              <q-item-section>{{ store.t('Download') }} XLSX</q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
     </div>
 
-    <div v-if="results.length" class="q-px-sm q-py-xs text-caption text-grey row items-center q-gutter-sm">
-      <span>{{ results.length }} verses found</span>
-      <span v-if="limitReached" class="text-warning">(Limit reached)</span>
+    <div v-if="hasHits" class="row items-center q-px-sm q-py-xs q-gutter-xs">
+      <q-btn-toggle
+        v-model="scope"
+        dense
+        no-caps
+        toggle-color="primary"
+        :options="[
+          { label: store.t('All'), value: 'all' },
+          { label: store.t('OT'), value: 'ot' },
+          { label: store.t('NT'), value: 'nt' },
+        ]"
+        @update:model-value="onScopePick"
+      />
+      <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ visible.length }}</span>
+      <span v-if="limitReached" class="text-caption text-warning">{{ store.t('click any book to load') }}</span>
+      <q-select
+        v-model="pickedBooks"
+        :options="bookChoices"
+        multiple
+        use-chips
+        use-input
+        emit-value
+        map-options
+        dense
+        outlined
+        clearable
+        options-dense
+        input-debounce="0"
+        :label="store.t('Select Book')"
+        style="min-width: 120px; max-width: 220px"
+        @filter="filterBooks"
+        @update:model-value="onBooksPicked"
+      />
+      <q-btn v-if="bookFilter" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
+      <q-toggle v-if="canDiff" v-model="diffMode" dense :label="store.t('Highlight Differences')" />
     </div>
+
+    <div v-if="hasHits && chartBars.length" class="q-px-md q-pb-sm" style="max-height: 220px; overflow: auto">
+      <div
+        v-for="bar in chartBars"
+        :key="bar.key"
+        class="row items-center no-wrap q-mb-xs cursor-pointer"
+        @click="clickBar(bar)"
+      >
+        <div class="text-caption text-right q-pr-sm" style="width: 72px">{{ bar.label }}</div>
+        <div class="col bm-xref-track">
+          <div class="bm-xref-fill" :style="{ width: bar.pct + '%' }" />
+        </div>
+        <div class="text-caption q-pl-sm" style="width: 48px">{{ bar.count }}</div>
+      </div>
+    </div>
+
+    <div v-if="morphBars.length" class="q-px-md q-pb-sm" style="max-height: 220px; overflow: auto">
+      <div class="text-caption text-secondary q-mb-xs">{{ store.t('Morphology Breakdown') }} · {{ morphTotal }}</div>
+      <div
+        v-for="bar in morphBars"
+        :key="bar.morphology"
+        class="row items-center no-wrap q-mb-xs cursor-pointer"
+        @click="applyMorph(bar.morphology)"
+      >
+        <div class="text-caption ellipsis q-pr-sm" style="width: 280px" :title="bar.morphology">{{ bar.morphology }}</div>
+        <div class="col bm-xref-track">
+          <div class="bm-xref-fill" :style="{ width: bar.pct + '%', background: '#f97316' }" />
+        </div>
+        <div class="text-caption q-pl-sm" style="width: 48px">{{ bar.count }}</div>
+      </div>
+    </div>
+
+    <q-input
+      v-if="hasHits"
+      v-model="filterText"
+      dense
+      outlined
+      class="q-ma-xs"
+      :placeholder="`${store.t('Type to filter')} ${visible.length} ${store.t('results')}...`"
+      clearable
+    />
 
     <q-scroll-area class="col q-pa-sm">
       <div class="q-gutter-sm">
-        <q-card v-for="(r, idx) in results" :key="idx" flat bordered>
+        <q-card v-for="(r, idx) in paged" :key="idx" flat bordered>
           <q-card-section class="q-py-xs">
-            <ref @click="store.openInArea1(r.bible || store.currentBible, r.b, r.c, r.v)">{{ r.ref }}</ref>
-            <div class="q-mt-xs" v-html="r.content" />
+            <div class="row items-center">
+            <q-chip dense clickable color="primary" text-color="white" icon="menu_book">
+              {{ r.bible }} {{ r.ref }}
+              <q-menu>
+                <q-list dense style="min-width: 180px">
+                  <q-item clickable v-close-popup @click="copyVerse(r)">
+                    <q-item-section>{{ store.t('Copy') }}</q-item-section>
+                  </q-item>
+                  <q-item clickable v-close-popup @click="store.openInArea1(r.bible || store.currentBible, r.b, r.c, r.v)">
+                    <q-item-section>{{ store.t('Open in Bible') }}</q-item-section>
+                  </q-item>
+                  <q-item clickable v-close-popup @click="openHere(r, false)">
+                    <q-item-section>{{ store.t('Open here') }}</q-item-section>
+                  </q-item>
+                  <q-item clickable v-close-popup @click="store.openBibleInNextTab(r.bible || store.currentBible, r.b, r.c, r.v)">
+                    <q-item-section>{{ store.t('Open in next tab') }}</q-item-section>
+                  </q-item>
+                  <q-item clickable v-close-popup @click="openHere(r, true)">
+                    <q-item-section>{{ store.t('Open in new tab') }}</q-item-section>
+                  </q-item>
+                  <q-item clickable v-close-popup @click="askAbout(r)">
+                    <q-item-section>{{ store.t('Quote in Agents') }}</q-item-section>
+                  </q-item>
+                  <q-item clickable v-close-popup @click="compareTranslations(r)">
+                    <q-item-section>{{ store.t('Compare Translations') }}</q-item-section>
+                  </q-item>
+                </q-list>
+              </q-menu>
+            </q-chip>
+            <q-space />
+            <q-btn flat dense round size="sm" icon="close" title="Remove" @click="removeHit(r)" />
+            </div>
+            <div class="q-mt-xs" v-html="displayHtml(r)" />
           </q-card-section>
         </q-card>
+        <div v-if="hasHits && !visible.length" class="text-grey text-center q-pa-lg">{{ store.t('No verses in this filter.') }}</div>
+        <div v-if="moreCount" class="row justify-center q-pt-sm">
+          <q-btn outline no-caps color="primary" :label="`${store.t('Load more')} (${moreCount} / ${visible.length - paged.length} ${store.t('remaining')})`" @click="showMore" />
+        </div>
       </div>
     </q-scroll-area>
+
+    <q-dialog v-model="compareOpen">
+      <q-card style="min-width: 520px; max-width: 720px">
+        <q-card-section class="text-h6">{{ compareTitle }}</q-card-section>
+        <q-card-section class="q-gutter-sm scroll" style="max-height: 60vh">
+          <div v-if="!compareRows.length" class="text-grey">{{ store.t('No verses found.') }}</div>
+          <div v-for="(row, idx) in compareRows" :key="row.bible" class="q-pa-sm rounded-borders" style="border: 1px solid rgba(128,128,128,0.35)">
+            <q-badge :color="idx === 0 ? 'primary' : 'secondary'">{{ row.bible }}</q-badge>
+            <div class="q-mt-xs" style="line-height: 1.6" v-html="compareHtml(row, idx)" />
+          </div>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat :label="store.t('Close')" v-close-popup />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
+import { originalBibleOrder, readerTitle, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
+import { wordDiff } from '../../utils/wordDiff'
+
+interface VerseHit {
+  ref: string
+  content: string
+  bible: string
+  b: number
+  c: number
+  v: number
+}
 
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
 
 const query = ref(props.tab.query || '')
-const selectedBibles = ref<string[]>([store.settings.primary_bible || 'NET'])
-const searchMode = ref(1)
-const caseSensitive = ref(false)
+const bibleOptions = computed(() => (store.resources.bibles || []).filter((b) => !originalBibleOrder.includes(b)))
+const selectedBibles = ref<string[]>([
+  searchableBible(
+    props.tab.bible || store.settings.primary_bible || 'NET',
+    (store.resources.bibles || []).filter((name) => !originalBibleOrder.includes(name)),
+    store.settings.primary_bible || 'NET',
+  ),
+])
+const savedMode = Number(store.settings.search_mode)
+const searchMode = ref(savedMode === 2 || savedMode === 3 ? savedMode : 1)
+const caseSensitive = ref(!!store.settings.search_case_sensitivity)
+const scope = ref<'all' | 'ot' | 'nt'>('all')
+const pinnedBooks = ref<number[] | null>(null)
+const pickedBooks = ref<number[]>([])
+const bookChoices = ref<{ label: string; value: number }[]>([])
+const lastQuery = ref('')
+let ignoreScopeEvent = 0
 const loading = ref(false)
-const results = ref<any[]>([])
+const results = ref<VerseHit[]>([])
+const focused = ref<VerseHit[] | null>(null)
+const bookCounts = ref<Record<number, number>>({})
+const chapterCounts = ref<Record<string, number>>({})
 const limitReached = ref(false)
+const bookFilter = ref<number | null>(null)
+const chapterFilter = ref<number | null>(null)
+const filterText = ref('')
+const diffMode = ref(false)
+
+const shown = computed(() => focused.value ?? results.value)
+const canDiff = computed(() => {
+  const seen = new Map<string, string>()
+  for (const row of results.value) {
+    const key = `${row.b}.${row.c}.${row.v}`
+    const prev = seen.get(key)
+    if (prev && prev !== row.bible) return true
+    if (!prev) seen.set(key, row.bible)
+  }
+  return false
+})
+const baseByVerse = computed(() => {
+  const map = new Map<string, VerseHit>()
+  for (const row of results.value) {
+    const key = `${row.b}.${row.c}.${row.v}`
+    if (!map.has(key)) map.set(key, row)
+  }
+  return map
+})
+const hasHits = computed(() => results.value.length > 0 || Object.keys(bookCounts.value).length > 0)
+
+const otCount = computed(() => sumBooks((b) => b < 40))
+const ntCount = computed(() => sumBooks((b) => b >= 40))
+
+const visible = computed(() => {
+  const needle = (filterText.value || '').trim().toLowerCase()
+  return shown.value.filter((r) => {
+    if (bookFilter.value != null && r.b !== bookFilter.value) return false
+    if (chapterFilter.value != null && r.c !== chapterFilter.value) return false
+    if (!needle) return true
+    const plain = `${r.ref} ${r.content.replace(/<[^>]+>/g, '')}`.toLowerCase()
+    return plain.includes(needle)
+  })
+})
+
+const pageSize = 100
+const shownCount = ref(pageSize)
+const paged = computed(() => visible.value.slice(0, shownCount.value))
+const moreCount = computed(() => Math.min(pageSize, Math.max(0, visible.value.length - shownCount.value)))
+
+watch([results, focused, bookFilter, chapterFilter, filterText], () => {
+  shownCount.value = pageSize
+})
+
+function showMore() {
+  shownCount.value += pageSize
+}
+
+const chartBars = computed(() => {
+  if (bookFilter.value != null) {
+    const prefix = `${bookFilter.value}:`
+    const chapters: { chapter: number; count: number }[] = []
+    for (const [key, count] of Object.entries(chapterCounts.value)) {
+      if (!key.startsWith(prefix) || count <= 0) continue
+      chapters.push({ chapter: Number(key.slice(prefix.length)), count })
+    }
+    chapters.sort((a, b) => a.chapter - b.chapter)
+    const max = Math.max(1, ...chapters.map((c) => c.count))
+    return chapters.map((c) => ({
+      key: `c${c.chapter}`,
+      label: `${store.bookName(bookFilter.value || 0)} ${c.chapter}`,
+      count: c.count,
+      pct: Math.round((c.count / max) * 100),
+      book: bookFilter.value,
+      chapter: c.chapter,
+    }))
+  }
+  const books = Object.entries(bookCounts.value)
+    .map(([b, count]) => ({ book: Number(b), count }))
+    .filter((x) => x.count > 0)
+    .sort((a, b) => a.book - b.book)
+  const max = Math.max(1, ...books.map((b) => b.count))
+  return books.map((b) => ({
+    key: `b${b.book}`,
+    label: store.bookName(b.book),
+    count: b.count,
+    pct: Math.round((b.count / max) * 100),
+    book: b.book,
+    chapter: undefined as number | undefined,
+  }))
+})
+
+function plain(html: string) {
+  return (html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function shortQuery(q: string) {
+  const chars = [...q]
+  if (chars.length === 0) return true
+  if (chars.length >= 2) return false
+  return chars[0].charCodeAt(0) <= 127
+}
+
+function highlightQuery(html: string, q: string) {
+  const needle = q.trim()
+  if (shortQuery(needle) || needle.includes(':::')) return html
+  if (searchMode.value !== 2 && needle.includes(':')) return html
+  let re: RegExp
+  try {
+    if (searchMode.value === 2) {
+      re = new RegExp(needle, caseSensitive.value ? 'g' : 'gi')
+      if (re.test('')) return html
+    } else {
+      const esc = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      re = new RegExp(esc, caseSensitive.value ? 'g' : 'gi')
+    }
+  } catch {
+    return html
+  }
+  return html.split(/(<[^>]+>)/).map((part) => {
+    if (part.startsWith('<')) return part
+    re.lastIndex = 0
+    return part.replace(re, (m) => `<mark class="bm-hit">${m}</mark>`)
+  }).join('')
+}
+
+function displayHtml(row: VerseHit) {
+  if (diffMode.value) {
+    const base = baseByVerse.value.get(`${row.b}.${row.c}.${row.v}`)
+    if (base && base.bible !== row.bible) return wordDiff(base.content, row.content, (word) => `<mark class="bm-hit">${word}</mark>`)
+  }
+  return highlightQuery(row.content, query.value)
+}
+
+function versePlain(row: VerseHit) {
+  return `[${row.bible} ${row.ref}] ${plain(row.content)}`
+}
+
+async function copyVerse(row: VerseHit) {
+  const text = versePlain(row)
+  try {
+    await navigator.clipboard.writeText(text)
+    $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
+  } catch {
+    $q.notify({ message: text, timeout: 4000 })
+  }
+}
+
+function askAbout(row: VerseHit) {
+  store.focusAgents({
+    quotes: [{ label: `${row.bible} ${row.ref}`, text: versePlain(row) }],
+  })
+}
+
+function sumBooks(pred: (book: number) => boolean) {
+  return Object.entries(bookCounts.value).reduce((n, [b, count]) => (pred(Number(b)) ? n + count : n), 0)
+}
+
+const searchableBooks = ref<number[]>(Array.from({ length: 66 }, (_, i) => i + 1))
+
+async function loadSearchBooks() {
+  const lists = await Promise.all(selectedBibles.value.map((bible) => callGo<number[]>('GetBibleBookList', bible)))
+  const ids = new Set<number>()
+  for (const list of lists) {
+    for (const id of list || []) if (id > 0) ids.add(id)
+  }
+  searchableBooks.value = ids.size ? [...ids].sort((a, b) => a - b) : Array.from({ length: 66 }, (_, i) => i + 1)
+  bookChoices.value = allBookChoices()
+}
+
+function allBookChoices() {
+  return searchableBooks.value.map((id) => ({ label: store.bookName(id) || `Book ${id}`, value: id }))
+}
+bookChoices.value = allBookChoices()
+
+function filterBooks(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    const q = val.trim().toLowerCase()
+    const all = allBookChoices()
+    bookChoices.value = q ? all.filter((opt) => opt.label.toLowerCase().includes(q)) : all
+  })
+}
+
+function onBooksPicked(val: number[] | null) {
+  const ids = (val || []).filter((id) => id > 0)
+  pinnedBooks.value = ids.length ? ids : null
+  if (query.value.trim()) void runSearch()
+}
+
+function restoreLast() {
+  if (!query.value.trim() && lastQuery.value) query.value = lastQuery.value
+}
+
+function scopeBooks() {
+  if (pinnedBooks.value?.length) return pinnedBooks.value
+  if (scope.value === 'ot') return Array.from({ length: 39 }, (_, i) => i + 1)
+  if (scope.value === 'nt') return Array.from({ length: 27 }, (_, i) => i + 40)
+  return [] as number[]
+}
+
+function bookIdsByName() {
+  const map = new Map<string, number>()
+  const lang = store.settings.ui_language || 'eng'
+  const tables = [store.booksData.abbrev[lang], store.booksData.abbrev.eng]
+  for (const table of tables) {
+    if (!table) continue
+    for (const [id, pair] of Object.entries(table)) {
+      const book = Number(id)
+      if (!book) continue
+      for (const name of pair || []) {
+        if (name) map.set(String(name).toLowerCase(), book)
+      }
+    }
+  }
+  return map
+}
+
+function applyIncomingQuery(raw: string) {
+  ignoreScopeEvent++
+  pinnedBooks.value = null
+  pickedBooks.value = []
+  scope.value = 'all'
+  const idx = raw.indexOf(':::')
+  if (idx <= 0) {
+    query.value = raw
+    queueMicrotask(() => { ignoreScopeEvent = Math.max(0, ignoreScopeEvent - 1) })
+    return
+  }
+  const head = raw.slice(0, idx).split(',').map((s) => s.trim()).filter(Boolean)
+  const installed = new Set(bibleOptions.value)
+  const names = bookIdsByName()
+  const bibles: string[] = []
+  const books: number[] = []
+  let ot = false
+  let nt = false
+  let known = head.length > 0
+  for (const token of head) {
+    const key = token.toLowerCase()
+    if (key === 'ot') ot = true
+    else if (key === 'nt') nt = true
+    else if (key === 'all') { ot = true; nt = true }
+    else if (installed.has(token)) bibles.push(token)
+    else if (names.has(key)) books.push(names.get(key) as number)
+    else known = false
+  }
+  if (!known) {
+    query.value = raw
+    queueMicrotask(() => { ignoreScopeEvent = Math.max(0, ignoreScopeEvent - 1) })
+    return
+  }
+  if (bibles.length) selectedBibles.value = [...new Set(bibles)]
+  query.value = raw.slice(idx + 3).trim()
+  const uniqueBooks = [...new Set(books)]
+  if (uniqueBooks.length && !ot && !nt) {
+    pinnedBooks.value = uniqueBooks
+    pickedBooks.value = uniqueBooks
+  } else if (ot && !nt) scope.value = 'ot'
+  else if (nt && !ot) scope.value = 'nt'
+  else if (uniqueBooks.length) {
+    pinnedBooks.value = uniqueBooks
+    pickedBooks.value = uniqueBooks
+  }
+  queueMicrotask(() => { ignoreScopeEvent = Math.max(0, ignoreScopeEvent - 1) })
+}
+
+function onScopePick() {
+  if (ignoreScopeEvent > 0) return
+  pinnedBooks.value = null
+  pickedBooks.value = []
+  runSearch()
+}
+
+function asCountMap(raw: Record<string, number> | undefined) {
+  const out: Record<number, number> = {}
+  for (const [k, v] of Object.entries(raw || {})) out[Number(k)] = Number(v) || 0
+  return out
+}
 
 async function runSearch() {
-  if (!query.value.trim()) return
+  const raw = query.value.trim()
+  if (!raw) return
+  if (raw.includes(':::')) applyIncomingQuery(raw)
+  const q = query.value.trim()
+  if (!q) return
+  lastQuery.value = q
   loading.value = true
+  bookFilter.value = null
+  chapterFilter.value = null
+  focused.value = null
   try {
-    const res = await callGo<any>('SearchBible', query.value, selectedBibles.value, [], searchMode.value, caseSensitive.value)
+    const res = await callGo<any>('SearchBible', q, selectedBibles.value, scopeBooks(), searchMode.value, caseSensitive.value)
     results.value = res?.results || []
+    bookCounts.value = asCountMap(res?.book_counts)
+    chapterCounts.value = res?.chapter_counts || {}
     limitReached.value = !!res?.limit_reached
+    if (searchMode.value === 3 && !results.value.length) {
+      $q.notify({ message: store.t('No similar verses. Semantic search uses the local paraphrase-multilingual model.'), type: 'warning' })
+    }
+    await loadMorphology()
   } finally {
     loading.value = false
   }
 }
 
-async function exportResults() {
-  const headers = ['Reference', 'Bible', 'Content']
-  const rows = results.value.map((r) => [r.ref, r.bible, r.content.replace(/<[^>]+>/g, '')])
-  const saved = await callGo<string>('ExportXLSX', 'BibleSearch', headers, rows, 'Search')
-  if (saved) $q.notify({ message: `Saved to ${saved}`, type: 'positive' })
+interface MorphBar { morphology: string; count: number; pct: number }
+const morphBars = ref<MorphBar[]>([])
+const morphTotal = computed(() => morphBars.value.reduce((n, bar) => n + bar.count, 0))
+
+async function loadMorphology() {
+  if (!/^[EGH]\d+\|/i.test(query.value.trim())) {
+    morphBars.value = []
+    return
+  }
+  const books = bookFilter.value ? [bookFilter.value] : scopeBooks()
+  const rows = (await callGo<{ morphology: string; count: number }[]>('GetMorphologyBreakdown', query.value, books, chapterFilter.value || 0)) || []
+  const max = rows[0]?.count || 1
+  morphBars.value = rows.map((row) => ({ ...row, pct: Math.round((100 * row.count) / max) }))
 }
+
+function applyMorph(morphology: string) {
+  const match = query.value.trim().match(/^([EGH]\d+)\|/i)
+  if (!match) return
+  query.value = `${match[1]}|${morphology},%`
+  runSearch()
+}
+
+function clearChartFilter() {
+  bookFilter.value = null
+  chapterFilter.value = null
+  focused.value = null
+  void loadMorphology()
+}
+
+async function clickBar(bar: { book?: number | null; chapter?: number }) {
+  if (bar.chapter != null) {
+    chapterFilter.value = chapterFilter.value === bar.chapter ? null : bar.chapter
+    void loadMorphology()
+    return
+  }
+  if (bar.book == null) return
+  if (bookFilter.value === bar.book && chapterFilter.value == null) {
+    clearChartFilter()
+    return
+  }
+  bookFilter.value = bar.book
+  chapterFilter.value = null
+  const loaded = results.value.filter((r) => r.b === bar.book).length
+  const expected = bookCounts.value[bar.book] || 0
+  if (loaded < expected) {
+    loading.value = true
+    try {
+      const res = await callGo<any>('SearchBible', query.value, selectedBibles.value, [bar.book], searchMode.value, caseSensitive.value)
+      focused.value = res?.results || []
+    } finally {
+      loading.value = false
+    }
+  } else {
+    focused.value = null
+  }
+  void loadMorphology()
+}
+
+const compareOpen = ref(false)
+const compareTitle = ref('')
+const compareRows = ref<{ bible: string; text: string; html: string }[]>([])
+
+function comparisonBibles(active: string) {
+  const installed = new Set(store.resources.bibles || [])
+  const custom = ((store.settings.verse_comparison_bibles || []) as string[]).filter((name) => installed.has(name))
+  const preferred = store.settings.verse_comparison_mode === 'custom' && custom.length
+    ? custom
+    : [store.settings.primary_bible || 'NET', 'OHGBi', active]
+  const out: string[] = []
+  for (const name of [active, ...preferred, store.settings.secondary_bible || 'KJV', ...selectedBibles.value]) {
+    if (name && installed.has(name) && !out.includes(name)) out.push(name)
+  }
+  return out.slice(0, 6)
+}
+
+function compareHtml(row: { html: string }, idx: number) {
+  if (idx === 0) return row.html
+  return wordDiff(compareRows.value[0]?.html || '', row.html, (word) => `<mark class="bm-hit">${word}</mark>`)
+}
+
+async function compareTranslations(r: VerseHit) {
+  compareTitle.value = `${r.ref} — ${store.t('Compare Translations')}`
+  compareRows.value = (await callGo<{ bible: string; text: string; html: string }[]>('CompareVerse', comparisonBibles(r.bible), r.b, r.c, r.v)) || []
+  compareOpen.value = true
+}
+
+function removeHit(r: VerseHit) {
+  const same = (x: VerseHit) => x.bible === r.bible && x.b === r.b && x.c === r.c && x.v === r.v
+  results.value = results.value.filter((x) => !same(x))
+  if (focused.value) focused.value = focused.value.filter((x) => !same(x))
+  const books = { ...bookCounts.value }
+  books[r.b] = Math.max(0, (books[r.b] || 0) - 1)
+  if (!books[r.b]) delete books[r.b]
+  bookCounts.value = books
+  const key = `${r.b}:${r.c}`
+  const chapters = { ...chapterCounts.value }
+  chapters[key] = Math.max(0, (chapters[key] || 0) - 1)
+  if (!chapters[key]) delete chapters[key]
+  chapterCounts.value = chapters
+  $q.notify({ message: `${store.t('Removed')}: ${r.ref}`, type: 'warning', timeout: 1200 })
+}
+
+function openHere(r: VerseHit, newTab: boolean) {
+  store.openInArea2(readerTitle(r.bible || store.currentBible), {
+    bible: r.bible || store.currentBible,
+    b: r.b,
+    c: r.c,
+    v: r.v,
+    label: `${r.bible || store.currentBible} ${store.bookName(r.b)} ${r.c}`,
+  }, newTab || props.tab.id.includes('__'))
+}
+
+function verseExportText() {
+  const list = visible.value
+  const multi = new Set(list.map((r) => r.bible).filter(Boolean)).size > 1
+  return list
+    .map((r) => {
+      const prefix = multi && r.bible ? `[${r.ref} ${r.bible}]` : `[${r.ref}]`
+      return `${prefix} ${r.content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}`
+    })
+    .join('\n\n')
+}
+
+function verseExportTable() {
+  const list = visible.value
+  const versions: string[] = []
+  const grouped = new Map<string, { ref: string; texts: Record<string, string> }>()
+  for (const r of list) {
+    const bible = r.bible || ''
+    if (bible && !versions.includes(bible)) versions.push(bible)
+    const key = `${r.b}:${r.c}:${r.v}:${r.ref}`
+    const row = grouped.get(key) || { ref: r.ref, texts: {} }
+    row.texts[bible] = r.content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+    grouped.set(key, row)
+  }
+  if (versions.length > 1) {
+    return {
+      headers: ['Reference', ...versions],
+      rows: [...grouped.values()].map((row) => [row.ref, ...versions.map((bible) => row.texts[bible] || '')]),
+    }
+  }
+  return {
+    headers: ['Reference', 'Content'],
+    rows: list.map((r) => [r.ref, r.content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()]),
+  }
+}
+
+async function exportResults(fmt: 'txt' | 'docx' | 'xlsx') {
+  if (!visible.value.length) {
+    $q.notify({ message: store.t('Nothing to export'), type: 'warning' })
+    return
+  }
+  const saved = fmt === 'xlsx'
+    ? await callGo<string>('ExportXLSX', 'BibleSearch', verseExportTable().headers, verseExportTable().rows, 'Verses')
+    : await callGo<string>(fmt === 'docx' ? 'ExportDOCX' : 'ExportTXT', 'BibleSearch', verseExportText())
+  if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
+}
+
+watch([searchMode, caseSensitive], () => {
+  store.settings.search_mode = searchMode.value
+  store.settings.search_case_sensitivity = caseSensitive.value
+  store.saveSettings()
+  if (query.value.trim()) runSearch()
+})
 
 watch(
   () => props.tab.query,
   (q) => {
     if (q) {
-      query.value = q
+      applyIncomingQuery(q)
       runSearch()
     }
   }
 )
+watch(() => selectedBibles.value.join(','), () => {
+  void loadSearchBooks()
+})
 onMounted(() => {
-  if (query.value) runSearch()
+  if (!selectedBibles.value.length) selectedBibles.value = bibleOptions.value.slice(0, 1)
+  void loadSearchBooks()
+  if (query.value) {
+    applyIncomingQuery(query.value)
+    runSearch()
+  }
 })
 </script>
+
+<style scoped>
+:deep(.bm-hit) {
+  background: rgba(245, 158, 11, 0.45);
+  border-radius: 3px;
+}
+</style>

@@ -3,20 +3,35 @@
     <q-header elevated class="bg-primary text-white">
       <q-toolbar dense>
         <q-btn flat dense round icon="menu" @click="store.leftDrawerOpen = !store.leftDrawerOpen" />
-        <q-toolbar-title class="text-subtitle1 text-weight-bold">
-          BibleMate AI Desktop
+        <q-toolbar-title class="text-subtitle1 text-weight-bold cursor-pointer" style="max-width: 220px" :title="store.t('Share')" @click="openShare">
+          BibleMate AI
         </q-toolbar-title>
+        <QuickSearch />
+        <q-btn flat dense round icon="arrow_back" :title="store.t('Back')" :disable="!store.navBack.length" @click="store.goBack()" />
+        <q-btn flat dense round icon="arrow_forward" :title="store.t('Forward')" :disable="!store.navForward.length" @click="store.goForward()" class="q-mr-xs" />
+        <q-btn flat dense round icon="link" :title="store.t('Copy')" @click="copyPassageLink" />
+        <q-btn flat dense round icon="bookmarks" :title="store.t('Bookmarks & History')" @click="store.libraryDialogOpen = true" />
 
-        <q-btn flat dense icon="menu_book" label="Bible 1" @click="openBiblePicker(1)" class="q-mr-xs" />
-        <q-btn flat dense icon="vertical_split" label="Bible 2" @click="openBiblePicker(2)" class="q-mr-xs" />
-        <q-btn flat dense icon="compare" label="Compare" @click="store.openInArea2('CompareChapter', {}, false)" class="q-mr-xs" />
+        <q-btn flat dense icon="menu_book" :label="store.t('Bible 1')" @click="openBiblePicker(1)" class="q-mr-xs" />
+        <q-btn flat dense icon="vertical_split" :label="store.t('Bible 2')" @click="openBiblePicker(2)" class="q-mr-xs" />
+        <q-btn flat dense icon="compare" :label="store.t('Compare')" @click="store.openInArea2('CompareChapter', {}, false)" class="q-mr-xs" />
+        <q-btn
+          flat
+          dense
+          round
+          :icon="store.settings.notes !== false ? 'edit_note' : 'edit_off'"
+          :color="store.settings.notes !== false ? 'secondary' : 'grey-4'"
+          :title="store.t('Notes')"
+          @click="toggleNotes"
+          class="q-mr-xs"
+        />
         <q-btn
           flat
           dense
           round
           :icon="store.syncScrollEnabled ? 'sync' : 'sync_disabled'"
           :color="store.syncScrollEnabled ? 'secondary' : 'grey-4'"
-          title="Sync Scrolling"
+          :title="store.t('Sync')"
           @click="toggleSyncScroll"
           class="q-mr-xs"
         />
@@ -41,7 +56,7 @@
     <LeftDrawer />
 
     <q-page-container class="full-height">
-      <q-page class="full-height" style="height: calc(100vh - 40px)">
+      <q-page class="bm-page">
         <div v-if="!store.ready" class="flex flex-center full-height">
           <q-spinner-dots size="48px" color="primary" />
         </div>
@@ -57,11 +72,26 @@
             <div v-show="layout !== 3" class="column full-height no-wrap">
               <div v-if="store.settings.show_tabs !== false" class="row items-center bg-transparent" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
                 <q-tabs v-model="store.activeArea1Tab" dense align="left" class="col text-secondary" inline-label outside-arrows mobile-arrows>
-                  <q-tab v-for="t in store.area1Tabs" :key="t.id" :name="t.id" :label="t.label" no-caps>
+                  <q-tab v-for="t in store.area1Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area1Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(1, t.id)" />
                   </q-tab>
                 </q-tabs>
-                <q-btn flat dense round icon="add" size="sm" @click="addArea1Tab" title="New Bible Tab" />
+                <q-btn flat dense round icon="add" size="sm" @click="addArea1Tab" :title="store.t('Add Bible Tab')" />
+                <q-btn flat dense round icon="more_vert" size="sm" :title="store.t('Bibles')">
+                  <q-menu>
+                    <q-list dense style="min-width: 180px">
+                      <q-item clickable v-close-popup :disable="store.area1Tabs.length < 2" @click="store.moveTab(1, -1)">
+                        <q-item-section>{{ store.t('Move tab left') }}</q-item-section>
+                      </q-item>
+                      <q-item clickable v-close-popup :disable="store.area1Tabs.length < 2" @click="store.moveTab(1, 1)">
+                        <q-item-section>{{ store.t('Move tab right') }}</q-item-section>
+                      </q-item>
+                      <q-item clickable v-close-popup :disable="store.area1Tabs.length < 2" @click="store.closeOtherTabs(1)">
+                        <q-item-section>{{ store.t('Close Others') }}</q-item-section>
+                      </q-item>
+                    </q-list>
+                  </q-menu>
+                </q-btn>
               </div>
               <q-tab-panels v-model="store.activeArea1Tab" animated class="col">
                 <q-tab-panel v-for="t in store.area1Tabs" :key="t.id" :name="t.id" class="q-pa-none full-height">
@@ -75,11 +105,26 @@
             <div v-show="layout !== 1" class="column full-height no-wrap">
               <div v-if="store.settings.show_tabs !== false" class="row items-center bg-transparent" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
                 <q-tabs v-model="store.activeArea2Tab" dense align="left" class="col text-secondary" inline-label outside-arrows mobile-arrows>
-                  <q-tab v-for="t in store.area2Tabs" :key="t.id" :name="t.id" :label="t.label" no-caps>
+                  <q-tab v-for="t in store.area2Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area2Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(2, t.id)" />
                   </q-tab>
                 </q-tabs>
-                <q-btn flat dense round icon="add" size="sm" @click="addArea2Tab" title="New Tool Tab" />
+                <q-btn flat dense round icon="add" size="sm" @click="addArea2Tab" :title="store.t('Add Tool Tab')" />
+                <q-btn flat dense round icon="more_vert" size="sm" :title="store.t('Tools')">
+                  <q-menu>
+                    <q-list dense style="min-width: 180px">
+                      <q-item clickable v-close-popup :disable="store.area2Tabs.length < 2" @click="store.moveTab(2, -1)">
+                        <q-item-section>{{ store.t('Move tab left') }}</q-item-section>
+                      </q-item>
+                      <q-item clickable v-close-popup :disable="store.area2Tabs.length < 2" @click="store.moveTab(2, 1)">
+                        <q-item-section>{{ store.t('Move tab right') }}</q-item-section>
+                      </q-item>
+                      <q-item clickable v-close-popup :disable="store.area2Tabs.length < 2" @click="store.closeOtherTabs(2)">
+                        <q-item-section>{{ store.t('Close Others') }}</q-item-section>
+                      </q-item>
+                    </q-list>
+                  </q-menu>
+                </q-btn>
               </div>
               <q-tab-panels v-model="store.activeArea2Tab" animated class="col">
                 <q-tab-panel v-for="t in store.area2Tabs" :key="t.id" :name="t.id" class="q-pa-none full-height">
@@ -91,8 +136,15 @@
                   <MultiTool v-else-if="t.title === 'MultiTool'" :tab="t" />
                   <NotesTool v-else-if="t.title === 'Notes' || t.title === 'Notepad'" :tab="t" />
                   <VerseSearchView v-else-if="t.title === 'Verses'" :tab="t" />
-                  <AiChatView v-else-if="['Chat', 'Partner', 'Agent', 'Workspace'].includes(t.title)" :tab="t" />
-                  <ReferenceToolsView v-else-if="['Chronology', 'Timelines', 'ReadingPlan', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast'].includes(t.title)" :tab="t" />
+                  <AiChatView v-else-if="['Agents', 'Chat', 'Partner', 'Agent', 'Workspace'].includes(t.title)" :tab="t" />
+                  <ReferenceToolsView v-else-if="['Chronology', 'Timelines', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'].includes(t.title)" :tab="t" />
+                  <ReadingPlanTool v-else-if="t.title === 'ReadingPlan'" :tab="t" />
+                  <MapTool v-else-if="t.title === 'Maps'" :tab="t" />
+                  <FamilyTool v-else-if="t.title === 'Relationships'" :tab="t" />
+                  <ScopeIndexTool v-else-if="t.title === 'BookIndex' || t.title === 'ChapterIndex'" :tab="t" />
+                  <ParousiaView v-else-if="t.title === 'Parousia'" :tab="t" />
+                  <CollectionTool v-else-if="t.title === 'Promises' || t.title === 'Parallels'" :tab="t" />
+                  <NamesTool v-else-if="t.title === 'Names'" :tab="t" />
                   <ReferenceSearchView v-else :tab="t" />
                 </q-tab-panel>
               </q-tab-panels>
@@ -104,14 +156,32 @@
 
     <BibleSelectionDialog />
     <SettingsDialog />
+    <LibraryDialog />
     <VerseContextMenu ref="verseCtxMenu" @highlighted="() => {}" />
     <TooltipPopup />
+    <q-dialog v-model="shareOpen">
+      <q-card style="min-width: 320px; max-width: 420px">
+        <q-card-section class="text-h6 text-secondary text-center">{{ store.t('URL & QR Code') }}</q-card-section>
+        <q-card-section class="column items-center q-gutter-sm">
+          <a class="text-secondary" :href="shareWeb" style="word-break: break-all; text-align: center">{{ shareWeb }}</a>
+          <img v-if="shareQR" :src="shareQR" alt="Passage QR code" width="250" height="250" />
+          <div class="text-caption text-grey" style="word-break: break-all; text-align: center">{{ shareLocal }}</div>
+        </q-card-section>
+        <q-card-actions align="center">
+          <q-btn flat no-caps color="primary" :label="store.t('Copy web link')" @click="copyShare(shareWeb)" />
+          <q-btn flat no-caps color="secondary" :label="store.t('Copy app link')" @click="copyShare(shareLocal)" />
+          <q-btn outline no-caps color="secondary" :label="store.t('Close')" v-close-popup />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-layout>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useQuasar } from 'quasar'
 import { useAppStore } from './stores/appStore'
+import { callGo, onGoEvent } from './bridge/wails'
 import { setupGlobalBibleEvents } from './composables/useBibleEvents'
 import { initTooltipListeners } from './composables/useTooltip'
 import { initOriginalHighlightListeners } from './composables/useOriginalHighlight'
@@ -119,6 +189,8 @@ import { setupSyncScrollForActiveTabs } from './composables/useSyncScroll'
 
 import LeftDrawer from './components/layout/LeftDrawer.vue'
 import BibleSelectionDialog from './components/common/BibleSelectionDialog.vue'
+import QuickSearch from './components/common/QuickSearch.vue'
+import LibraryDialog from './components/common/LibraryDialog.vue'
 import SettingsDialog from './components/common/SettingsDialog.vue'
 import VerseContextMenu from './components/common/VerseContextMenu.vue'
 import TooltipPopup from './components/common/TooltipPopup.vue'
@@ -130,12 +202,24 @@ import CompareChapterTool from './components/tools/CompareChapterTool.vue'
 import MultiTool from './components/tools/MultiTool.vue'
 import NotesTool from './components/tools/NotesTool.vue'
 import ReferenceToolsView from './components/tools/ReferenceToolsView.vue'
+import ReadingPlanTool from './components/tools/ReadingPlanTool.vue'
 import VerseSearchView from './components/search/VerseSearchView.vue'
 import ReferenceSearchView from './components/search/ReferenceSearchView.vue'
+import MapTool from './components/tools/MapTool.vue'
+import FamilyTool from './components/tools/FamilyTool.vue'
+import ScopeIndexTool from './components/tools/ScopeIndexTool.vue'
+import ParousiaView from './components/teachings/ParousiaView.vue'
+import CollectionTool from './components/tools/CollectionTool.vue'
+import NamesTool from './components/tools/NamesTool.vue'
 import AiChatView from './components/ai/AiChatView.vue'
 
 const store = useAppStore()
+const $q = useQuasar()
 const verseCtxMenu = ref<InstanceType<typeof VerseContextMenu> | null>(null)
+const shareOpen = ref(false)
+const shareWeb = ref('')
+const shareLocal = ref('')
+const shareQR = ref('')
 const isPortrait = ref(window.innerWidth < window.innerHeight)
 
 const layout = computed(() => store.settings.layout || 2)
@@ -148,6 +232,107 @@ const splitterModel = computed({
   set() {},
 })
 
+function passageLink() {
+  const bible = store.activeTab1
+  if (!bible) return ''
+  const tool = store.activeTab2
+  const names: Record<string, string> = {
+    Bible: 'bible',
+    ORB: 'orb',
+    OIB: 'oib',
+    OPB: 'opb',
+    ODB: 'odb',
+    OLB: 'olb',
+    Commentary: 'commentary',
+    Morphology: 'morphology',
+    Xrefs: 'xrefs',
+    Treasury: 'treasury',
+    Verses: 'verses',
+    Audio: 'audio',
+    Podcast: 'podcast',
+    Notes: 'notes',
+    Notepad: 'notepad',
+    Maps: 'maps',
+    Chronology: 'chronology',
+    Timelines: 'timelines',
+    ReadingPlan: 'readingplan',
+    Indexes: 'indexes',
+    Summary: 'summary',
+    Analysis: 'analysis',
+    Promises: 'promises',
+    Parallels: 'parallels',
+    Characters: 'characters',
+    Relationships: 'relationships',
+    Locations: 'locations',
+    Names: 'names',
+    Dictionaries: 'dictionaries',
+    Encyclopedias: 'encyclopedias',
+    Lexicons: 'lexicons',
+    Topics: 'topics',
+    CompareChapter: 'comparechapter',
+    MultiTool: 'multitool',
+    Parousia: 'parousia',
+    Agents: 'agents',
+    BookIndex: 'bookindex',
+    ChapterIndex: 'chapterindex',
+  }
+  const params = new URLSearchParams()
+  params.set('bbt', bible.bible || store.currentBible)
+  params.set('bb', String(bible.b))
+  params.set('bc', String(bible.c))
+  params.set('bv', String(bible.v))
+  if (tool) {
+    params.set('tool', names[tool.title] || tool.title.toLowerCase())
+    if (tool.bible) params.set('tbt', tool.bible)
+    params.set('tb', String(tool.b))
+    params.set('tc', String(tool.c))
+    params.set('tv', String(tool.v))
+    if (tool.query) params.set('tq', tool.query)
+  }
+  const layout = Number(store.settings.layout)
+  if (layout >= 1 && layout <= 3) params.set('l', String(layout))
+  return `biblemate://?${params.toString()}`
+}
+
+function webPassageURL() {
+  const local = passageLink()
+  const query = local.includes('?') ? local.slice(local.indexOf('?') + 1) : ''
+  return query ? `https://web.biblemate.ai/?${query}` : 'https://web.biblemate.ai/'
+}
+
+async function openShare() {
+  shareLocal.value = passageLink()
+  shareWeb.value = webPassageURL()
+  shareQR.value = (await callGo<string>('EncodeQR', shareWeb.value)) || ''
+  shareOpen.value = true
+}
+
+async function copyShare(text: string) {
+  if (!text) return
+  try {
+    await navigator.clipboard.writeText(text)
+    $q.notify({ message: store.t('Link copied'), type: 'positive', timeout: 1500 })
+  } catch {
+    $q.notify({ message: text, timeout: 5000 })
+  }
+}
+
+async function copyPassageLink() {
+  const link = passageLink()
+  if (!link) return
+  try {
+    await navigator.clipboard.writeText(link)
+    $q.notify({ message: store.t('Passage link copied'), type: 'positive', timeout: 1500 })
+  } catch {
+    $q.notify({ message: link, timeout: 5000 })
+  }
+}
+
+function toggleNotes() {
+  store.settings.notes = store.settings.notes === false
+  store.saveSettings()
+}
+
 function toggleDark() {
   store.settings.dark_mode = !store.settings.dark_mode
   store.saveSettings()
@@ -158,7 +343,8 @@ function toggleSyncScroll() {
   setupSyncScrollForActiveTabs()
 }
 
-watch(() => [store.activeArea1Tab, store.activeArea2Tab], () => {
+watch(() => [store.activeArea1Tab, store.activeArea2Tab, store.activeTab1?.bible, store.activeTab1?.b, store.activeTab1?.c, store.activeTab1?.v, store.activeTab2?.title], () => {
+  store.updateTitle()
   setupSyncScrollForActiveTabs()
 })
 
@@ -176,15 +362,36 @@ function addArea2Tab() {
   store.openInArea2('Commentary', {}, true)
 }
 
+let offDeepLink: (() => void) | null = null
+
+function onNavKey(e: KeyboardEvent) {
+  if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
+  if (e.key === 'ArrowLeft' && store.navBack.length) {
+    e.preventDefault()
+    store.goBack()
+  } else if (e.key === 'ArrowRight' && store.navForward.length) {
+    e.preventDefault()
+    store.goForward()
+  }
+}
+
 onMounted(async () => {
   window.addEventListener('resize', () => {
     isPortrait.value = window.innerWidth < window.innerHeight
   })
-  setupGlobalBibleEvents((b, c, v) => {
-    verseCtxMenu.value?.show(b, c, v)
+  window.addEventListener('keydown', onNavKey)
+  setupGlobalBibleEvents((b, c, v, bible, root) => {
+    verseCtxMenu.value?.show(b, c, v, bible, root)
   })
   initTooltipListeners()
   initOriginalHighlightListeners()
+  offDeepLink = onGoEvent('deeplink', (link) => store.applyDeepLink(link))
   await store.init()
+  store.applyDeepLink(await callGo('TakePendingDeepLink'))
+})
+
+onUnmounted(() => {
+  offDeepLink?.()
+  window.removeEventListener('keydown', onNavKey)
 })
 </script>

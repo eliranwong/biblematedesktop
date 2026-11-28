@@ -12,35 +12,35 @@
             no-caps
             toggle-color="primary"
             :options="[
-              { label: 'Area 1', value: 1 },
-              { label: 'Area 2', value: 2 },
+              { label: store.t('Area 1'), value: 1 },
+              { label: store.t('Area 2'), value: 2 },
             ]"
           />
         </div>
         <q-item clickable v-for="mode in bibleModes" :key="mode.id" @click="openBibleMode(mode.id)">
           <q-item-section avatar><q-icon :name="mode.icon" size="xs" /></q-item-section>
-          <q-item-section>{{ mode.label }}</q-item-section>
+          <q-item-section>{{ store.t(mode.label) }}</q-item-section>
         </q-item>
 
         <q-separator class="q-my-sm" />
         <q-item-label header class="text-weight-bold text-primary">{{ store.t('Study Tools') }}</q-item-label>
         <q-item clickable v-for="tool in studyTools" :key="tool.id" @click="openTool(tool.id)">
           <q-item-section avatar><q-icon :name="tool.icon" size="xs" /></q-item-section>
-          <q-item-section>{{ tool.label }}</q-item-section>
+          <q-item-section>{{ store.t(tool.label) }}</q-item-section>
         </q-item>
 
         <q-separator class="q-my-sm" />
         <q-item-label header class="text-weight-bold text-primary">{{ store.t('Search') }}</q-item-label>
         <q-item clickable v-for="s in searchTools" :key="s.id" @click="openTool(s.id)">
           <q-item-section avatar><q-icon :name="s.icon" size="xs" /></q-item-section>
-          <q-item-section>{{ s.label }}</q-item-section>
+          <q-item-section>{{ store.t(s.label) }}</q-item-section>
         </q-item>
 
         <q-separator class="q-my-sm" />
-        <q-item-label header class="text-weight-bold text-primary">AI</q-item-label>
-        <q-item clickable v-for="ai in aiTools" :key="ai.id" @click="openTool(ai.id)">
-          <q-item-section avatar><q-icon :name="ai.icon" size="xs" color="secondary" /></q-item-section>
-          <q-item-section>{{ ai.label }}</q-item-section>
+        <q-item-label header class="text-weight-bold text-primary">{{ store.t('BibleMate Agents') }}</q-item-label>
+        <q-item clickable @click="store.focusAgents()">
+          <q-item-section avatar><q-icon name="smart_toy" size="xs" color="secondary" /></q-item-section>
+          <q-item-section>{{ store.t('BibleMate Agents') }}</q-item-section>
         </q-item>
 
         <q-separator class="q-my-sm" />
@@ -49,7 +49,7 @@
           v-for="(bm, idx) in (store.settings.bookmarks || []).slice(0, 10)"
           :key="idx"
           clickable
-          @click="store.openInArea1(store.currentBible, bm.b, bm.c, bm.v)"
+          @click="store.openInArea1(bm.bible || store.currentBible, bm.b, bm.c, bm.v || 1)"
         >
           <q-item-section avatar><q-icon name="bookmark" size="xs" /></q-item-section>
           <q-item-section>{{ bm.label }}</q-item-section>
@@ -78,21 +78,24 @@ const bibleModes = [
 const studyTools = [
   { id: 'Commentary', label: 'Commentary', icon: 'comment' },
   { id: 'Morphology', label: 'Morphology', icon: 'spellcheck' },
-  { id: 'Xrefs', label: 'Cross References', icon: 'link' },
-  { id: 'Treasury', label: 'Treasury (TSKE)', icon: 'library_books' },
+  { id: 'Xrefs', label: 'Cross-references', icon: 'link' },
+  { id: 'Treasury', label: 'Treasury', icon: 'library_books' },
   { id: 'CompareChapter', label: 'Compare Chapter', icon: 'compare' },
-  { id: 'MultiTool', label: 'Multi-Tool Grid', icon: 'dashboard' },
-  { id: 'Notes', label: 'Verse Notes', icon: 'edit_note' },
+  { id: 'MultiTool', label: 'Multi-Tool Workspace', icon: 'dashboard' },
+  { id: 'Notes', label: 'Notes', icon: 'edit_note' },
   { id: 'Notepad', label: 'Notepad', icon: 'note_alt' },
-  { id: 'Indexes', label: 'Resource Indexes', icon: 'list_alt' },
+  { id: 'Indexes', label: 'Indexes', icon: 'list_alt' },
+  { id: 'BookIndex', label: 'Book Indexes', icon: 'library_books' },
+  { id: 'ChapterIndex', label: 'Chapter Indexes', icon: 'format_list_numbered' },
+  { id: 'Parousia', label: 'Parousia', icon: 'auto_awesome' },
   { id: 'Summary', label: 'Chapter Summary', icon: 'summarize' },
   { id: 'Analysis', label: 'Book Analysis', icon: 'analytics' },
-  { id: 'Books', label: 'Reference Books', icon: 'book' },
-  { id: 'Chronology', label: 'Chronology', icon: 'history' },
+  { id: 'Books', label: 'Books', icon: 'book' },
+  { id: 'Chronology', label: 'Bible Chronology', icon: 'history' },
   { id: 'Timelines', label: 'Timelines', icon: 'timeline' },
-  { id: 'ReadingPlan', label: 'Reading Plan', icon: 'event_available' },
-  { id: 'Audio', label: 'Audio Bible', icon: 'headphones' },
-  { id: 'Podcast', label: 'Podcasts', icon: 'podcasts' },
+  { id: 'ReadingPlan', label: 'Bible Reading Plan', icon: 'event_available' },
+  { id: 'Audio', label: 'Bible Audio', icon: 'headphones' },
+  { id: 'Podcast', label: 'Bible Podcast', icon: 'podcasts' },
 ]
 
 const searchTools = [
@@ -103,18 +106,12 @@ const searchTools = [
   { id: 'Topics', label: 'Topics', icon: 'topic' },
   { id: 'Characters', label: 'Characters', icon: 'person' },
   { id: 'Locations', label: 'Locations', icon: 'place' },
-  { id: 'Names', label: 'Bible Names', icon: 'badge' },
+  { id: 'Maps', label: 'Maps', icon: 'map' },
+  { id: 'Names', label: 'Names', icon: 'badge' },
   { id: 'Relationships', label: 'Relationships', icon: 'hub' },
   { id: 'Promises', label: 'Promises', icon: 'verified' },
   { id: 'Parallels', label: 'Parallels', icon: 'compare_arrows' },
   { id: 'API', label: 'API Query Console', icon: 'terminal' },
-]
-
-const aiTools = [
-  { id: 'Chat', label: 'AI Chat', icon: 'chat' },
-  { id: 'Partner', label: 'AI Partner', icon: 'psychology' },
-  { id: 'Agent', label: 'AI Agent', icon: 'smart_toy' },
-  { id: 'Workspace', label: 'Agentic Workspace', icon: 'terminal' },
 ]
 
 function openBibleMode(mode: string) {

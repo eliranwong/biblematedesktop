@@ -1,0 +1,849 @@
+package db
+
+import (
+	"encoding/base64"
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestCalvinItalicClosesOnTheWord(t *testing.T) {
+	got := finishCommentaryLinks(`he has not used the term <hu>יצר</hu>, (<i>yatsar,<i>) which signifies to frame`)
+	if strings.Contains(got, "yatsar,<i>") || !strings.Contains(got, "<i>yatsar,</i>") || !strings.Contains(got, ") which signifies") {
+		t.Fatalf("yatsar = %s", got)
+	}
+	kept := finishCommentaryLinks(`<i>) <i>kat'</i>`)
+	if !strings.Contains(kept, `<i>kat'</i>`) || strings.Contains(kept, `kat'</i></i>`) {
+		t.Fatalf("greek = %s", kept)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cCalvin.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 1, 1, 1, "eng")
+	if strings.Contains(live, "yatsar,<i>") || !strings.Contains(live, "<i>yatsar,</i>") || !strings.Contains(live, "which signifies to frame") {
+		t.Fatalf("calvin = %.400s", live)
+	}
+}
+
+func TestBrokenFileImageReleasesTheVerse(t *testing.T) {
+	got := finishCommentaryLinks(`<p><img src="file:///C:/Users/VALUED<vid id="v44.7.4"></vid><ref onclick="bcv(44,7,4)">7:4</ref></p>`)
+	if strings.Contains(got, "file://") || strings.Contains(got, "<img") || !strings.Contains(got, `<vid id="v44.7.4">`) || !strings.Contains(got, `emitEvent('bcv', [44,7,4])`) {
+		t.Fatalf("verse = %s", got)
+	}
+	kept := finishCommentaryLinks(`<img src="file:///C:/chart.jpg" alt="chart">`)
+	if !strings.Contains(kept, `src="file:///C:/chart.jpg"`) {
+		t.Fatalf("picture = %s", kept)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/commentaries/cPopularNT.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 44, 7, 4, "eng")
+	if strings.Contains(live, "file://") || !strings.Contains(live, `id="v44.7.4"`) {
+		t.Fatalf("acts 7 = %.300s", live)
+	}
+}
+
+func TestCalvinFrenchIsItalic(t *testing.T) {
+	got := finishCommentaryLinks(`<p><tl> La terre estoit vuide</tl>.” — “The earth was empty.”</p>`)
+	if strings.Contains(got, "<tl>") || !strings.Contains(got, "<i> La terre estoit vuide</i>") || !strings.Contains(got, "The earth was empty.") {
+		t.Fatalf("french = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cCalvin.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 1, 1, 0, "eng")
+	if strings.Contains(live, "<tl>") || !strings.Contains(live, "<i> La terre estoit vuide") || !strings.Contains(live, "ne servoit a rien</i>") {
+		i := strings.Index(live, "terre")
+		snippet := live
+		if i > 20 {
+			snippet = live[i-20:]
+		}
+		t.Fatalf("genesis french: %.220s", snippet)
+	}
+}
+
+func TestLangeDiagramIsAnImage(t *testing.T) {
+	got := repairImageDataTags(`<p><img src="data:image/png;base64,iVBORw0KGgo<num><num>H1</num></num>AAA="></p>`)
+	if strings.Contains(got, "<num>") || !strings.Contains(got, "data:image/png;base64,iVBORw0KGgoH1AAA=") {
+		t.Fatalf("diagram = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cLange.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 11, 6, 0, "eng")
+	if strings.Contains(live, "<num>") || !strings.Contains(live, "data:image/png;base64,") {
+		t.Fatalf("1 Kings 6 still has a broken picture")
+	}
+	i := strings.Index(live, "data:image/png;base64,")
+	rest := live[i+len("data:image/png;base64,"):]
+	end := strings.IndexAny(rest, `"'`)
+	if end < 0 {
+		t.Fatal("picture data did not close")
+	}
+	b64 := rest[:end]
+	if pad := len(b64) % 4; pad != 0 {
+		b64 += strings.Repeat("=", 4-pad)
+	}
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil || len(raw) < 8 || string(raw[:8]) != "\x89PNG\r\n\x1a\n" {
+		t.Fatalf("1 Kings 6 picture: %v %d", err, len(raw))
+	}
+}
+
+func TestEnglishCommentaryOfferIsRemoved(t *testing.T) {
+	in := "The claims are clear. Would you like me to do that next?"
+	got := in
+	for _, re := range aiFollowUpRes {
+		got = re.ReplaceAllString(got, "")
+	}
+	if strings.Contains(got, "Would you like") || !strings.Contains(got, "The claims are clear.") {
+		t.Fatalf("offer = %q", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cAIC.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 1, 1, 1, "eng")
+	if strings.Contains(live, "Would you like") || !strings.Contains(live, "Literary Context") {
+		tail := live
+		if len(tail) > 180 {
+			tail = tail[len(tail)-180:]
+		}
+		t.Fatalf("live: %s", tail)
+	}
+}
+
+func TestChineseCommentaryOfferIsRemoved(t *testing.T) {
+	in := "正文。\n\n---\n\n如果你愿意，我可以为你绘制一张图。"
+	got := in
+	for _, re := range aiFollowUpRes {
+		got = re.ReplaceAllString(got, "")
+	}
+	if strings.Contains(got, "如果你愿意") || !strings.Contains(got, "正文") {
+		t.Fatalf("offer = %q", got)
+	}
+	ask := "这节经文的深意。\n你要我继续吗？"
+	for _, re := range aiFollowUpRes {
+		ask = re.ReplaceAllString(ask, "")
+	}
+	if strings.Contains(ask, "你要我") || !strings.Contains(ask, "深意") {
+		t.Fatalf("ask = %q", ask)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cAICSC.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 1, 1, 2, "zh")
+	if strings.Contains(live, "如果你愿意") || !strings.Contains(live, "tohu") {
+		t.Fatalf("live: %.200s", live)
+	}
+	askLive := FetchCommentary(path, 1, 1, 16, "zh")
+	if strings.Contains(askLive, "你要我继续") || !strings.Contains(askLive, "环境管理") {
+		t.Fatalf("ask live missing the note")
+	}
+}
+
+func TestImpossibleVerseStaysText(t *testing.T) {
+	got := finishCommentaryLinks(`See <ref onclick="bcv(1,84,14)">Genesis 84:14</ref> and <ref onclick="bcv(2,7,27)">Exod 7:27</ref> and <ref onclick="bcv(43,3,16)">John 3:16</ref>.`)
+	if strings.Contains(got, "bcv(1,84,14)") || strings.Contains(got, "bcv(2,7,27)") || !strings.Contains(got, "Genesis 84:14") || !strings.Contains(got, "Exod 7:27") {
+		t.Fatalf("missing verse = %s", got)
+	}
+	if !strings.Contains(got, "emitEvent('bcv', [43,3,16])") {
+		t.Fatalf("john = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cAIC.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 1, 37, 15, "eng")
+	if strings.Contains(live, "bcv(1,84,14)") || !strings.Contains(live, "Genesis 84:14") {
+		t.Fatalf("live: %.180s", live)
+	}
+}
+
+func TestIllustratorWordOpensLexicon(t *testing.T) {
+	letter := rewriteSelfDictLinks(`<a href='dict://SELF.&#1488;'>&#1488;</a>`, "", "")
+	if strings.Contains(letter, "dict://") || strings.Contains(letter, "emitEvent") || !strings.Contains(letter, "&#1488;") {
+		t.Fatalf("single letter = %s", letter)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cBI.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	conn, err := OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var proverbs, isaiah string
+	if err := conn.QueryRow("SELECT Scripture FROM Commentary WHERE Book=20 AND Chapter=1").Scan(&proverbs); err != nil {
+		t.Fatal(err)
+	}
+	out := prepareVerseCommentary(path, proverbs, "eng", 20, 1)
+	if strings.Contains(out, "dict://") || !strings.Contains(out, `emitEvent('lex', ['G3850'])`) {
+		t.Fatalf("proverbs parable: %.400s", out)
+	}
+	if err := conn.QueryRow("SELECT Scripture FROM Commentary WHERE Book=23 AND Chapter=30").Scan(&isaiah); err != nil {
+		t.Fatal(err)
+	}
+	hebrew := prepareVerseCommentary(path, isaiah, "eng", 23, 30)
+	if strings.Contains(hebrew, "dict://") || !strings.Contains(hebrew, `BDB:::שֶׁבֶר`) {
+		t.Fatalf("isaiah breach: %.400s", hebrew)
+	}
+}
+
+func TestWhedonMemoryImages(t *testing.T) {
+	got := rewriteLinkEvents(`<p><img src="memory:img199.png"></p>`)
+	if !strings.Contains(got, `src="/dbimage/KIT/KIT_img199.png"`) || strings.Contains(got, "memory:") {
+		t.Fatal(got)
+	}
+	home, _ := os.UserHomeDir()
+	whedon := home + "/biblemate/data/commentaries/cWhedon.commentary"
+	if _, err := os.Stat(whedon); err != nil {
+		return
+	}
+	html := FetchCommentary(whedon, 10, 1, 0, "eng")
+	if !strings.Contains(html, `/dbimage/KIT/KIT_img`) || strings.Contains(html, "memory:img") {
+		t.Fatalf("Whedon image was not rewritten: %.200s", html)
+	}
+}
+
+func TestCommentaryShortNamesOpenVerse(t *testing.T) {
+	got := prepareVerseCommentary("cWesley.commentary", `Rom 14:11; Phi 2:10. 1Jo 2:27. 2Jo 1:1. 3Jo 1:11. Phm 1:10.`, "eng", 40, 1)
+	for _, want := range []string{
+		`bcv(45,14,11)`,
+		`bcv(50,2,10)`,
+		`bcv(62,2,27)`,
+		`bcv(63,1,1)`,
+		`bcv(64,1,11)`,
+		`bcv(57,1,10)`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+}
+
+func TestStoredCommentaryAddressOpensVerse(t *testing.T) {
+	deu := finishCommentaryLinks(`<ref onclick="bcv(5,30,6)">Deu 30:6; <a href='ref://5.30.16;'>Deu 30:16</ref>`)
+	if !strings.Contains(deu, `emitEvent('bcv', [5,30,6])`) || !strings.Contains(deu, `emitEvent('bcv', [5,30,16])`) || strings.Contains(deu, "ref://") {
+		t.Fatal(deu)
+	}
+	rom := finishCommentaryLinks(`<a classb>' href='520 2:3'>Rom 2:3</a>`)
+	if !strings.Contains(rom, `emitEvent('bcv', [45,2,3])`) || !strings.Contains(rom, ">Rom 2:3</ref>") || strings.Contains(rom, "classb") {
+		t.Fatal(rom)
+	}
+	john := finishCommentaryLinks(`reading a href='690 5'>1Jh 5</a>`)
+	if !strings.Contains(john, `emitEvent('bcv', [62,5,1])`) || strings.Contains(john, "href=") || !strings.Contains(john, ">1Jh 5</ref>") {
+		t.Fatal(john)
+	}
+	psalm := finishCommentaryLinks(`singing <a href='19.115:-18'>Psa 115:-18</a>`)
+	if !strings.Contains(psalm, `emitEvent('bcv', [19,115,1])`) || !strings.Contains(psalm, ">Psa 115:-18</ref>") {
+		t.Fatal(psalm)
+	}
+	mark := repairMisnumberedFootnotes(`<a name="_ftnref16" id="_ftnref16"></a><sup><a href="#_ftn1" style="color:#4D80B3;">16</a></sup><a name="_ftn16" id="_ftn16"></a>`)
+	if !strings.Contains(mark, `href="#_ftn16"`) || strings.Contains(mark, `href="#_ftn1"`) || !strings.Contains(mark, ">16</a>") {
+		t.Fatalf("misnumbered footnote = %s", mark)
+	}
+	span := repairMisnumberedFootnotes(`<a name="_ftnref44" id="_ftnref44"></a></span><sup><a href="#_ftn13">44</a></sup><a name="_ftn44" id="_ftn44"></a>`)
+	if !strings.Contains(span, `href="#_ftn44"`) || strings.Contains(span, `href="#_ftn13"`) || !strings.Contains(span, "</span><sup>") {
+		t.Fatalf("spanned footnote = %s", span)
+	}
+	same := `<a name="_ftnref1" id="_ftnref1"></a><sup><a href="#_ftn1">1</a></sup>`
+	if repairMisnumberedFootnotes(same) != same {
+		t.Fatal("matching footnote number was changed")
+	}
+	absent := `<a name="_ftnref9" id="_ftnref9"></a><sup><a href="#_ftn1">9</a></sup>`
+	if repairMisnumberedFootnotes(absent) != absent {
+		t.Fatal("footnote without a note was changed")
+	}
+	note := finishCommentaryLinks(`<a name="_ftnref1" id="_ftnref1"></a><p><a href="../../lange-nt/mat/python/cmtx/26.htm#_ftnref1">[1]</a></p>`)
+	if !strings.Contains(note, `href="#_ftnref1"`) || strings.Contains(note, ".htm#") {
+		t.Fatal(note)
+	}
+	intro := finishCommentaryLinks(`<vid id="v34.0.0" onclick="bcv(34,0,0)">0</vid><a href='book://PHC.34'>Introduction</a>`)
+	if !strings.Contains(intro, `href="#v34.0.0"`) || strings.Contains(intro, "book://") || !strings.Contains(intro, ">Introduction</a>") {
+		t.Fatal(intro)
+	}
+	home, _ := os.UserHomeDir()
+	greek := home + "/biblemate/data/commentaries/cCGrk.commentary"
+	if _, err := os.Stat(greek); err == nil {
+		live := FetchCommentary(greek, 41, 12, 0, "eng")
+		if !strings.Contains(live, `emitEvent('bcv', [5,30,16])`) || strings.Contains(live, "ref://") {
+			t.Fatalf("live deuteronomy missing, ref stays %v", strings.Contains(live, "ref://"))
+		}
+	}
+	lange := home + "/biblemate/data/commentaries/cLange.commentary"
+	if _, err := os.Stat(lange); err == nil {
+		matthew := FetchCommentary(lange, 40, 27, 0, "eng")
+		if !strings.Contains(matthew, `href="#_ftnref1"`) || strings.Contains(matthew, ".htm#") {
+			t.Fatal("Lange footnote still points at a missing file")
+		}
+		samuel := FetchCommentary(lange, 10, 17, 24, "eng")
+		if !strings.Contains(samuel, `id="_ftnref16"></a><sup><a href="#_ftn16"`) || strings.Contains(samuel, `id="_ftnref16"></a><sup><a href="#_ftn1"`) {
+			t.Fatalf("Lange 2 Samuel 17 footnote 16 still opens footnote 1: %.180s", samuel)
+		}
+		samuel19 := FetchCommentary(lange, 10, 19, 1, "eng")
+		if !strings.Contains(samuel19, `id="_ftnref44"></a></span><sup><a href="#_ftn44"`) || strings.Contains(samuel19, `id="_ftnref44"></a></span><sup><a href="#_ftn13"`) {
+			t.Fatalf("Lange 2 Samuel 19 footnote 44 still opens footnote 13")
+		}
+	}
+	phc := home + "/biblemate/data/commentaries/cPHC.commentary"
+	if _, err := os.Stat(phc); err == nil {
+		nahum := FetchCommentary(phc, 34, 1, 0, "eng")
+		if !strings.Contains(nahum, `href="#v34.0.0"`) || strings.Contains(nahum, "book://") {
+			t.Fatal("PHC introduction still points at a missing book")
+		}
+	}
+}
+
+func TestCHPHeadingClosesBold(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cCHP.commentary"
+	if _, err := os.Stat(path); err != nil {
+		t.Skip("CHP commentary not installed")
+	}
+	html := FetchCommentary(path, 10, 1, 18, "eng")
+	if !strings.Contains(html, "THE SONG OF THE BOW</b>") {
+		t.Fatalf("heading bold still open: %.180s", html)
+	}
+	if strings.Contains(html, "THE SONG OF THE BOW</i>") {
+		t.Fatal("heading still closes italic before bold")
+	}
+}
+
+func TestVincentBareRefsOpen(t *testing.T) {
+	got := prepareVerseCommentary("", `See <ref>Joh 19:39</ref> and <ref>Joh 1:19-24</ref>.`, "eng", 0, 0)
+	if !strings.Contains(got, `emitEvent('bcv', [43,19,39])`) || !strings.Contains(got, `emitEvent('bcv', [43,1,19])`) {
+		t.Fatalf("bare refs: %s", got)
+	}
+	if !strings.Contains(got, ">Joh 19:39</ref>") || !strings.Contains(got, ">Joh 1:19-24</ref>") {
+		t.Fatalf("labels: %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cVincent.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 43, 3, 1, "eng")
+	if strings.Contains(live, "<ref>Joh") || !strings.Contains(live, `emitEvent('bcv', [43,`) {
+		t.Fatalf("Vincent John 3: %.240s", live)
+	}
+}
+
+func TestCommentaryTransliterationCloses(t *testing.T) {
+	got := prepareVerseCommentary("", `<i>David (<lat>ish</span></i> - a husband) and <lat>beli</lat>`, "eng", 0, 0)
+	if !strings.Contains(got, `<lat>ish</lat>`) || strings.Contains(got, `<lat>ish</span>`) {
+		t.Fatalf("span close = %s", got)
+	}
+	if !strings.Contains(got, `<lat>beli</lat>`) {
+		t.Fatalf("closed lat = %s", got)
+	}
+}
+
+func TestLangeUnderscoreRefsOpen(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cLange.commentary"
+	if _, err := os.Stat(path); err != nil {
+		t.Skip("Lange commentary not installed")
+	}
+	live := FetchCommentary(path, 10, 22, 0, "eng")
+	if !strings.Contains(live, `onclick="bcv(19,57,5)">Psa_57:5</ref>`) {
+		t.Fatal("Lange 2 Samuel 22 did not link Psa_57:5")
+	}
+}
+
+func TestCommentaryIntroductionIsNotNumberedZero(t *testing.T) {
+	got := prepareVerseCommentary("", `<vid id="v10.1.0" onclick="bcv(10,1,0)">0</vid><p>An Amalekite comes to David</p><vid id="v10.1.1" onclick="bcv(10,1,1)">1</vid>`, "eng", 0, 0)
+	if strings.Contains(got, ">0</vid>") || !strings.Contains(got, `id="v10.1.0"`) || !strings.Contains(got, ">1</vid>") {
+		t.Fatalf("intro marker = %s", got)
+	}
+	if !strings.Contains(got, "An Amalekite comes to David") {
+		t.Fatalf("introduction removed: %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cClarke.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 10, 1, 0, "eng")
+	if strings.Contains(live, ">0</vid>") || !strings.Contains(live, "An Amalekite") {
+		t.Fatal("Clarke 2 Samuel 1 still shows the introduction as verse 0")
+	}
+}
+
+func TestSameChapterVerseOpens(t *testing.T) {
+	got := prepareVerseCommentary("", `(verse 22). Hom. Il. vii., ver. 305. Act. v. ver. 51. See verse 3. (Verses 35, 36.) See verses 6 and 16. Ver. 26, 20:11. (vv. 6, 7.) recall Absalom, vv. 1-20. In Verr. vv. 46. <ref onclick="bcv(43,3,2)">Ver. 2</ref>`, "eng", 43, 3)
+	for _, want := range []string{"[43,3,22]", "[43,3,3]", "[43,3,35]", "[43,3,36]", "[43,3,6]", "[43,3,16]", "[43,3,26]", "[43,3,7]", "[43,3,1]"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "[43,3,305]") || strings.Contains(got, "[43,3,51]") || strings.Contains(got, "[43,3,20]") || strings.Contains(got, "[43,3,46]") {
+		t.Fatalf("wrong citation linked: %s", got)
+	}
+	if strings.Contains(got, `">Ver. 2</ref></ref>`) || strings.Count(got, ">Ver. 2</ref>") != 1 {
+		t.Fatalf("existing Ver. 2 wrapped twice: %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cPulpit.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 43, 3, 0, "eng")
+	if !strings.Contains(live, `emitEvent('bcv', [43,3,22])`) || !strings.Contains(live, ">verse 22</ref>") {
+		t.Fatal("Pulpit John 3 left verse 22 unlinked")
+	}
+	clarke := home + "/biblemate/data/commentaries/cClarke.commentary"
+	if _, err := os.Stat(clarke); err == nil {
+		absalom := FetchCommentary(clarke, 10, 14, 0, "eng")
+		if !strings.Contains(absalom, `emitEvent('bcv', [10,14,1])`) || !strings.Contains(absalom, ">vv. 1-20</ref>") {
+			t.Fatal("Clarke 2 Samuel 14 left vv. 1-20 unlinked")
+		}
+	}
+}
+
+func TestSameBookChapterOpens(t *testing.T) {
+	got := prepareVerseCommentary("", `(chap. 7.). In chapters 10 and 17. See chap. 13:26, 27. (chaps. 15., 16.) (ch. 8-10.) <b>Chapter 8</b> Book II, chap. 1. b. 7:, ch. 7. l. 2. ch. 10. The end. chap. 52.`, "eng", 43, 3)
+	for _, want := range []string{"[43,7,1]", "[43,10,1]", "[43,17,1]", "[43,13,26]", "[43,13,27]", "[43,15,1]", "[43,16,1]", "[43,8,1]"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, ">Chapter 8</ref>") || strings.Contains(got, ">chap. 1</ref>") || strings.Contains(got, ">ch. 7</ref>") || strings.Contains(got, ">ch. 10</ref>") || strings.Contains(got, "[43,52,") {
+		t.Fatalf("heading or other work linked: %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cLange.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 43, 3, 0, "eng")
+	if !strings.Contains(live, `emitEvent('bcv', [43,10,1])`) || !strings.Contains(live, `emitEvent('bcv', [43,17,1])`) {
+		t.Fatal("Lange John 3 left chapters 10 and 17 unlinked")
+	}
+}
+
+func TestLegacyFontColorInCommentary(t *testing.T) {
+	got := applyLegacyFontColors(`<font color='3'><b>GENESIS 1</b></font><font color='4'>note</font>`)
+	if !strings.Contains(got, `<font color='brown'>`) || !strings.Contains(got, `<font color='navy'>`) {
+		t.Fatalf("light = %s", got)
+	}
+	dark := ApplyStudyDark(got)
+	if !strings.Contains(dark, `<font color='pink'>`) || !strings.Contains(dark, `<font color='lightskyblue'>`) {
+		t.Fatalf("dark = %s", dark)
+	}
+}
+
+func TestCommentaryMarkerBeforeRuleStaysWithNote(t *testing.T) {
+	raw := `<vid id="v43.3.1"></vid><hr><p>Nicodemus</p><vid id="v43.3.2"></vid><hr><p>by night</p>`
+	got := commentarySectionsForVerse(raw, 43, 3, 1)
+	if !strings.Contains(got, "Nicodemus") || strings.Contains(got, "by night") {
+		t.Fatalf("section = %s", got)
+	}
+}
+
+func TestCommentarySectionsForVerse(t *testing.T) {
+	raw := `<vid id="v10.1.1" onclick="bcv(10,1,1)"></vid> intro<hr><vid id="v10.1.2" onclick="bcv(10,1,2)"></vid><vid id="v10.1.3" onclick="bcv(10,1,3)"></vid> the note<hr><vid id="v10.1.4"></vid> later`
+	got := commentarySectionsForVerse(raw, 10, 1, 2)
+	if !strings.Contains(got, "the note") || strings.Contains(got, "later") || strings.Contains(got, "intro") {
+		t.Fatalf("section = %s", got)
+	}
+}
+
+func TestCommentarySectionsForVersesKeepsSharedNoteOnce(t *testing.T) {
+	raw := `<vid id="v10.1.1"></vid> intro<hr><vid id="v10.1.2"></vid><vid id="v10.1.3"></vid> the note<hr><vid id="v10.1.4"></vid> later`
+	got := commentarySectionsForVerses(raw, 10, 1, []int{2, 3})
+	if strings.Count(got, "the note") != 1 || strings.Contains(got, "later") || strings.Contains(got, "intro") {
+		t.Fatalf("section = %s", got)
+	}
+}
+
+func TestInstalledCommentaries(t *testing.T) {
+	kept := applyAIVerseRe("約書亞記第十五章第29節", 6, 15, aiZhVerseRe, true)
+	if strings.Contains(kept, "<ref") {
+		t.Fatalf("chapter-and-verse was linked: %s", kept)
+	}
+	titled := linkAIBookTitles("見《列王記下》2:1和《創世記》1:1–2:3")
+	if !strings.Contains(titled, `bcv(12,2,1)`) || !strings.Contains(titled, `>《列王記下》2:1</ref>`) || !strings.Contains(titled, `bcv(1,1,1)`) || !strings.Contains(titled, `>《創世記》1:1–2:3</ref>`) {
+		t.Fatalf("book title link: %s", titled)
+	}
+	english := linkAIBookTitles("# Commentary - John 3:16\n# Commentary - 1Kgs 3:4\nPsalm\u202f68:18 and 1\u202fKgs\u202f11:4. in 1:1. Hebrew 1:1.")
+	if !strings.Contains(english, `bcv(43,3,16)`) || !strings.Contains(english, `>John 3:16</ref>`) || !strings.Contains(english, `bcv(11,3,4)`) || !strings.Contains(english, `bcv(19,68,18)`) || !strings.Contains(english, `bcv(11,11,4)`) || strings.Contains(english, `>in 1:1</ref>`) || strings.Contains(english, `>Hebrew 1:1</ref>`) {
+		t.Fatalf("plain English book: %s", english)
+	}
+	plain := linkAIBookTitles("見詩篇 19:1（創 1:28），約翰福音 1:1-3。再創 1:1。约 3:16。诗篇 19:1。參伯記 1:20。約翰 12:40。何西阿 13:14。彌迦 3:12。耶利米 31:31。出埃及 34:6。哈巴谷 2:4。歷下 32:25。歷上 26:1。约伯记 1:1。歷史上的故事。")
+	note := LinkPlainBookTitles(`<p>見約翰 12:40。歷史上的故事。<ref onclick="bcv(43,3,16)">John 3:16</ref></p>`)
+	if !strings.Contains(note, `bcv(43,12,40)`) || strings.Contains(note, `歷史上</ref>`) || strings.Count(note, `bcv(43,3,16)`) != 1 {
+		t.Fatalf("note titles = %s", note)
+	}
+	short := linkAIBookTitles("列王记下 2:3。约壹 1:7。斯帖记 4:11。列上 22:17。列下 8:22。阿摩司 1:1。以斯帖 2:7。尼希米 1:11。哥前 11:23。哥后 9:7。以弗所 1:7。撒母耳上 30:24。徒行 16:24。阿摩司書 1:2。瑪太福音 25:35。智慧篇 13:1。默示錄 8:1。")
+	if !strings.Contains(short, `bcv(12,2,3)`) || !strings.Contains(short, `bcv(62,1,7)`) || !strings.Contains(short, `bcv(17,4,11)`) || !strings.Contains(short, `bcv(11,22,17)`) || !strings.Contains(short, `bcv(12,8,22)`) || !strings.Contains(short, `bcv(30,1,1)`) || !strings.Contains(short, `bcv(17,2,7)`) || !strings.Contains(short, `bcv(16,1,11)`) || !strings.Contains(short, `bcv(46,11,23)`) || !strings.Contains(short, `bcv(47,9,7)`) || !strings.Contains(short, `bcv(49,1,7)`) || !strings.Contains(short, `bcv(9,30,24)`) || !strings.Contains(short, `bcv(44,16,24)`) || !strings.Contains(short, `>阿摩司書 1:2</ref>`) || !strings.Contains(short, `bcv(40,25,35)`) || !strings.Contains(short, `bcv(89,13,1)`) || !strings.Contains(short, `bcv(66,8,1)`) {
+		t.Fatalf("short Chinese books = %s", short)
+	}
+	if !strings.Contains(plain, `bcv(19,19,1)`) || !strings.Contains(plain, `>詩篇 19:1</ref>`) || !strings.Contains(plain, `bcv(1,1,28)`) || !strings.Contains(plain, `bcv(43,1,1)`) || !strings.Contains(plain, `>約翰福音 1:1-3</ref>`) || !strings.Contains(plain, `bcv(43,3,16)`) || !strings.Contains(plain, `>约 3:16</ref>`) || !strings.Contains(plain, `>诗篇 19:1</ref>`) || strings.Contains(plain, `>再創 1:1</ref>`) || !strings.Contains(plain, `bcv(18,1,20)`) || !strings.Contains(plain, `bcv(43,12,40)`) || !strings.Contains(plain, `bcv(28,13,14)`) || !strings.Contains(plain, `bcv(33,3,12)`) || !strings.Contains(plain, `bcv(24,31,31)`) || !strings.Contains(plain, `bcv(2,34,6)`) || !strings.Contains(plain, `bcv(35,2,4)`) || !strings.Contains(plain, `bcv(14,32,25)`) || !strings.Contains(plain, `bcv(13,26,1)`) || !strings.Contains(plain, `>约伯记 1:1</ref>`) || strings.Contains(plain, `歷史上</ref>`) {
+		t.Fatalf("plain Chinese book: %s", plain)
+	}
+	home, _ := os.UserHomeDir()
+	barnes := home + "/biblemate/data/commentaries/cBarnes.commentary"
+	aic := home + "/biblemate/data/commentaries/cAIC.commentary"
+	if _, err := os.Stat(barnes); err != nil {
+		t.Skip("commentaries not installed")
+	}
+	html := FetchCommentary(barnes, 10, 1, 2, "eng")
+	if html == "" || !strings.Contains(html, `id="v10.1.2"`) || !strings.Contains(html, `emitEvent('bcv'`) {
+		t.Fatalf("Barnes 2 Samuel 1:2 missing: %.180s", html)
+	}
+	if strings.Contains(html, `id="v10.1.4"`) && !strings.Contains(html, `id="v10.1.2"`) {
+		t.Fatalf("wrong Barnes section: %.180s", html)
+	}
+	ex21 := FetchCommentary(aic, 2, 21, 27, "eng")
+	if strings.Contains(ex21, "If you wish") || strings.Contains(ex21, "Would you like me to") || strings.TrimSpace(ex21) == "" {
+		t.Fatalf("AIC Exodus 21:27 still ends with the offer: %.160s", ex21)
+	}
+	ai := FetchCommentary(aic, 43, 3, 16, "eng")
+	if !strings.HasPrefix(strings.TrimSpace(ai), "# Commentary") {
+		t.Fatalf("AIC did not stay markdown: %.120s", ai)
+	}
+	if !strings.Contains(ai, `Commentary - <ref onclick="emitEvent('bcv', [43,3,16]); return false;">John 3:16</ref>`) {
+		t.Fatalf("AIC title was not linked: %.180s", ai)
+	}
+	psalm := FetchCommentary(aic, 12, 6, 19, "eng")
+	if !strings.Contains(psalm, `emitEvent('bcv', [19,68,18])`) || !strings.Contains(psalm, "68:18") {
+		t.Fatalf("AIC Psalm 68:18 was not linked: %.220s", psalm)
+	}
+	if strings.Contains(ai, "If you’d like") || strings.Contains(ai, "If you'd like") || strings.Contains(ai, "Certainly") || strings.Contains(ai, "Alright") {
+		t.Fatalf("AIC offer was not removed: %.160s", ai)
+	}
+	if !strings.Contains(ai, "Literary Context") {
+		t.Fatalf("AIC lost the commentary: %.160s", ai)
+	}
+	gen := FetchCommentary(aic, 1, 1, 4, "eng")
+	if !strings.Contains(gen, `emitEvent('bcv', [1,1,3])`) || !strings.Contains(gen, ">v. 3</ref>") {
+		t.Fatalf("AIC v. 3 was not linked: %.200s", gen)
+	}
+	intro := FetchCommentary(aic, 1, 1, 3, "eng")
+	if !strings.Contains(intro, `emitEvent('bcv', [1,1,1])`) || !strings.Contains(intro, ">1:1</ref>") || !strings.Contains(intro, `emitEvent('bcv', [1,1,2])`) {
+		t.Fatalf("AIC same-book 1:1 was not linked: %.220s", intro)
+	}
+	tc := home + "/biblemate/data/commentaries/cAICTC.commentary"
+	if _, err := os.Stat(tc); err == nil {
+		zh := FetchCommentary(tc, 43, 3, 16, "tc")
+		if strings.Contains(zh, "以下是對") || strings.Contains(zh, "好的，") || !strings.Contains(zh, "經文上下文") {
+			t.Fatalf("Chinese AIC offer was not removed: %.160s", zh)
+		}
+		zhGen := FetchCommentary(tc, 1, 1, 4, "tc")
+		if !strings.Contains(zhGen, `emitEvent('bcv', [1,1,3])`) || !strings.Contains(zhGen, ">第3節</ref>") {
+			t.Fatalf("Chinese AIC verse mark was not linked: %.200s", zhGen)
+		}
+		zhSpan := FetchCommentary(tc, 1, 2, 10, "tc")
+		if !strings.Contains(zhSpan, `emitEvent('bcv', [1,2,11])`) || !strings.Contains(zhSpan, ">第11–14節</ref>") {
+			t.Fatalf("Chinese AIC verse span was not linked: %.200s", zhSpan)
+		}
+		zhTitle := FetchCommentary(tc, 1, 1, 3, "tc")
+		if !strings.Contains(zhTitle, `emitEvent('bcv', [1,1,3])`) || !strings.Contains(zhTitle, ">《創世記》1:3</ref>") {
+			t.Fatalf("Chinese book title was not linked: %.200s", zhTitle)
+		}
+		if !strings.Contains(zhTitle, `emitEvent('bcv', [1,1,4])`) || !strings.Contains(zhTitle, ">1:4-5</ref>") || !strings.Contains(zhTitle, `emitEvent('bcv', [1,1,14])`) || !strings.Contains(zhTitle, ">1:14-18</ref>") {
+			t.Fatalf("Chinese AIC verse range was not linked: %.220s", zhTitle)
+		}
+		num := FetchCommentary(tc, 4, 31, 20, "tc")
+		if strings.Contains(num, "如果你需要") || strings.TrimSpace(num) == "" {
+			t.Fatalf("Chinese Numbers 31:20 still ends with the offer: %.160s", num)
+		}
+		chr := FetchCommentary(tc, 14, 36, 1, "tc")
+		if strings.Contains(chr, "如果您需要") || !strings.Contains(chr, "堅守信心") {
+			t.Fatalf("Chinese 2 Chronicles 36:1 still ends with the offer: %.160s", chr)
+		}
+		psalm50 := FetchCommentary(tc, 19, 50, 6, "tc")
+		if strings.Contains(psalm50, "如果你願意") || strings.Contains(psalm50, "💡") || strings.TrimSpace(psalm50) == "" {
+			t.Fatalf("Chinese Psalm 50:6 still ends with the offer: %.160s", psalm50)
+		}
+		zhJohn := FetchCommentary(tc, 43, 3, 16, "tc")
+		if !strings.Contains(zhJohn, `註釋 - <ref onclick="emitEvent('bcv', [43,3,16]); return false;">約 3:16</ref>`) {
+			t.Fatalf("Chinese title was not linked: %.180s", zhJohn)
+		}
+		scPath := home + "/biblemate/data/commentaries/cAICSC.commentary"
+		if _, err := os.Stat(scPath); err == nil {
+			sc := FetchCommentary(scPath, 1, 1, 1, "sc")
+			if !strings.Contains(sc, `注释 - <ref onclick="emitEvent('bcv', [1,1,1]); return false;">创 1:1</ref>`) {
+				t.Fatalf("Simplified title was not linked: %.180s", sc)
+			}
+			scChr := FetchCommentary(scPath, 14, 36, 1, "sc")
+			if strings.Contains(scChr, "如果您需要") || !strings.Contains(scChr, "坚守信心") {
+				t.Fatalf("Simplified 2 Chronicles 36:1 still ends with the offer: %.160s", scChr)
+			}
+		}
+	}
+	if !strings.Contains(ai, "emitEvent('bcv'") {
+		t.Fatal("AIC verse links were not rewritten")
+	}
+}
+
+func TestSplitBibleLinksOpenTheNamedBook(t *testing.T) {
+	isa := finishCommentaryLinks(`<ref onclick="bcv(9,51,17)"><a href='bible://1Sa.51.1'>Isa 51</ref>:17</a>`)
+	if !strings.Contains(isa, `emitEvent('bcv', [23,51,17])`) || !strings.Contains(isa, ">Isa 51:17</ref>") || strings.Contains(isa, "bible://") {
+		t.Fatalf("isaiah: %s", isa)
+	}
+	echo := finishCommentaryLinks(`<ref onclick="bcv(9,21,4)"><a href='bible://1Sa.21.1'>Isa 21</ref>:4</a>"><ref onclick="bcv(9,21,1)"><a href='bible://1Sa.2.1'>Isa. 2</ref>1</a>:4</a>`)
+	if strings.Count(echo, "emitEvent('bcv'") != 1 || !strings.Contains(echo, `emitEvent('bcv', [23,21,4])`) || strings.Contains(echo, "Isa. 2") {
+		t.Fatalf("echo: %s", echo)
+	}
+	chapter := finishCommentaryLinks(`cites <ref onclick="bcv(9,53,1)"><a href='bible://1Sa.5.1'>Isa 5</ref>3</a>`)
+	if !strings.Contains(chapter, `emitEvent('bcv', [23,53,1])`) || !strings.Contains(chapter, ">Isa 53</ref>") {
+		t.Fatalf("chapter: %s", chapter)
+	}
+	isaVerse := finishCommentaryLinks(`<ref onclick="bcv(9,21,1)"><a href='bible://1Sa.2.1'>Isa. 2</ref>1</a>:4`)
+	if !strings.Contains(isaVerse, `emitEvent('bcv', [23,21,4])`) || !strings.Contains(isaVerse, ">Isa. 21:4</ref>") || strings.Contains(isaVerse, "Isa. 2</") {
+		t.Fatalf("isaiah 21:4: %s", isaVerse)
+	}
+	matthew := finishCommentaryLinks(`cf <ref onclick="bcv(40,11,5)">5</ref>:19 and <ref onclick="bcv(40,5,23)">23</ref>:16-22 and <ref onclick="bcv(45,11,9)">9</ref>:30-10:21`)
+	if !strings.Contains(matthew, `emitEvent('bcv', [40,5,19])`) || !strings.Contains(matthew, ">5:19</ref>") || strings.Contains(matthew, "[40,11,5]") || !strings.Contains(matthew, `emitEvent('bcv', [40,23,16])`) || !strings.Contains(matthew, ">23:16-22</ref>") || !strings.Contains(matthew, `emitEvent('bcv', [45,9,30])`) || !strings.Contains(matthew, ">9:30-10:21</ref>") {
+		t.Fatalf("matthew 5:19: %s", matthew)
+	}
+	enoch := finishCommentaryLinks(`Baruch <ref onclick="bcv(42,8,6)">6</ref>:5`)
+	if strings.Contains(enoch, "[42,6,5]") || !strings.Contains(enoch, "[42,8,6]") {
+		t.Fatalf("baruch: %s", enoch)
+	}
+	inherited := finishCommentaryLinks(`<ref onclick="bcv(41,4,1)">Mk 4:1</ref> comes to <ref onclick="bcv(40,8,4)">4</ref>:35 and <ref onclick="bcv(1,25,24)">Gen. 25:24</ref>; comp <ref onclick="bcv(42,1,29)">29</ref>:21`)
+	if !strings.Contains(inherited, `emitEvent('bcv', [41,4,35])`) || !strings.Contains(inherited, ">4:35</ref>") || strings.Contains(inherited, ">4</ref>:35") || !strings.Contains(inherited, `emitEvent('bcv', [1,29,21])`) || !strings.Contains(inherited, ">29:21</ref>") {
+		t.Fatalf("inherited book: %s", inherited)
+	}
+	digits := finishCommentaryLinks(`<ref onclick="bcv(14,5,12)">2Ch 5:12</ref>; <ref onclick="bcv(14,35,1)">2Ch 35:1</ref>:5. <ref onclick="bcv(43,5,44)">Joh 5:44</ref>; <ref onclick="bcv(43,12,4)">Joh 12:4</ref>:3)`)
+	if !strings.Contains(digits, `emitEvent('bcv', [14,35,15])`) || !strings.Contains(digits, ">2Ch 35:15</ref>") || strings.Contains(digits, "35:1</ref>") || !strings.Contains(digits, `emitEvent('bcv', [43,12,43])`) || !strings.Contains(digits, ">Joh 12:43</ref>") {
+		t.Fatalf("split digits: %s", digits)
+	}
+	keptDigits := finishCommentaryLinks(`<ref onclick="bcv(24,2,20)">Jer 2:20</ref>, <ref onclick="bcv(24,2,3)">2:3</ref>:1, <ref onclick="bcv(24,2,6)">2:6</ref>`)
+	if strings.Contains(keptDigits, "[24,2,31]") || !strings.Contains(keptDigits, ">2:3</ref>:1") {
+		t.Fatalf("jeremiah chapter stayed a verse: %s", keptDigits)
+	}
+	pair := finishCommentaryLinks(`of Sodom <ref onclick="bcv(1,18,20)">Gen 18:20</ref>:21 and <ref onclick="bcv(23,1,2)">Isa 1:2</ref>:3`)
+	if !strings.Contains(pair, ">Gen 18:20-21</ref>") || !strings.Contains(pair, `emitEvent('bcv', [1,18,20])`) || strings.Contains(pair, "Gen 18:20</ref>") || !strings.Contains(pair, ">Isa 1:2-3</ref>") || !strings.Contains(pair, `emitEvent('bcv', [23,1,2])`) {
+		t.Fatalf("adjacent range: %s", pair)
+	}
+	enochVerse := finishCommentaryLinks(`<ref onclick="bcv(18,25,5)">Job 25:5</ref> See also Enoch <ref onclick="bcv(59,1,41)">41</ref>:8`)
+	if strings.Contains(enochVerse, "[18,41,8]") || !strings.Contains(enochVerse, "[59,1,41]") {
+		t.Fatalf("enoch stayed a bible verse: %s", enochVerse)
+	}
+	chapterTail := finishCommentaryLinks(`see <ref onclick="bcv(40,9,1)">ch. 9</ref>:36 and <ref onclick="bcv(42,18,1)">chap. 18</ref>:34`)
+	if !strings.Contains(chapterTail, `emitEvent('bcv', [40,9,36])`) || !strings.Contains(chapterTail, ">ch. 9:36</ref>") || !strings.Contains(chapterTail, `emitEvent('bcv', [42,18,34])`) || strings.Contains(chapterTail, ">ch. 9</ref>") {
+		t.Fatalf("chapter tail: %s", chapterTail)
+	}
+	missingChapter := finishCommentaryLinks(`<ref onclick="bcv(43,25,1)">ch. 25</ref>:6`)
+	if strings.Contains(missingChapter, "[43,25,6]") || !strings.Contains(missingChapter, ">ch. 25</ref>:6") {
+		t.Fatalf("missing chapter: %s", missingChapter)
+	}
+	crossChapter := finishCommentaryLinks(`<ref onclick="bcv(41,2,23)">Mk 2:23-3</ref>:6`)
+	if !strings.Contains(crossChapter, `emitEvent('bcv', [41,2,23])`) || !strings.Contains(crossChapter, ">Mk 2:23-3:6</ref>") || strings.Contains(crossChapter, "Mk 2:23-3</ref>") {
+		t.Fatalf("cross chapter: %s", crossChapter)
+	}
+	openSpan := finishCommentaryLinks(`<ref onclick="bcv(41,11,1)">Mk 11-16</ref>:8 and <ref onclick="bcv(58,9,23)">23-10</ref>:22`)
+	if !strings.Contains(openSpan, `emitEvent('bcv', [41,11,1])`) || !strings.Contains(openSpan, ">Mk 11-16:8</ref>") || strings.Contains(openSpan, "Mk 11-16</ref>") || !strings.Contains(openSpan, `emitEvent('bcv', [58,9,23])`) || !strings.Contains(openSpan, ">23-10:22</ref>") {
+		t.Fatalf("open span: %s", openSpan)
+	}
+	plainRange := finishCommentaryLinks(`<ref onclick="bcv(40,8,1)">8:1-9</ref>:34 <ref onclick="bcv(43,7,53)">7:53-8</ref>:11`)
+	if !strings.Contains(plainRange, `emitEvent('bcv', [40,8,1])`) || !strings.Contains(plainRange, ">8:1-9:34</ref>") || strings.Contains(plainRange, "8:1-9</ref>") || !strings.Contains(plainRange, `emitEvent('bcv', [43,7,53])`) || !strings.Contains(plainRange, ">7:53-8:11</ref>") {
+		t.Fatalf("plain range: %s", plainRange)
+	}
+	john := finishCommentaryLinks(`1 <ref onclick="bcv(43,2,1)"><a href='bible://Joh.2.1'>John 2:1</ref>2</a>`)
+	if !strings.Contains(john, `emitEvent('bcv', [62,2,12])`) || !strings.Contains(john, ">1 John 2:12</ref>") {
+		t.Fatalf("john: %s", john)
+	}
+	zech := finishCommentaryLinks(`<ref onclick="bcv(38,13,1)">Zech <a href='bible://Mar.1.13'>13</ref>:1</a>`)
+	if !strings.Contains(zech, `emitEvent('bcv', [38,13,1])`) || !strings.Contains(zech, ">Zech 13:1</ref>") || strings.Contains(zech, "bible://") {
+		t.Fatalf("zechariah: %s", zech)
+	}
+	zechRange := finishCommentaryLinks(`<ref onclick="bcv(38,12,10)">Zech <a href='bible://Luk.23.12'>12</ref>:10-14</a>`)
+	if !strings.Contains(zechRange, `emitEvent('bcv', [38,12,10])`) || !strings.Contains(zechRange, ">Zech 12:10-14</ref>") || strings.Contains(zechRange, "bible://") {
+		t.Fatalf("zechariah range: %s", zechRange)
+	}
+	splitVerse := finishCommentaryLinks(`<ref onclick="bcv(9,51,17)"><a href='bible://1Sa.51.1'>Isa 51</ref>:17</a>"><ref onclick="bcv(9,51,1)"><a href='bible://1Sa.51.1'>Isa. 51</ref>:1</a>7</a>`)
+	if strings.Count(splitVerse, "emitEvent('bcv'") != 1 || !strings.Contains(splitVerse, `emitEvent('bcv', [23,51,17])`) || strings.Contains(splitVerse, "Isa. 51") || strings.Contains(splitVerse, "bible://") {
+		t.Fatalf("split verse echo: %s", splitVerse)
+	}
+	isaRange := finishCommentaryLinks(`<ref onclick="bcv(9,35,1)"><a href='bible://1Sa.35.1'>Isa 35</ref>:1-7</a>"><ref onclick="bcv(9,35,1)"><a href='bible://1Sa.35.1'>Isa. 35</ref>:1</a>-7</a>`)
+	if strings.Count(isaRange, "emitEvent('bcv'") != 1 || !strings.Contains(isaRange, `emitEvent('bcv', [23,35,1])`) || !strings.Contains(isaRange, ">Isa 35:1-7</ref>") {
+		t.Fatalf("isaiah range: %s", isaRange)
+	}
+	isaSpan := finishCommentaryLinks(`<ref onclick="bcv(9,40,1)"><a href='bible://1Sa.40.1'>Isa 40-6</ref>6</a>:"><ref onclick="bcv(9,40,1)"><a href='bible://1Sa.40.1'>Isa. 40</ref>-6</a>6</a>`)
+	if strings.Count(isaSpan, "emitEvent('bcv'") != 1 || !strings.Contains(isaSpan, `emitEvent('bcv', [23,40,1])`) || !strings.Contains(isaSpan, ">Isa 40-66</ref>") {
+		t.Fatalf("isaiah span: %s", isaSpan)
+	}
+	wrapped := finishCommentaryLinks(`<ref onclick="bcv(60,1,1)">1</ref> <ref onclick="bcv(43,3,1)"><a href='bible://Joh.3.1'>John 3</ref>:2</a>`)
+	if !strings.Contains(wrapped, `emitEvent('bcv', [62,3,2])`) || !strings.Contains(wrapped, ">1 John 3:2</ref>") || strings.Contains(wrapped, "bible://") {
+		t.Fatalf("wrapped john: %s", wrapped)
+	}
+	wrappedVerse := finishCommentaryLinks(`<ref onclick="bcv(47,5,1)">1</ref> <ref onclick="bcv(43,2,2)"><a href='bible://Joh.2.2'>John 2:2</ref>9</a>`)
+	if !strings.Contains(wrappedVerse, `emitEvent('bcv', [62,2,29])`) || !strings.Contains(wrappedVerse, ">1 John 2:29</ref>") {
+		t.Fatalf("wrapped john verse: %s", wrappedVerse)
+	}
+	psalm := finishCommentaryLinks(`<a href=.bible://Psa.89.14'>89:14</a>`)
+	if !strings.Contains(psalm, `emitEvent('bcv', [19,89,14])`) || !strings.Contains(psalm, ">89:14</ref>") || strings.Contains(psalm, "bible://") {
+		t.Fatalf("psalm: %s", psalm)
+	}
+	hebrew := finishCommentaryLinks(`<ref onclick="bcv(43,10,18)">10:18, and especially <a href='bible://Heb.1.2'>Heb. 1:2</ref>`)
+	if !strings.Contains(hebrew, `emitEvent('bcv', [43,10,18])`) || !strings.Contains(hebrew, ">10:18</ref>") || !strings.Contains(hebrew, `emitEvent('bcv', [58,1,2])`) || !strings.Contains(hebrew, ">Heb. 1:2</ref>") || strings.Contains(hebrew, "bible://") {
+		t.Fatalf("hebrews: %s", hebrew)
+	}
+	philemon := finishCommentaryLinks(`<ref onclick="bcv(57,13,1)">Philemon <a href='bible://Col.1.13'>13</ref></a>`)
+	if !strings.Contains(philemon, `emitEvent('bcv', [57,1,13])`) || !strings.Contains(philemon, ">Philemon 13</ref>") {
+		t.Fatalf("philemon: %s", philemon)
+	}
+	sirach := finishCommentaryLinks(`<ref onclick="bcv(『Sir』,7,15)">Sir 7:15</ref> <ref onclick="bcv(『1Ma』,4,28)">1Ma 4:28</ref> <ref onclick="bcv(『Wis』,7,7)">Wis 7:7</ref> <ref onclick="bcv(『Dt』,24,1)">Dt 24:1-4</ref> <ref onclick="bcv(『Jo.』,4,22)">Jo. 4:22</ref> <ref onclick="bcv(『Ez.』,48,1)">Ez. 48:1</ref> <ref onclick="bcv(『The』,1,1)">The 1:1</ref>`)
+	if !strings.Contains(sirach, `emitEvent('bcv', [87,7,15])`) || !strings.Contains(sirach, `emitEvent('bcv', [81,4,28])`) || !strings.Contains(sirach, `emitEvent('bcv', [89,7,7])`) || !strings.Contains(sirach, `emitEvent('bcv', [5,24,1])`) || !strings.Contains(sirach, `emitEvent('bcv', [43,4,22])`) || !strings.Contains(sirach, `emitEvent('bcv', [26,48,1])`) || !strings.Contains(sirach, "『The』") {
+		t.Fatalf("bracket books: %s", sirach)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cICCNT.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 43, 1, 0, "eng")
+	if !strings.Contains(live, `emitEvent('bcv', [23,51,17])`) || strings.Contains(live, "bible://") || strings.Contains(live, "51:1</ref>7") || !strings.Contains(live, `emitEvent('bcv', [43,15,27])`) || strings.Contains(live, ">15</ref>:27") {
+		t.Fatal("ICCNT John 1 still opens Isaiah as 1 Samuel")
+	}
+	matthewFifteen := FetchCommentary(path, 40, 15, 0, "eng")
+	if !strings.Contains(matthewFifteen, ">Mk 11-16:8</ref>") || strings.Contains(matthewFifteen, "Mk 11-16</ref>") {
+		t.Fatal("ICCNT Mark 11-16:8 stayed split")
+	}
+	romansThree := FetchCommentary(path, 45, 3, 0, "eng")
+	if !strings.Contains(romansThree, ">23-10:22</ref>") || strings.Contains(romansThree, ">23-10</ref>") {
+		t.Fatal("ICCNT Hebrews 9:23-10:22 stayed split")
+	}
+	matthewFive := FetchCommentary(path, 40, 5, 0, "eng")
+	if !strings.Contains(matthewFive, ">23:16-22</ref>") || strings.Contains(matthewFive, ">23</ref>:16") {
+		t.Fatal("ICCNT Matthew 23:16-22 stayed split")
+	}
+	romansEleven := FetchCommentary(path, 45, 11, 0, "eng")
+	if !strings.Contains(romansEleven, ">9:30-10:21</ref>") || strings.Contains(romansEleven, ">9</ref>:30") {
+		t.Fatal("ICCNT Romans 9:30-10:21 stayed split")
+	}
+	matthewIntro := FetchCommentary(path, 40, 1, 0, "eng")
+	if !strings.Contains(matthewIntro, ">Mk 2:23-3:6</ref>") || strings.Contains(matthewIntro, "Mk 2:23-3</ref>") {
+		t.Fatal("ICCNT Mark 2:23-3:6 stayed split")
+	}
+	matthewNine := FetchCommentary(path, 40, 9, 0, "eng")
+	if !strings.Contains(matthewNine, ">8:1-9:34</ref>") || strings.Contains(matthewNine, "8:1-9</ref>") {
+		t.Fatal("ICCNT Matthew 8:1-9:34 stayed split")
+	}
+	johnEight := FetchCommentary(path, 43, 8, 0, "eng")
+	if !strings.Contains(johnEight, ">7:53-8:11</ref>") || strings.Contains(johnEight, "7:53-8</ref>") {
+		t.Fatal("ICCNT John 7:53-8:11 stayed split")
+	}
+	matthewEight := FetchCommentary(path, 40, 8, 0, "eng")
+	if !strings.Contains(matthewEight, `emitEvent('bcv', [41,4,35])`) || strings.Contains(matthewEight, ">4</ref>:35") {
+		t.Fatal("ICCNT 4:35 stayed Matthew 8:4")
+	}
+	lukeOne := FetchCommentary(path, 42, 1, 0, "eng")
+	if !strings.Contains(lukeOne, `emitEvent('bcv', [1,29,21])`) || strings.Contains(lukeOne, ">29</ref>:21") {
+		t.Fatal("ICCNT Genesis 29:21 stayed Luke")
+	}
+	barnes := home + "/biblemate/data/commentaries/cBarnes.commentary"
+	if _, err := os.Stat(barnes); err == nil {
+		jonah := FetchCommentary(barnes, 32, 1, 0, "eng")
+		if !strings.Contains(jonah, ">Gen 18:20-21</ref>") || strings.Contains(jonah, "Gen 18:20</ref>:21") {
+			t.Fatal("Barnes Genesis 18:20-21 stayed split")
+		}
+		psalm := FetchCommentary(barnes, 19, 42, 0, "eng")
+		if !strings.Contains(psalm, ">2Ch 35:15</ref>") || strings.Contains(psalm, "2Ch 35:1</ref>") {
+			t.Fatal("Barnes 2 Chronicles 35:15 stayed split")
+		}
+	}
+	pulpit := home + "/biblemate/data/commentaries/cPulpit.commentary"
+	if _, err := os.Stat(pulpit); err == nil {
+		exodus := FetchCommentary(pulpit, 2, 23, 0, "eng")
+		if !strings.Contains(exodus, ">Joh 12:43</ref>") || strings.Contains(exodus, "Joh 12:4</ref>") {
+			t.Fatal("Pulpit John 12:43 stayed split")
+		}
+	}
+	greek := home + "/biblemate/data/commentaries/cGCT.commentary"
+	if _, err := os.Stat(greek); err == nil {
+		greekMatthew := FetchCommentary(greek, 40, 10, 0, "eng")
+		if !strings.Contains(greekMatthew, `emitEvent('bcv', [40,9,36])`) || !strings.Contains(greekMatthew, ">ch. 9:36</ref>") || strings.Contains(greekMatthew, ">ch. 9</ref>:36") {
+			t.Fatal("GCT Matthew 10 still opens ch. 9 at verse 1")
+		}
+	}
+	mark := FetchCommentary(path, 42, 23, 0, "eng")
+	if !strings.Contains(mark, `emitEvent('bcv', [38,12,10])`) || !strings.Contains(mark, ">Zech 12:10-14</ref>") {
+		t.Fatal("ICCNT Zechariah 12:10-14 stayed split")
+	}
+	corinthians := FetchCommentary(path, 46, 2, 0, "eng")
+	if !strings.Contains(corinthians, `emitEvent('bcv', [62,2,29])`) || strings.Contains(corinthians, "bible://Joh") {
+		t.Fatal("ICCNT 1 John 2:29 stayed stored as John")
+	}
+	philippians := FetchCommentary(path, 50, 2, 0, "eng")
+	if !strings.Contains(philippians, `emitEvent('bcv', [58,1,2])`) || !strings.Contains(philippians, ">Heb. 1:2</ref>") {
+		t.Fatal("ICCNT Hebrews 1:2 stayed inside the John citation")
+	}
+	romans := FetchCommentary(path, 45, 1, 0, "eng")
+	if !strings.Contains(romans, `bcv(66,14,6)`) && !strings.Contains(romans, `[66,14,6]`) {
+		t.Fatal("ICCNT Apoc. 14:6 did not open Revelation")
+	}
+	henry := home + "/biblemate/data/commentaries/cHenry.commentary"
+	if _, err := os.Stat(henry); err == nil {
+		john := FetchCommentary(henry, 43, 6, 0, "eng")
+		if !strings.Contains(john, "89,16,20") {
+			t.Fatal("Henry Wisd. 16:20 did not open Wisdom")
+		}
+	}
+	benson := FetchCommentary(home+"/biblemate/data/commentaries/cBenson.commentary", 11, 3, 0, "eng")
+	if !strings.Contains(benson, `emitEvent('bcv', [89,7,7])`) || strings.Contains(benson, "『Wis』") {
+		t.Fatal("Benson Wisdom 7:7 stayed abbreviated")
+	}
+}
+
+func TestIllustratorRangeKeepsSharedNoteOnce(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cBI.commentary"
+	if _, err := os.Stat(path); err != nil {
+		t.Skip("Biblical Illustrator is not installed")
+	}
+	one := FetchCommentary(path, 43, 3, 1, "eng")
+	two := FetchCommentary(path, 43, 3, 2, "eng")
+	span := FetchCommentarySpan(path, 43, 3, []int{1, 2}, "eng")
+	if one == "" || two == "" || span == "" {
+		t.Fatal("John 3 commentary was empty")
+	}
+	if len(span) >= len(one)+len(two)-500 {
+		t.Fatalf("shared note was repeated: span %d, verse 1 %d, verse 2 %d", len(span), len(one), len(two))
+	}
+}
+
+func TestWindowsQuotesBecomeQuotationMarks(t *testing.T) {
+	got := finishCommentaryLinks(`He said &#147;Come&#148; and it&#146;s done&#151;now&#133; &#134; SYROPH&#140;NICIAN Hor&#156;`)
+	if strings.Contains(got, "&#") || !strings.Contains(got, "\u201cCome\u201d") || !strings.Contains(got, "it\u2019s") || !strings.Contains(got, "\u2014") || !strings.Contains(got, "\u2026") || !strings.Contains(got, "†") || !strings.Contains(got, "SYROPHŒNICIAN") || !strings.Contains(got, "Horœ") {
+		t.Fatalf("quotes = %s", got)
+	}
+	raw := finishCommentaryLinks("a\u0093b\u0085c\u0086d")
+	if strings.Contains(raw, "\u0093") || !strings.Contains(raw, "\u201c") || !strings.Contains(raw, "\u2026") || !strings.Contains(raw, "†") {
+		t.Fatalf("raw = %q", raw)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cBarnes.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	conn, err := OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var html string
+	if err := conn.QueryRow(`SELECT substr(Scripture, max(instr(Scripture, '&#147;') - 10, 1), 80) FROM Commentary WHERE Scripture LIKE '%&#147;%' LIMIT 1`).Scan(&html); err != nil {
+		t.Fatal(err)
+	}
+	out := finishCommentaryLinks(html)
+	if strings.Contains(out, "&#147;") || !strings.Contains(out, "\u201c") {
+		t.Fatalf("Barnes quotation = %s", out)
+	}
+}

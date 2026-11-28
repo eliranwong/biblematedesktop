@@ -35,18 +35,26 @@ export function setupSyncScrollForActiveTabs() {
     let timer2: any
     let lastScroller: 'area1' | 'area2' | null = null
 
+    function blockOf(verse: HTMLElement) {
+      return verse.parentElement || verse
+    }
+
     function getTopVerse(scrollRoot: HTMLElement, verses: HTMLElement[]) {
-      const threshold = scrollRoot.scrollTop + 8
+      const edge = scrollRoot.getBoundingClientRect().top + 8
       let topVerse = verses[0]
       for (let i = 0; i < verses.length; i++) {
-        const block = verses[i].parentElement || verses[i]
-        if (block.offsetTop >= threshold) {
+        if (blockOf(verses[i]).getBoundingClientRect().top >= edge) {
           topVerse = verses[i - 1] || verses[0]
           break
         }
         topVerse = verses[i]
       }
       return topVerse
+    }
+
+    function alignVerse(scrollRoot: HTMLElement, verse: HTMLElement) {
+      const delta = blockOf(verse).getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top
+      scrollRoot.scrollTop += delta
     }
 
     const onScroll1 = () => {
@@ -57,8 +65,7 @@ export function setupSyncScrollForActiveTabs() {
         const topVerse = getTopVerse(scrollRoot1, verses1)
         const target = topVerse ? verses2Map.get(topVerse.id) : null
         if (target) {
-          const block = target.parentElement || target
-          scrollRoot2.scrollTop = block.offsetTop
+          alignVerse(scrollRoot2, target)
           setTimeout(() => { lastScroller = null }, 150)
         } else {
           lastScroller = null
@@ -74,8 +81,7 @@ export function setupSyncScrollForActiveTabs() {
         const topVerse = getTopVerse(scrollRoot2, verses2)
         const target = topVerse ? verses1Map.get(topVerse.id) : null
         if (target) {
-          const block = target.parentElement || target
-          scrollRoot1.scrollTop = block.offsetTop
+          alignVerse(scrollRoot1, target)
           setTimeout(() => { lastScroller = null }, 150)
         } else {
           lastScroller = null

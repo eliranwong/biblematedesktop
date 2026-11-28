@@ -2,35 +2,91 @@
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <q-badge color="primary">{{ store.bookName(tab.b) }} {{ tab.c }}:{{ tab.v }}</q-badge>
-      <q-select
-        v-model="panels"
-        :options="['Commentary', 'Morphology', 'Xrefs', 'Treasury']"
-        multiple
-        use-chips
+      <q-btn-dropdown dense outline no-caps icon="bookmarks" :label="store.t('Presets')">
+        <q-list dense style="min-width: 220px">
+          <q-item-label header>{{ store.t('Built-in Presets') }}</q-item-label>
+          <q-item v-for="(preset, name) in presets" :key="name" clickable v-close-popup @click="applyPreset(preset)">
+            <q-item-section>{{ presetLabel(String(name)) }}</q-item-section>
+          </q-item>
+          <template v-if="customNames.length">
+            <q-separator />
+            <q-item-label header>{{ store.t('Custom Presets') }}</q-item-label>
+            <q-item v-for="name in customNames" :key="name" clickable v-close-popup @click="applyPreset(custom[name])">
+              <q-item-section>{{ name }}</q-item-section>
+              <q-item-section side>
+                <q-btn flat dense round size="sm" icon="delete" color="negative" @click.stop="removePreset(name)" />
+              </q-item-section>
+            </q-item>
+          </template>
+        </q-list>
+      </q-btn-dropdown>
+      <q-btn flat dense round icon="save" :title="store.t('Save Current as Preset')" @click="savePreset" />
+      <q-btn-dropdown dense outline no-caps icon="add" :label="store.t('Add Tool')">
+        <q-list dense style="min-width: 220px">
+          <q-item v-for="tool in toolChoices" :key="tool.value" clickable v-close-popup @click="addPane(tool.value)">
+            <q-item-section>{{ tool.label }}</q-item-section>
+          </q-item>
+        </q-list>
+      </q-btn-dropdown>
+      <q-btn flat dense round icon="sync" color="primary" :title="store.t('Sync All with Bible')" @click="syncFromBible" />
+      <q-select v-model="cols" :options="[1, 2, 3, 4]" dense outlined :label="store.t('Columns')" style="width: 90px" @update:model-value="persist" />
+      <q-btn-toggle
+        v-model="scale"
         dense
-        outlined
-        options-dense
-        style="min-width: 260px"
-      />
-      <q-select
-        v-model="cols"
-        :options="[1, 2, 3, 4]"
-        dense
-        outlined
-        label="Cols"
-        style="width: 80px"
+        no-caps
+        toggle-color="primary"
+        :options="[
+          { label: '1x', value: 1 },
+          { label: '1.5x', value: 1.5 },
+          { label: '2x', value: 2 },
+          { label: '2.5x', value: 2.5 },
+        ]"
+        :title="store.t('Pane Height')"
+        @update:model-value="persist"
       />
     </div>
     <q-scroll-area class="col q-pa-sm">
-      <div class="row q-col-gutter-sm">
-        <div v-for="p in panels" :key="p" :class="`col-${Math.floor(12 / cols)}`">
-          <q-card flat bordered style="height: 360px" class="column">
-            <q-card-section class="q-py-xs bg-primary text-white text-weight-bold">{{ p }}</q-card-section>
-            <div class="col overflow-hidden">
-              <CommentaryTool v-if="p === 'Commentary'" :tab="tab" />
-              <MorphologyTool v-else-if="p === 'Morphology'" :tab="tab" />
-              <CrossReferencesTool v-else-if="p === 'Xrefs'" :tab="{ ...tab, title: 'Xrefs' }" />
-              <CrossReferencesTool v-else-if="p === 'Treasury'" :tab="{ ...tab, title: 'Treasury' }" />
+      <div v-if="!panes.length" class="text-grey text-center q-pa-lg">{{ store.t('Choose a tool to open a pane.') }}</div>
+      <div v-else class="row q-col-gutter-sm">
+        <div v-for="(pane, idx) in panes" :key="pane.id" :class="pane.maximized ? 'col-12' : columnClass">
+          <q-card flat bordered class="column" :class="{ 'bm-multi-panel': !pane.collapsed }" :style="{ '--bm-multi-scale': String(scale) }">
+            <div class="row items-center no-wrap q-px-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+              <q-select
+                :model-value="pane.tool"
+                :options="toolChoices"
+                emit-value
+                map-options
+                dense
+                borderless
+                options-dense
+                class="col"
+                @update:model-value="setTool(idx, String($event || ''))"
+              />
+              <div class="text-caption text-grey q-mr-xs">{{ store.bookName(pane.view.b) }} {{ pane.view.c }}:{{ pane.view.v }}</div>
+              <q-btn flat dense round size="sm" icon="sync" :color="pane.sync ? 'primary' : 'grey'" :title="store.t(pane.sync ? 'Sync with Bible (On)' : 'Sync with Bible (Off)')" @click="toggleSync(idx)" />
+              <q-btn flat dense round size="sm" icon="refresh" :title="store.t('Refresh from Bible')" @click="refreshPane(idx)" />
+              <q-btn v-if="idx > 0" flat dense round size="sm" icon="chevron_left" :title="store.t('Move Earlier')" @click="movePane(idx, -1)" />
+              <q-btn v-if="idx < panes.length - 1" flat dense round size="sm" icon="chevron_right" :title="store.t('Move Later')" @click="movePane(idx, 1)" />
+              <q-btn flat dense round size="sm" :icon="pane.maximized ? 'fullscreen_exit' : 'fullscreen'" :title="store.t(pane.maximized ? 'Restore' : 'Maximize')" @click="toggleMax(idx)" />
+              <q-btn flat dense round size="sm" :icon="pane.collapsed ? 'expand_more' : 'expand_less'" :title="store.t(pane.collapsed ? 'Expand' : 'Collapse')" @click="toggleCollapse(idx)" />
+              <q-btn flat dense round size="sm" icon="close" :title="store.t('Close Pane')" @click="closePane(idx)" />
+            </div>
+            <div v-show="!pane.collapsed" class="col overflow-hidden">
+              <CommentaryTool v-if="pane.tool === 'Commentary'" :tab="pane.view" />
+              <MorphologyTool v-else-if="pane.tool === 'Morphology'" :tab="pane.view" />
+              <CrossReferencesTool v-else-if="pane.tool === 'Xrefs' || pane.tool === 'Treasury'" :tab="pane.view" />
+              <CompareChapterTool v-else-if="pane.tool === 'CompareChapter'" :tab="pane.view" />
+              <ScopeIndexTool v-else-if="pane.tool === 'BookIndex' || pane.tool === 'ChapterIndex'" :tab="pane.view" />
+              <NotesTool v-else-if="pane.tool === 'Notes' || pane.tool === 'Notepad'" :tab="pane.view" />
+              <VerseSearchView v-else-if="pane.tool === 'Verses'" :tab="pane.view" />
+              <ReadingPlanTool v-else-if="pane.tool === 'ReadingPlan'" :tab="pane.view" />
+              <MapTool v-else-if="pane.tool === 'Maps'" :tab="pane.view" />
+              <FamilyTool v-else-if="pane.tool === 'Relationships'" :tab="pane.view" />
+              <CollectionTool v-else-if="pane.tool === 'Promises' || pane.tool === 'Parallels'" :tab="pane.view" />
+              <NamesTool v-else-if="pane.tool === 'Names'" :tab="pane.view" />
+              <AiChatView v-else-if="pane.tool === 'Agents'" :tab="pane.view" />
+              <ReferenceToolsView v-else-if="referenceTools.has(pane.tool)" :tab="pane.view" />
+              <ReferenceSearchView v-else-if="searchTools.has(pane.tool)" :tab="pane.view" />
             </div>
           </q-card>
         </div>
@@ -40,14 +96,303 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useQuasar } from 'quasar'
 import { TabItem, useAppStore } from '../../stores/appStore'
 import CommentaryTool from './CommentaryTool.vue'
 import MorphologyTool from './MorphologyTool.vue'
 import CrossReferencesTool from './CrossReferencesTool.vue'
+import CompareChapterTool from './CompareChapterTool.vue'
+import ScopeIndexTool from './ScopeIndexTool.vue'
+import ReferenceToolsView from './ReferenceToolsView.vue'
+import ReferenceSearchView from '../search/ReferenceSearchView.vue'
+import VerseSearchView from '../search/VerseSearchView.vue'
+import NotesTool from './NotesTool.vue'
+import ReadingPlanTool from './ReadingPlanTool.vue'
+import MapTool from './MapTool.vue'
+import FamilyTool from './FamilyTool.vue'
+import CollectionTool from './CollectionTool.vue'
+import NamesTool from './NamesTool.vue'
+import AiChatView from '../ai/AiChatView.vue'
 
-defineProps<{ tab: TabItem }>()
+interface Pane {
+  id: string
+  tool: string
+  collapsed: boolean
+  maximized: boolean
+  sync: boolean
+  view: TabItem
+}
+
+interface Layout {
+  cols: number
+  panels: Array<string | Pane>
+}
+
+const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
-const panels = ref(['Commentary', 'Morphology', 'Xrefs', 'Treasury'])
-const cols = ref(store.settings.multitool_cols || 2)
+const $q = useQuasar()
+
+const toolOptions = [
+  'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'Summary', 'Indexes', 'ChapterIndex', 'BookIndex',
+  'CompareChapter', 'Audio', 'Podcast', 'Analysis', 'Timelines', 'Chronology', 'Books', 'ReadingPlan',
+  'Notes', 'Notepad', 'Verses', 'Lexicons', 'Dictionaries', 'Encyclopedias', 'Topics', 'Characters',
+  'Locations', 'Maps', 'Names', 'Relationships', 'Promises', 'Parallels', 'Agents',
+]
+const toolLabel: Record<string, string> = {
+  Commentary: 'Commentary',
+  Morphology: 'Morphology',
+  Xrefs: 'Cross-references',
+  Treasury: 'Treasury',
+  Summary: 'Chapter Summary',
+  Indexes: 'Verse Indexes',
+  ChapterIndex: 'Chapter Indexes',
+  BookIndex: 'Book Indexes',
+  CompareChapter: 'Compare Chapter',
+  Audio: 'Bible Audio',
+  Podcast: 'Bible Podcast',
+  Analysis: 'Book Analysis',
+  Timelines: 'Timelines',
+  Chronology: 'Bible Chronology',
+  Books: 'Books',
+  ReadingPlan: 'Bible Reading Plan',
+  Notes: 'Notes',
+  Notepad: 'Notepad',
+  Verses: 'Verse Search',
+  Lexicons: 'Lexicons',
+  Dictionaries: 'Dictionaries',
+  Encyclopedias: 'Encyclopedias',
+  Topics: 'Topics',
+  Characters: 'Characters',
+  Locations: 'Locations',
+  Maps: 'Maps',
+  Names: 'Names',
+  Relationships: 'Relationships',
+  Promises: 'Promises',
+  Parallels: 'Parallels',
+  Agents: 'BibleMate Agents',
+}
+const toolChoices = computed(() => toolOptions.map((id) => ({ label: store.t(toolLabel[id] || id), value: id })))
+function presetLabel(name: string) {
+  if (name === 'Chapter Study') return store.t('Chapter Study (Multi-Tool)')
+  if (name === 'Verse Deep Dive') return store.t('Verse Deep Dive (Multi-Tool)')
+  return store.t(name)
+}
+const referenceTools = new Set(['Chronology', 'Timelines', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'])
+const searchTools = new Set(['Lexicons', 'Dictionaries', 'Encyclopedias', 'Topics', 'Characters', 'Locations'])
+const followsBible = new Set([
+  'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'Summary', 'Indexes', 'Notes', 'Notepad',
+  'Podcast', 'Audio', 'Analysis', 'Timelines', 'BookIndex', 'ChapterIndex', 'CompareChapter',
+])
+let paneSeq = 0
+
+function nextId() {
+  paneSeq += 1
+  return `p${paneSeq}`
+}
+
+function createPane(tool: string, src?: Partial<Pane> & { b?: number; c?: number; v?: number }): Pane {
+  const sync = typeof src?.sync === 'boolean' ? src.sync : followsBible.has(tool)
+  const b = sync ? props.tab.b : Number(src?.b) || props.tab.b
+  const c = sync ? props.tab.c : Number(src?.c) || props.tab.c
+  const v = sync ? props.tab.v : Number(src?.v) || props.tab.v
+  const id = src?.id || nextId()
+  return {
+    id,
+    tool,
+    collapsed: !!src?.collapsed,
+    maximized: !!src?.maximized,
+    sync,
+    view: {
+      id: `${props.tab.id}__${id}`,
+      label: tool,
+      title: tool,
+      bible: props.tab.bible,
+      b,
+      c,
+      v,
+    },
+  }
+}
+const presets: Record<string, Layout> = {
+  'Chapter Study': { cols: 2, panels: ['Commentary', 'Treasury', 'Summary'] },
+  'Verse Deep Dive': { cols: 3, panels: ['Xrefs', 'Morphology', 'Indexes'] },
+  'Word & Topic Study': { cols: 3, panels: ['Lexicons', 'Dictionaries', 'Verses'] },
+  'Study & Notes': { cols: 2, panels: ['Commentary', 'Notepad'] },
+}
+
+function toPanes(raw: unknown): Pane[] {
+  if (!Array.isArray(raw)) return []
+  const out: Pane[] = []
+  for (const item of raw) {
+    const tool = typeof item === 'string' ? item : String((item as Pane)?.tool || '')
+    if (!toolOptions.includes(tool)) continue
+    const src = typeof item === 'string' ? undefined : (item as Pane & { b?: number; c?: number; v?: number })
+    out.push(createPane(tool, src))
+  }
+  return out
+}
+
+function validLayout(raw: any): Layout | null {
+  if (!raw || !Array.isArray(raw.panels)) return null
+  const panels = toPanes(raw.panels)
+  const cols = [1, 2, 3, 4].includes(raw.cols) ? raw.cols : 2
+  return panels.length ? { cols, panels } : null
+}
+
+const saved = validLayout(props.tab.workspace) || (props.tab.query && presets[props.tab.query]) || validLayout(store.settings.multitool_last) || presets['Chapter Study']
+const panes = ref<Pane[]>(toPanes(saved.panels))
+const cols = ref(saved.cols)
+const scale = ref(Number(store.settings.multitool_height_scale) || 1)
+const columnClass = computed(() => `col-${Math.floor(12 / (cols.value || 1))}`)
+const custom = computed(() => (store.settings.multitool_custom_presets || {}) as Record<string, Layout>)
+const customNames = computed(() => Object.keys(custom.value))
+function copyPassage(pane: Pane) {
+  pane.view.bible = props.tab.bible
+  pane.view.b = props.tab.b
+  pane.view.c = props.tab.c
+  pane.view.v = props.tab.v
+}
+
+function syncFromBible() {
+  for (const pane of panes.value) {
+    if (pane.sync) copyPassage(pane)
+  }
+}
+
+function addPane(tool: string) {
+  if (!toolOptions.includes(tool)) return
+  panes.value = [...panes.value, createPane(tool)]
+}
+
+function setTool(idx: number, tool: string) {
+  const pane = panes.value[idx]
+  if (!pane || pane.tool === tool || !toolOptions.includes(tool)) return
+  pane.tool = tool
+  pane.view.title = tool
+  pane.view.label = tool
+  pane.sync = followsBible.has(tool)
+  if (pane.sync) copyPassage(pane)
+}
+
+function toggleSync(idx: number) {
+  const pane = panes.value[idx]
+  if (!pane) return
+  pane.sync = !pane.sync
+  if (pane.sync) copyPassage(pane)
+}
+
+function refreshPane(idx: number) {
+  const pane = panes.value[idx]
+  if (pane) copyPassage(pane)
+}
+
+function persist() {
+  store.settings.multitool_cols = cols.value
+  store.settings.multitool_height_scale = scale.value
+  const panels = panes.value.map((pane) => ({
+    id: pane.id,
+    tool: pane.tool,
+    collapsed: pane.collapsed,
+    maximized: pane.maximized,
+    sync: pane.sync,
+    b: pane.view.b,
+    c: pane.view.c,
+    v: pane.view.v,
+  }))
+  props.tab.workspace = { cols: cols.value, panels }
+  store.settings.multitool_last = { cols: cols.value, panels, height_scale: scale.value }
+  store.saveSettings()
+}
+
+function applyPreset(layout: Layout) {
+  const next = validLayout(layout)
+  if (!next) return
+  panes.value = toPanes(next.panels)
+  cols.value = next.cols
+  persist()
+}
+
+function movePane(idx: number, delta: number) {
+  const next = idx + delta
+  if (next < 0 || next >= panes.value.length) return
+  const copy = [...panes.value]
+  const [pane] = copy.splice(idx, 1)
+  copy.splice(next, 0, pane)
+  panes.value = copy
+  persist()
+}
+
+function toggleMax(idx: number) {
+  panes.value[idx].maximized = !panes.value[idx].maximized
+  persist()
+}
+
+function toggleCollapse(idx: number) {
+  panes.value[idx].collapsed = !panes.value[idx].collapsed
+  persist()
+}
+
+function closePane(idx: number) {
+  panes.value = panes.value.filter((_, i) => i !== idx)
+  persist()
+}
+
+function savePreset() {
+  $q.dialog({
+    title: store.t('Save Custom Preset'),
+    message: store.t('Preset Name'),
+    prompt: { model: '', type: 'text' },
+    cancel: { label: store.t('Cancel'), flat: true },
+    ok: { label: store.t('Save'), color: 'primary' },
+  }).onOk((name: string) => {
+    const n = String(name || '').trim()
+    if (!n) {
+      $q.notify({ message: store.t('Please enter a preset name.'), type: 'warning' })
+      return
+    }
+    store.settings.multitool_custom_presets = {
+      ...(store.settings.multitool_custom_presets || {}),
+      [n]: { cols: cols.value, panels: panes.value.map((pane) => pane.tool) },
+    }
+    persist()
+  })
+}
+
+watch(
+  () => props.tab.query,
+  (q, prev) => {
+    if (q && q !== prev && presets[q]) applyPreset(presets[q])
+  }
+)
+
+watch(
+  () => [props.tab.b, props.tab.c, props.tab.v, props.tab.bible] as const,
+  () => syncFromBible()
+)
+
+let persistTimer = 0
+watch(
+  panes,
+  () => {
+    window.clearTimeout(persistTimer)
+    persistTimer = window.setTimeout(persist, 400)
+  },
+  { deep: true }
+)
+
+function removePreset(name: string) {
+  const next = { ...(store.settings.multitool_custom_presets || {}) }
+  delete next[name]
+  store.settings.multitool_custom_presets = next
+  persist()
+}
+
 </script>
+
+<style scoped>
+.bm-multi-panel {
+  height: calc((100vh - 160px) * var(--bm-multi-scale, 1));
+  min-height: 360px;
+}
+</style>

@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -32,8 +31,9 @@ type StreamRequest struct {
 }
 
 type Client struct {
-	mu     sync.Mutex
-	cancel context.CancelFunc
+	mu       sync.Mutex
+	cancel   context.CancelFunc
+	sessions map[string]string
 }
 
 func NewClient() *Client {
@@ -47,6 +47,34 @@ func (c *Client) Cancel() {
 		c.cancel()
 		c.cancel = nil
 	}
+}
+
+func (c *Client) session(backend string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.sessions == nil {
+		return ""
+	}
+	return c.sessions[backend]
+}
+
+func (c *Client) rememberSession(backend, id string) {
+	if backend == "" || id == "" {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.sessions == nil {
+		c.sessions = map[string]string{}
+	}
+	c.sessions[backend] = id
+}
+
+// ClearSession forgets a resumed CLI conversation so the next prompt starts fresh.
+func (c *Client) ClearSession(backend string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.sessions, backend)
 }
 
 func (c *Client) StreamChat(parentCtx context.Context, req StreamRequest, onChunk func(string)) (string, error) {
@@ -363,27 +391,18 @@ func streamOllama(ctx context.Context, req StreamRequest, onChunk func(string)) 
 	return full.String(), scanner.Err()
 }
 
-// AvailableWorkspaceBackends checks ~/biblemate for agentic workspace scripts.
-func AvailableWorkspaceBackends(workspaceDir string) map[string]string {
-	candidates := map[string]string{
-		"agy":        "web_app_agy.py",
-		"claude":     "web_app_claude.py",
-		"codex":      "web_app_codex.py",
-		"grok":       "web_app_grok.py",
-		"gemini_api": "web_app_gemini_api_key.py",
+// StreamWorkspaceCLI runs one of the four signed-in CLIs in the BibleMate
+// workspace and streams parsed events. persona and skill are optional ("Auto"
+// leaves the choice to the workspace instructions).
+func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, backend, prompt, persona, skill string, onEvent func(kind, content string)) error {
+	id, err := NormalizeBackend(backend)
+	if err != nil {
+		return err
 	}
-	out := map[string]string{}
-	for k, fn := range candidates {
-		p := filepath.Join(workspaceDir, fn)
-		if _, err := os.Stat(p); err == nil {
-			out[k] = p
-		}
+	bin := LookupCLI(id)
+	if bin == "" {
+		return fmt.Errorf("%s CLI (%s) was not found. Install it, sign in, and try again", backendLabel(id), id)
 	}
-	return out
-}
-
-// StreamWorkspaceCLI runs an installed agentic CLI (agy, claude, codex, grok) and streams parsed events.
-func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, backend, prompt string, onEvent func(kind, content string)) error {
 	c.Cancel()
 	ctx, cancel := context.WithCancel(parentCtx)
 	c.mu.Lock()
@@ -391,18 +410,32 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 	c.mu.Unlock()
 	defer c.Cancel()
 
-	var cmd *exec.Cmd
-	switch backend {
-	case "claude":
-		cmd = exec.CommandContext(ctx, "claude", "-p", "--output-format", "stream-json", "--verbose", prompt)
-	case "codex":
-		cmd = exec.CommandContext(ctx, "codex", "exec", "--skip-git-repo-check", "--json", prompt)
-	case "grok":
-		cmd = exec.CommandContext(ctx, "grok", "-p", prompt)
-	default:
-		cmd = exec.CommandContext(ctx, "agy", "-p", "--output-format", "stream-json", prompt)
+	composed := ComposeAgentPrompt(workspaceDir, id, persona, skill, prompt)
+	promptFile := ""
+	if id == "grok" {
+		f, ferr := os.CreateTemp("", "biblemate-grok-*.txt")
+		if ferr != nil {
+			return ferr
+		}
+		if _, ferr = f.WriteString(composed); ferr != nil {
+			f.Close()
+			os.Remove(f.Name())
+			return ferr
+		}
+		f.Close()
+		promptFile = f.Name()
+		defer os.Remove(promptFile)
 	}
+	args, stdin, err := PlanWorkspaceLaunch(id, workspaceDir, composed, c.session(id), promptFile)
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = workspaceDir
+	cmd.Env = agentCommandEnv()
+	if stdin != "" {
+		cmd.Stdin = strings.NewReader(stdin)
+	}
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -440,6 +473,9 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 		if json.Unmarshal([]byte(line), &obj) != nil {
 			onEvent("text", line+"\n")
 			continue
+		}
+		if sid := sessionIDFromEvent(obj); sid != "" {
+			c.rememberSession(id, sid)
 		}
 		parseStreamJSONEvent(obj, onEvent)
 	}

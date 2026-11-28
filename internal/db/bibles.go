@@ -1,11 +1,13 @@
 package db
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -26,6 +28,24 @@ type SearchVerseResult struct {
 	Book    int    `json:"b"`
 	Chapter int    `json:"c"`
 	Verse   int    `json:"v"`
+	Source  bool   `json:"source,omitempty"`
+}
+
+// MarkLeadingSources flags the first copy of each requested verse. Cross-reference
+// lists start with the verse that was looked up, and that copy is not another citation.
+func MarkLeadingSources(verses []SearchVerseResult, sources [][3]int) []SearchVerseResult {
+	left := map[[3]int]int{}
+	for _, s := range sources {
+		left[s]++
+	}
+	for i := range verses {
+		key := [3]int{verses[i].Book, verses[i].Chapter, verses[i].Verse}
+		if left[key] > 0 {
+			verses[i].Source = true
+			left[key]--
+		}
+	}
+	return verses
 }
 
 type BibleSearchResponse struct {
@@ -79,6 +99,19 @@ func GetBibleChapterVerses(dbPath string, b, c int) ([]VerseRow, error) {
 		}
 	}
 	return out, nil
+}
+
+// GetBibleVersePlain returns one verse with tags removed.
+func GetBibleVersePlain(dbPath string, b, c, v int) string {
+	conn, err := OpenReadOnly(dbPath)
+	if err != nil {
+		return ""
+	}
+	var txt string
+	if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=? LIMIT 1", b, c, v).Scan(&txt); err != nil {
+		return ""
+	}
+	return strings.Join(strings.Fields(parser.HTMLToPlainText(txt)), " ")
 }
 
 func GetBibleBookList(dbPath string) ([]int, error) {
@@ -142,11 +175,10 @@ func GetBibleVerseList(dbPath string, b, c int) ([]int, error) {
 }
 
 var (
-	refDetectRe   = regexp.MustCompile(` [0-9]+?[:：][0-9]`)
-	clBlockRe     = regexp.MustCompile(`(?s)<cl[^>]*>.*?</cl>`)
-	otClauseIDRe  = regexp.MustCompile(`class="[^"]*\bch(\d+)\b`)
-	ntClauseIDRe  = regexp.MustCompile(`<cl id="c(\d+)"`)
-	odbClauseIDRe = regexp.MustCompile(`(?:id="c(\d+)"|cl\('(\d+)'\)|class="[^"]*\bch(\d+)\b)`)
+	clBlockRe        = regexp.MustCompile(`(?s)<cl[^>]*>.*?</cl>`)
+	otClauseIDRe     = regexp.MustCompile(`class="[^"]*\bch(\d+)\b`)
+	ntClauseIDRe     = regexp.MustCompile(`<cl id="c(\d+)"`)
+	discourseTransRe = regexp.MustCompile(`(?s)(<vid id="v\d+\.\d+\.(\d+)"[^>]*>.*?</vid>\s*)<trans></trans>`)
 )
 
 func loadClauseMap(clauseDBPath string, b, c int) map[string]string {
@@ -173,33 +205,45 @@ func loadClauseMap(clauseDBPath string, b, c int) map[string]string {
 	return out
 }
 
-// InjectOriginalDiscourseClauses fills <trans></trans> in ODB.bible with clauses from *.clause DBs.
-func InjectOriginalDiscourseClauses(content, clauseDBPath string, b, c int) string {
-	if clauseDBPath == "" || !strings.Contains(content, "<trans></trans>") {
+// InjectOriginalDiscourseVerses fills each empty <trans> in ODB.bible with that verse
+// from the chosen translation. The chapter is stored as one line, and the slot sits
+// directly after the verse number.
+func InjectOriginalDiscourseVerses(content, bibleDBPath string, b, c int) string {
+	if bibleDBPath == "" || !strings.Contains(content, "<trans></trans>") {
 		return content
 	}
-	clauseMap := loadClauseMap(clauseDBPath, b, c)
-	if len(clauseMap) == 0 {
+	rows, err := GetBibleChapterVerses(bibleDBPath, b, c)
+	if err != nil || len(rows) == 0 {
 		return content
 	}
-	lines := strings.Split(content, "\n")
-	for i, line := range lines {
-		if strings.Contains(line, "<trans></trans>") {
-			if m := odbClauseIDRe.FindStringSubmatch(line); len(m) > 1 {
-				cid := m[1]
-				if cid == "" {
-					cid = m[2]
-				}
-				if cid == "" {
-					cid = m[3]
-				}
-				if tr, ok := clauseMap[cid]; ok {
-					lines[i] = strings.Replace(line, "<trans></trans>", "<trans>"+tr+"</trans>", 1)
-				}
-			}
+	verses := map[int]string{}
+	for _, row := range rows {
+		verses[row.Verse] = row.Text
+	}
+	return discourseTransRe.ReplaceAllStringFunc(content, func(m string) string {
+		sub := discourseTransRe.FindStringSubmatch(m)
+		if len(sub) < 3 {
+			return m
 		}
+		v, _ := strconv.Atoi(sub[2])
+		text, ok := verses[v]
+		if !ok {
+			return m
+		}
+		return sub[1] + "<trans>" + text + "</trans>"
+	})
+}
+
+// WrapDiscourseTranslation puts the verse translation in a left-to-right block
+// before the Hebrew or Greek clause tree, matching the web discourse reader.
+func WrapDiscourseTranslation(content string) string {
+	if !strings.Contains(content, "<trans>") {
+		return content
 	}
-	return strings.Join(lines, "\n")
+	content = strings.ReplaceAll(content, "</vid> ", "</vid> <txt>")
+	content = strings.ReplaceAll(content, "<div class='bhsa'>", "</txt><div class='bhsa'>")
+	content = strings.ReplaceAll(content, "<div class='e'>", "</txt><div class='e'>")
+	return content
 }
 
 // InjectOriginalParallelClauses fills <trans1></trans1><trans2></trans2> in OPB.bible.
@@ -226,6 +270,133 @@ func InjectOriginalParallelClauses(content, clauseDB1, clauseDB2 string, b, c in
 		t2 := m2[cid]
 		return strings.ReplaceAll(block, "<trans1></trans1><trans2></trans2>", fmt.Sprintf("<trans1>%s</trans1><trans2>%s</trans2>", t1, t2))
 	})
+}
+
+var (
+	morphQueryRe = regexp.MustCompile(`^([EGH][0-9]+)\|(.*)$`)
+	// Hebrew stem names use a curly quote (hif‘il, pi“el) and an infinitive
+	// construct uses parentheses. Those characters are data, not SQL.
+	morphLikeRe = regexp.MustCompile(`^[%_,a-zA-Z0-9 \-()‘’“”]+$`)
+	morphCodeRe = regexp.MustCompile(`^[A-Za-z0-9.]+$`)
+)
+
+// IsMorphologyQuery reports a morphology search such as "E70001|preposition,%".
+func IsMorphologyQuery(query string) bool {
+	return morphQueryRe.MatchString(strings.TrimSpace(query))
+}
+
+// MorphCount is one parsing and how often it occurs for a lexical search.
+type MorphCount struct {
+	Morphology string `json:"morphology"`
+	Count      int    `json:"count"`
+}
+
+func morphologyWhere(query string, books []int, chapter int) (string, []any, bool) {
+	m := morphQueryRe.FindStringSubmatch(strings.TrimSpace(query))
+	if m == nil {
+		return "", nil, false
+	}
+	clause := `LexicalEntry LIKE ?`
+	args := []any{m[1] + ",%"}
+	for _, part := range strings.Split(m[2], "|") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if code, ok := strings.CutPrefix(part, "@"); ok {
+			if code == "" || !morphCodeRe.MatchString(code) {
+				continue
+			}
+			clause += ` AND (MorphologyCode=? OR MorphologyCode LIKE ?)`
+			args = append(args, code, code+".%")
+			continue
+		}
+		if !morphLikeRe.MatchString(part) {
+			continue
+		}
+		clause += ` AND Morphology LIKE ?`
+		args = append(args, part)
+	}
+	if len(books) > 0 {
+		clause += ` AND Book IN (` + strings.Repeat("?,", len(books)-1) + `?)`
+		for _, b := range books {
+			args = append(args, b)
+		}
+	}
+	if chapter > 0 {
+		clause += ` AND Chapter=?`
+		args = append(args, chapter)
+	}
+	return clause, args, true
+}
+
+// MorphologyRefs finds verses whose lexical entry and morphology match the query.
+// The patterns after the first pipe are bound parameters, and only like-patterns are accepted.
+func MorphologyRefs(morphDB, query string, books []int, chapter, limit int) (refs [][3]int, limited bool) {
+	clause, args, ok := morphologyWhere(query, books, chapter)
+	if !ok {
+		return nil, false
+	}
+	conn, err := OpenReadOnly(morphDB)
+	if err != nil {
+		return [][3]int{}, false
+	}
+	q := `SELECT DISTINCT Book, Chapter, Verse FROM morphology WHERE ` + clause + ` ORDER BY Book, Chapter, Verse`
+	if limit > 0 {
+		q += ` LIMIT ?`
+		args = append(args, limit+1)
+	}
+	rows, err := conn.Query(q, args...)
+	if err != nil {
+		return [][3]int{}, false
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var b, c, v int
+		if err := rows.Scan(&b, &c, &v); err == nil {
+			refs = append(refs, [3]int{b, c, v})
+		}
+	}
+	if refs == nil {
+		refs = [][3]int{}
+	}
+	if limit > 0 && len(refs) > limit {
+		refs = refs[:limit]
+		limited = true
+	}
+	return refs, limited
+}
+
+// MorphologyBreakdown counts the parsings for a lexical search, most common first.
+func MorphologyBreakdown(morphDB, query string, books []int, chapter int) []MorphCount {
+	clause, args, ok := morphologyWhere(query, books, chapter)
+	if !ok {
+		return []MorphCount{}
+	}
+	conn, err := OpenReadOnly(morphDB)
+	if err != nil {
+		return []MorphCount{}
+	}
+	rows, err := conn.Query(`SELECT Morphology, COUNT(*) FROM morphology WHERE `+clause+` GROUP BY Morphology ORDER BY 2 DESC LIMIT 25`, args...)
+	if err != nil {
+		return []MorphCount{}
+	}
+	defer rows.Close()
+	var out []MorphCount
+	for rows.Next() {
+		var row MorphCount
+		if err := rows.Scan(&row.Morphology, &row.Count); err != nil {
+			continue
+		}
+		row.Morphology = strings.TrimRight(row.Morphology, ",")
+		if row.Morphology != "" && row.Count > 0 {
+			out = append(out, row)
+		}
+	}
+	if out == nil {
+		out = []MorphCount{}
+	}
+	return out
 }
 
 // SearchBibleContent searches or retrieves verses across one or more Bible DB paths.
@@ -256,12 +427,21 @@ func SearchBibleContent(
 	}
 
 	p := parser.NewVerseParser(lang)
-	var refs []parser.VerseRef
-	if refDetectRe.MatchString(userInput) {
-		refs = p.ExtractAllReferences(userInput, strings.Contains(userInput, `<ref onclick="bcv(`))
+	present := func(txt, bible string) string {
+		txt = strings.TrimSpace(txt)
+		if !htmlOut {
+			return parser.StripHTML(txt)
+		}
+		return parser.AddBibleWordTooltips(txt, bible)
 	}
+	// A Chinese reference such as 約 3:16 has no ASCII book name, so it is parsed
+	// directly. A plain word search returns no reference and stays a text search.
+	refs := p.ExtractAllReferences(userInput, strings.Contains(userInput, `<ref onclick="bcv(`))
 
-	if len(refs) == 0 && searchMode == 3 && len(queryVector) > 0 && vectorDBPath != "" {
+	if searchMode == 3 && len(refs) == 0 {
+		if len(queryVector) == 0 || vectorDBPath == "" {
+			return resp
+		}
 		if topSimilar <= 0 {
 			topSimilar = 20
 		}
@@ -307,11 +487,7 @@ func SearchBibleContent(
 						if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=?", bcv[0], bcv[1], bcv[2]).Scan(&txt); err != nil {
 							continue
 						}
-						txt = strings.TrimSpace(txt)
-						if !htmlOut {
-							txt = parser.StripHTML(txt)
-						}
-						sb.WriteString(fmt.Sprintf("<vid>%d</vid> %s ", bcv[2], txt))
+						sb.WriteString(fmt.Sprintf("<vid>%d</vid> %s ", bcv[2], present(txt, abb)))
 					}
 					refStr := p.BcvToVerseReference(r, false)
 					if len(dbPaths) > 1 {
@@ -325,10 +501,7 @@ func SearchBibleContent(
 					if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=?", r.Book, r.Chapter, r.Verse).Scan(&txt); err != nil {
 						continue
 					}
-					txt = strings.TrimSpace(txt)
-					if !htmlOut {
-						txt = parser.StripHTML(txt)
-					}
+					txt = present(txt, abb)
 					refStr := p.BcvToVerseReference(r, false)
 					if len(dbPaths) > 1 {
 						refStr += " [" + abb + "]"
@@ -378,11 +551,20 @@ func SearchBibleContent(
 			if err != nil {
 				return
 			}
-			if searchMode == 1 {
-				if caseSensitive {
-					_, _ = conn.Exec("PRAGMA case_sensitive_like = true")
-				} else {
-					_, _ = conn.Exec("PRAGMA case_sensitive_like = false")
+			ctx := context.Background()
+			raw, err := conn.Conn(ctx)
+			if err != nil {
+				return
+			}
+			defer func() {
+				if searchMode == 1 && caseSensitive {
+					_, _ = raw.ExecContext(ctx, "PRAGMA case_sensitive_like = false")
+				}
+				_ = raw.Close()
+			}()
+			if searchMode == 1 && caseSensitive {
+				if _, err := raw.ExecContext(ctx, "PRAGMA case_sensitive_like = true"); err != nil {
+					return
 				}
 			}
 			var hasPlain int
@@ -392,7 +574,7 @@ func SearchBibleContent(
 				table = "VersesPlain"
 			}
 			q := fmt.Sprintf("SELECT Book, Chapter, Verse, Scripture FROM %s WHERE %s(Scripture %s ?) ORDER BY Book, Chapter, Verse", table, bookClause, op)
-			rows, err := conn.Query(q, pattern)
+			rows, err := raw.QueryContext(ctx, q, pattern)
 			if err != nil {
 				return
 			}
@@ -414,10 +596,7 @@ func SearchBibleContent(
 							txt = rich
 						}
 					}
-					txt = strings.TrimSpace(txt)
-					if !htmlOut {
-						txt = parser.StripHTML(txt)
-					}
+					txt = present(txt, abb)
 					refStr := p.BcvToVerseReference(parser.VerseRef{Book: b, Chapter: c, Verse: v}, false)
 					if len(dbPaths) > 1 {
 						refStr += " [" + abb + "]"
@@ -459,6 +638,38 @@ func SearchBibleContent(
 		resp.LimitReached = true
 	}
 	return resp
+}
+
+// FetchVersesByRef loads individual verses in the given order.
+func FetchVersesByRef(dbPath, bibleAbb, lang string, refs [][3]int) []SearchVerseResult {
+	out := []SearchVerseResult{}
+	if dbPath == "" || len(refs) == 0 {
+		return out
+	}
+	conn, err := OpenReadOnly(dbPath)
+	if err != nil {
+		return out
+	}
+	p := parser.NewVerseParser(lang)
+	seen := map[[3]int]bool{}
+	for _, r := range refs {
+		if r[0] <= 0 || r[1] <= 0 || r[2] <= 0 || seen[r] {
+			continue
+		}
+		seen[r] = true
+		var txt string
+		if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=?", r[0], r[1], r[2]).Scan(&txt); err != nil {
+			continue
+		}
+		txt = strings.TrimSpace(txt)
+		txt = parser.AddBibleWordTooltips(txt, bibleAbb)
+		ref := parser.VerseRef{Book: r[0], Chapter: r[1], Verse: r[2]}
+		out = append(out, SearchVerseResult{
+			Ref: p.BcvToVerseReference(ref, false), Content: txt, Bible: bibleAbb,
+			Book: r[0], Chapter: r[1], Verse: r[2],
+		})
+	}
+	return out
 }
 
 // FileExists is a helper used across db packages.

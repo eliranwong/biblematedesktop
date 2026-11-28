@@ -1,0 +1,496 @@
+<template>
+  <div class="column full-height no-wrap">
+    <div class="row items-center q-gutter-xs q-pa-xs">
+      <div class="text-subtitle2">{{ store.t(isChapter ? 'Chapter Indexes' : 'Book Indexes') }}</div>
+      <q-btn flat dense round icon="chevron_left" @click="step(-1)" />
+      <q-input v-model="passage" dense outlined style="min-width: 180px" :placeholder="isChapter ? 'John 3' : 'John'" @keyup.enter="jump" />
+      <q-btn dense color="primary" icon="search" @click="jump" />
+      <q-btn flat dense round icon="chevron_right" @click="step(1)" />
+      <q-space />
+      <q-btn v-if="locations.length" flat dense no-caps icon="map" :label="store.t('Map these')" @click="openMap" />
+      <q-btn flat dense no-caps icon="download" :label="store.t('Export Study Sheet')" @click="exportSheet" />
+    </div>
+    <div v-if="isChapter" class="row items-center q-gutter-xs q-px-xs q-pb-xs">
+      <span class="text-caption text-secondary">{{ store.t('Chapter Tools') }}</span>
+      <q-btn flat dense no-caps icon="diamond" :label="store.t('Chapter Summary')" @click="openChapterTool('Summary')" />
+      <q-btn flat dense no-caps icon="map" :label="store.t('Chapter Map')" @click="openChapterMap" />
+      <q-btn flat dense no-caps icon="podcasts" :label="store.t('Bible Podcast')" @click="openChapterTool('Podcast')" />
+      <q-btn flat dense no-caps icon="volume_up" :label="store.t('Bible Audio')" @click="openChapterTool('Audio')" />
+      <q-btn flat dense no-caps icon="list_alt" :label="store.t('Verse Indexes')" @click="openChapterTool('Indexes')" />
+      <q-btn flat dense no-caps icon="menu_book" :label="store.t('Book Indexes')" @click="openChapterTool('BookIndex')" />
+      <q-btn flat dense no-caps icon="edit_note" :label="store.t('Notes')" @click="openChapterNote" />
+    </div>
+    <div v-else class="row items-center q-gutter-xs q-px-xs q-pb-xs">
+      <span class="text-caption text-secondary">{{ store.t('Book Tools') }}</span>
+      <q-btn flat dense no-caps icon="timeline" :label="store.t('Timelines')" @click="openBookTool('Timelines')" />
+      <q-btn flat dense no-caps icon="auto_awesome" :label="store.t('Book Analysis')" @click="openBookTool('Analysis')" />
+      <q-btn v-for="section in bookSections" :key="section" flat dense no-caps icon="insights" :label="store.t(section)" @click="openBookTool('Analysis', { query: section })" />
+      <q-btn flat dense no-caps icon="library_books" :label="store.t('Chapter Indexes')" @click="openBookTool('ChapterIndex')" />
+      <q-btn flat dense no-caps icon="edit_note" :label="store.t('Notes')" @click="openBookTool('Notes', { c: 0, v: 0 })" />
+    </div>
+    <q-scroll-area class="col q-pa-sm">
+      <q-card v-if="pins.length" flat bordered class="q-mb-sm">
+        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">
+          {{ store.t(isChapter ? 'Chapter Map' : 'Book Map') }} ({{ pins.length }})
+        </q-card-section>
+        <div ref="mapEl" class="bm-leaflet" style="height: 320px" />
+        <div class="text-caption text-grey q-pa-xs">{{ store.t('Click a place to open its article.') }}</div>
+      </q-card>
+      <q-card v-for="group in groups" :key="group.key" flat bordered class="q-mb-sm">
+        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">
+          {{ store.t(group.label) }} ({{ group.chips.length }})
+        </q-card-section>
+        <q-card-section>
+          <div v-for="section in group.sections" :key="section.title || group.key" class="q-mb-xs">
+            <div v-if="section.title" class="text-caption text-weight-bold text-secondary">{{ section.title }}</div>
+            <q-chip
+              v-for="chip in section.chips"
+              :key="chip.id"
+              clickable
+              outline
+              color="primary"
+              :icon="group.icon"
+              @click="openChip(group.key, chip)"
+            >
+              {{ chip.label || chip.id }}
+            </q-chip>
+          </div>
+          <div v-if="group.chips.length === 0" class="text-grey">{{ store.t('No entries found for this category.') }}</div>
+        </q-card-section>
+      </q-card>
+
+      <q-expansion-item
+        v-if="peopleGraph.people.length"
+        icon="hub"
+        :label="`${store.t('People Relationship Graph')} (${peopleGraph.people.length})`"
+        header-class="text-weight-bold text-secondary"
+        class="q-mb-sm rounded-borders"
+        style="border: 1px solid rgba(128,128,128,0.35)"
+      >
+        <RelationGraph :nodes="peopleGraph.people" :links="peopleLinks" @select="openPersonId" />
+        <div class="q-pa-sm">
+          <q-input v-model="peopleFilter" dense outlined clearable :placeholder="store.t('Filter people or relationships')" class="q-mb-sm" />
+          <div class="row q-gutter-xs q-mb-sm">
+            <q-btn
+              v-for="person in shownPeople"
+              :key="person.id"
+              dense
+              no-caps
+              outline
+              :color="person.sex === 'F' ? 'pink' : 'primary'"
+              :label="person.name"
+              @click="openPerson(person)"
+            />
+          </div>
+          <q-list v-if="shownEdges.length" dense separator>
+            <q-item v-for="(edge, idx) in shownEdges" :key="idx">
+              <q-item-section>
+                <div>
+                  <span class="cursor-pointer text-primary" @click="openPerson(personById(edge.from))">{{ personName(edge.from) }}</span>
+                  <span class="text-grey"> {{ relLabel(edge.relationship) }} </span>
+                  <span class="cursor-pointer text-primary" @click="openPerson(personById(edge.to))">{{ personName(edge.to) }}</span>
+                </div>
+              </q-item-section>
+            </q-item>
+          </q-list>
+          <div v-else class="text-grey">{{ store.t('No relationship is recorded between these people.') }}</div>
+        </div>
+      </q-expansion-item>
+
+      <q-card v-if="isChapter && chapterCollections.promises.length" flat bordered class="q-mb-sm">
+        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">{{ store.t('Promises') }} ({{ chapterCollections.promises.length }})</q-card-section>
+        <q-card-section>
+          <q-chip v-for="item in chapterCollections.promises" :key="'p' + item.key" clickable outline color="primary" icon="verified" @click="openCollection('Promises', item)">{{ item.topic }}</q-chip>
+        </q-card-section>
+      </q-card>
+      <q-card v-if="isChapter && chapterCollections.parallels.length" flat bordered class="q-mb-sm">
+        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">{{ store.t('Parallels') }} ({{ chapterCollections.parallels.length }})</q-card-section>
+        <q-card-section>
+          <q-chip v-for="item in chapterCollections.parallels" :key="'a' + item.key" clickable outline color="primary" icon="compare_arrows" @click="openCollection('Parallels', item)">{{ item.topic }}</q-chip>
+        </q-card-section>
+      </q-card>
+
+      <q-card v-if="vocab.top.length || vocab.rare.length" flat bordered class="q-mb-sm">
+        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">{{ store.t(isChapter ? 'Chapter Vocabulary & Rare Words' : 'Book Vocabulary & Rare Words') }}</q-card-section>
+        <q-card-section>
+          <div class="text-caption text-weight-bold q-mb-xs">{{ store.t(isChapter ? 'Top Chapter Lemmas' : 'Top Book Lemmas') }}</div>
+          <q-chip
+            v-for="word in vocab.top"
+            :key="'top-' + word.entry"
+            clickable outline color="primary" icon="translate"
+            @click="openLemma(word.entry)"
+          >
+            {{ word.lexeme || word.entry }} ({{ word.count }})
+            <q-tooltip>{{ word.gloss }}</q-tooltip>
+          </q-chip>
+          <div v-if="vocab.rare.length" class="text-caption text-weight-bold q-mt-sm q-mb-xs">{{ store.t(isChapter ? 'Rare-Lemma Words in Chapter (<= 3x in Bible)' : 'Rare-Lemma Words in Book (<= 3x in Bible)') }}</div>
+          <q-chip
+            v-for="word in vocab.rare"
+            :key="'rare-' + word.entry"
+            clickable outline color="deep-orange" icon="translate"
+            @click="openLemma(word.entry)"
+          >
+            {{ word.lexeme || word.entry }} ({{ word.rare_count }})
+            <q-tooltip>{{ word.gloss }}</q-tooltip>
+          </q-chip>
+        </q-card-section>
+      </q-card>
+
+      <q-card v-if="vocab.version" flat bordered class="q-mb-sm">
+        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white row items-center">
+          <span>{{ store.t(isChapter ? 'Chapter Translation Vocabulary' : 'Book Translation Vocabulary') }}</span>
+          <q-space />
+          <q-toggle v-model="hideCommon" dense color="white" :label="store.t('Hide common words')" />
+        </q-card-section>
+        <q-card-section>
+          <div v-if="!vocab.matched" class="text-caption text-grey q-mb-xs">
+            {{ store.t('Showing') }} {{ vocab.version }} ({{ store.currentBible }} {{ store.t('is not in tagged translations') }})
+          </div>
+          <div class="text-caption text-weight-bold q-mb-xs">{{ store.t(isChapter ? 'Key Words in Chapter' : 'Key Words in Book') }}</div>
+          <q-chip
+            v-for="word in shownTranslation"
+            :key="'tr-' + word.word"
+            clickable outline color="primary" icon="search"
+            @click="searchWord(word.word)"
+          >
+            {{ word.word }} ({{ word.count }})
+            <q-tooltip>{{ wordTip(word) }}</q-tooltip>
+          </q-chip>
+          <div v-if="vocab.translation_rare.length" class="text-caption text-weight-bold q-mt-sm q-mb-xs">{{ store.t(isChapter ? 'Rare Words in Chapter (<= 3x in Bible)' : 'Rare Words in Book (<= 3x in Bible)') }}</div>
+          <q-chip
+            v-for="word in vocab.translation_rare"
+            :key="'trare-' + word.word"
+            clickable outline color="deep-orange" icon="search"
+            @click="searchWord(word.word)"
+          >
+            {{ word.word }} ({{ word.rare_count }})
+            <q-tooltip>{{ wordTip(word) }}</q-tooltip>
+          </q-chip>
+        </q-card-section>
+      </q-card>
+    </q-scroll-area>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import { useQuasar } from 'quasar'
+import { callGo } from '../../bridge/wails'
+import { TabItem, useAppStore } from '../../stores/appStore'
+import RelationGraph, { RelLink } from './RelationGraph.vue'
+
+interface Chip { id: string; label: string }
+interface Lemma { entry: string; lexeme: string; gloss: string; count: number; rare_count?: number }
+interface TransWord { word: string; count: number; verses: string[]; lemmas: string[]; rare_count?: number; stopword: boolean }
+interface Vocab {
+  top: Lemma[]
+  rare: Lemma[]
+  version: string
+  matched: boolean
+  translation_top: TransWord[]
+  translation_all: TransWord[]
+  translation_rare: TransWord[]
+}
+const emptyVocab = (): Vocab => ({ top: [], rare: [], version: '', matched: false, translation_top: [], translation_all: [], translation_rare: [] })
+
+const props = defineProps<{ tab: TabItem }>()
+const store = useAppStore()
+const $q = useQuasar()
+const passage = ref('')
+const isChapter = computed(() => props.tab.title === 'ChapterIndex')
+const bookSections = ['Overview', 'Structural Outline', 'Themes', 'Theology', 'Summary']
+const data = ref<Record<string, Chip[]>>({})
+const vocab = ref<Vocab>(emptyVocab())
+const hideCommon = ref(true)
+const shownTranslation = computed(() => (hideCommon.value && vocab.value.translation_top.length ? vocab.value.translation_top : vocab.value.translation_all))
+
+interface ScopePerson { id: number; name: string; sex: string }
+interface ScopeEdge { from: number; to: number; relationship: string }
+interface ScopePeopleGraph { people: ScopePerson[]; edges: ScopeEdge[] }
+interface CollectionTopic { tool: number; number: number; topic: string; key: string }
+const chapterCollections = ref<{ promises: CollectionTopic[]; parallels: CollectionTopic[] }>({ promises: [], parallels: [] })
+const peopleGraph = ref<ScopePeopleGraph>({ people: [], edges: [] })
+const peopleFilter = ref('')
+const peopleByIdMap = computed(() => {
+  const map = new Map<number, ScopePerson>()
+  for (const person of peopleGraph.value.people) map.set(person.id, person)
+  return map
+})
+function personName(id: number) {
+  return peopleByIdMap.value.get(id)?.name || String(id)
+}
+function personById(id: number) {
+  return peopleByIdMap.value.get(id) || { id, name: String(id), sex: '' }
+}
+const shownPeople = computed(() => {
+  const q = peopleFilter.value.trim().toLowerCase()
+  if (!q) return peopleGraph.value.people
+  return peopleGraph.value.people.filter((person) => person.name.toLowerCase().includes(q))
+})
+function relLabel(rel: string) {
+  return rel ? store.t(rel) : store.t('related to')
+}
+const peopleLinks = computed<RelLink[]>(() => peopleGraph.value.edges.map((edge) => ({
+  from: edge.from,
+  to: edge.to,
+  label: relLabel(edge.relationship),
+})))
+const shownEdges = computed(() => {
+  const q = peopleFilter.value.trim().toLowerCase()
+  const allowed = new Set(shownPeople.value.map((person) => person.id))
+  return peopleGraph.value.edges.filter((edge) => {
+    const rel = `${edge.relationship} ${relLabel(edge.relationship)}`.toLowerCase()
+    if (q && !allowed.has(edge.from) && !allowed.has(edge.to) && !rel.includes(q)) return false
+    if (!q) return true
+    return allowed.has(edge.from) || allowed.has(edge.to) || rel.includes(q)
+  })
+})
+
+function openCollection(title: string, item: CollectionTopic) {
+  store.openInNextArea2(title, { query: item.key, b: props.tab.b, c: props.tab.c, v: 1, label: item.topic })
+}
+
+function openPerson(person: ScopePerson) {
+  store.openInNextArea2('Characters', { query: `BP${person.id}`, label: person.name })
+}
+function openPersonId(id: number) {
+  openPerson(personById(id))
+}
+
+interface Pin { id: string; name: string; lat: number; lng: number }
+const pins = ref<Pin[]>([])
+const mapEl = ref<HTMLElement | null>(null)
+let placeMap: L.Map | null = null
+
+function clearPlaceMap() {
+  placeMap?.remove()
+  placeMap = null
+}
+
+async function drawPlaceMap() {
+  clearPlaceMap()
+  await nextTick()
+  if (!pins.value.length || !mapEl.value) return
+  const lat = pins.value.reduce((sum, pin) => sum + pin.lat, 0) / pins.value.length
+  const lng = pins.value.reduce((sum, pin) => sum + pin.lng, 0) / pins.value.length
+  placeMap = L.map(mapEl.value, { center: [lat, lng], zoom: pins.value.length === 1 ? 9 : 6 })
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap',
+    maxZoom: 18,
+  }).addTo(placeMap)
+  const icon = L.divIcon({
+    className: '',
+    html: '<span style="display:block;width:12px;height:12px;border-radius:50%;background:#c7c279;border:2px solid #827e67"></span>',
+    iconSize: [12, 12],
+    iconAnchor: [6, 6],
+  })
+  const bounds: L.LatLngTuple[] = []
+  for (const pin of pins.value) {
+    bounds.push([pin.lat, pin.lng])
+    const marker = L.marker([pin.lat, pin.lng], { icon }).addTo(placeMap)
+    marker.bindTooltip(pin.name)
+    marker.on('click', () => store.openInNextArea2('Locations', { query: pin.id, label: pin.name }))
+  }
+  if (bounds.length > 1) placeMap.fitBounds(bounds, { padding: [24, 24] })
+  setTimeout(() => placeMap?.invalidateSize(), 200)
+}
+
+const locations = computed(() => data.value.locations || [])
+function moduleOf(kind: string, id: string) {
+  if (kind === 'encyclopedia') return id.split(':::')[0] || 'Encyclopedia'
+  return id.match(/^[A-Za-z]+/)?.[0] || 'Other'
+}
+
+const groups = computed(() => {
+  const raw = [
+    { key: 'people', label: 'Bible People', icon: 'person', chips: data.value.people || [] },
+    { key: 'locations', label: 'Bible Locations', icon: 'place', chips: data.value.locations || [] },
+    { key: 'topics', label: 'Bible Topics', icon: 'topic', chips: data.value.topics || [] },
+    { key: 'dictionaries', label: 'Bible Dictionaries', icon: 'dictionary', chips: data.value.dictionaries || [] },
+    { key: 'encyclopedia', label: 'Bible Encyclopedia', icon: 'school', chips: data.value.encyclopedia || [] },
+  ]
+  return raw.map((group) => {
+    if (!['topics', 'dictionaries', 'encyclopedia'].includes(group.key)) {
+      return { ...group, sections: [{ title: '', chips: group.chips }] }
+    }
+    const buckets = new Map<string, Chip[]>()
+    for (const chip of group.chips) {
+      const title = moduleOf(group.key, chip.id)
+      buckets.set(title, [...(buckets.get(title) || []), chip])
+    }
+    const sections = [...buckets.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([title, chips]) => ({ title, chips }))
+    return { ...group, sections }
+  })
+})
+
+async function step(dir: 1 | -1) {
+  const bible = props.tab.bible || store.currentBible
+  if (isChapter.value) {
+    let book = props.tab.b
+    let chapter = props.tab.c + dir
+    if (chapter > await store.chapterCountFor(bible, book)) {
+      book = await store.neighborBook(bible, book, 1)
+      chapter = 1
+    } else if (chapter < 1) {
+      book = await store.neighborBook(bible, book, -1)
+      chapter = await store.chapterCountFor(bible, book)
+    }
+    props.tab.b = book
+    props.tab.c = chapter
+    store.followFromTool(book, chapter, 1)
+    return
+  }
+  props.tab.b = await store.neighborBook(bible, props.tab.b, dir)
+}
+
+async function jump() {
+  const raw = passage.value.trim()
+  const refs = (await callGo<{ b: number; c: number; v: number }[]>('CommentaryPassages', raw)) || []
+  if (refs.length) {
+    props.tab.b = refs[0].b
+    if (isChapter.value) props.tab.c = refs[0].c
+    if (isChapter.value) store.followFromTool(props.tab.b, props.tab.c, 1)
+    return
+  }
+  if (raw && !/\d/.test(raw)) {
+    const book = (await callGo<{ b: number; c: number; v: number }[]>('CommentaryPassages', `${raw} 1`)) || []
+    if (book.length) {
+      props.tab.b = book[0].b
+      if (isChapter.value) props.tab.c = 1
+      if (isChapter.value) store.followFromTool(props.tab.b, props.tab.c, 1)
+      return
+    }
+  }
+  $q.notify({ message: store.t('No passage in that reference'), type: 'warning' })
+}
+
+async function exportSheet() {
+  const title = isChapter.value ? `${store.bookName(props.tab.b, true)} ${props.tab.c}` : store.bookName(props.tab.b, true)
+  const lines = [`# ${title} — ${store.t('Study Sheet')}`, '']
+  for (const group of groups.value) {
+    if (!group.chips.length) continue
+    lines.push(`## ${store.t(group.label)}`)
+    for (const section of group.sections) {
+      if (section.title) lines.push(`### ${section.title}`)
+      for (const chip of section.chips) lines.push(`- ${chip.label || chip.id}`)
+    }
+    lines.push('')
+  }
+  if (isChapter.value && chapterCollections.value.promises.length) {
+    lines.push(`## ${store.t('Promises')}`)
+    for (const item of chapterCollections.value.promises) lines.push(`- ${item.topic}`)
+    lines.push('')
+  }
+  if (isChapter.value && chapterCollections.value.parallels.length) {
+    lines.push(`## ${store.t('Parallels')}`)
+    for (const item of chapterCollections.value.parallels) lines.push(`- ${item.topic}`)
+    lines.push('')
+  }
+  if (vocab.value.top.length) {
+    lines.push(`## ${store.t(isChapter.value ? 'Top Chapter Lemmas' : 'Top Book Lemmas')}`)
+    for (const word of vocab.value.top) lines.push(`- ${word.lexeme || word.entry} (${word.count}x): ${word.gloss || ''}`)
+    lines.push('')
+  }
+  if (vocab.value.rare.length) {
+    lines.push(`## ${store.t(isChapter.value ? 'Rare-Lemma Words in Chapter (<= 3x in Bible)' : 'Rare-Lemma Words in Book (<= 3x in Bible)')}`)
+    for (const word of vocab.value.rare) lines.push(`- ${word.lexeme || word.entry} (${word.rare_count || 0}x): ${word.gloss || ''}`)
+    lines.push('')
+  }
+  if (shownTranslation.value.length) {
+    lines.push(`## ${store.t(isChapter.value ? 'Key Words in Chapter' : 'Key Words in Book')}`)
+    for (const word of shownTranslation.value) lines.push(`- ${word.word} (${word.count}x)`)
+    lines.push('')
+  }
+  const saved = await callGo<string>('ExportTXT', `StudySheet_${title.replace(/\s+/g, '_')}`, lines.join('\n'))
+  if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
+}
+
+async function load() {
+  passage.value = isChapter.value ? `${store.bookName(props.tab.b, true)} ${props.tab.c}` : store.bookName(props.tab.b, true)
+  const chapter = isChapter.value ? props.tab.c : 0
+  const [chips, words, graph, collections] = await Promise.all([
+    callGo<Record<string, Chip[]>>('GetScopeIndex', props.tab.b, chapter),
+    callGo<Vocab>('GetScopeVocabulary', props.tab.b, chapter, store.currentBible),
+    callGo<ScopePeopleGraph>('GetScopePeopleGraph', props.tab.b, chapter),
+    isChapter.value ? callGo<{ promises: CollectionTopic[]; parallels: CollectionTopic[] }>('GetChapterCollections', props.tab.b, props.tab.c) : Promise.resolve(null),
+  ])
+  data.value = chips || {}
+  vocab.value = words || emptyVocab()
+  peopleGraph.value = graph?.people ? graph : { people: [], edges: [] }
+  chapterCollections.value = collections || { promises: [], parallels: [] }
+  peopleFilter.value = ''
+  const ids = (data.value.locations || []).map((chip) => chip.id)
+  pins.value = ids.length ? (await callGo<Pin[]>('GetLocationPoints', ids)) || [] : []
+  await drawPlaceMap()
+}
+
+function openLemma(entry: string) {
+  const id = entry.split(',')[0]
+  store.openInArea2('Lexicons', { query: id, label: `${store.t('Lexicon')}: ${id}` }, true)
+}
+
+function searchWord(word: string) {
+  let query = word
+  if (Number(store.settings.search_mode) === 2 && /^[\x00-\x7F]+$/.test(word)) {
+    query = `\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`
+  }
+  store.openInArea2('Verses', { query, bible: vocab.value.version, label: word }, true)
+}
+
+function wordTip(word: TransWord) {
+  const verses = (word.verses || []).slice(0, 10).join(', ')
+  const lemmas = (word.lemmas || []).slice(0, 3).join('; ')
+  return [`vv. ${verses}`, lemmas].filter(Boolean).join(' · ')
+}
+
+function openChip(kind: string, chip: Chip) {
+  if (kind === 'people') store.openInArea2('Characters', { query: chip.id, label: chip.label }, true)
+  else if (kind === 'locations') store.openInArea2('Locations', { query: chip.id, label: chip.label }, true)
+  else if (kind === 'topics') store.openInArea2('Topics', { query: chip.id, label: chip.label }, true)
+  else if (kind === 'dictionaries') store.openInArea2('Dictionaries', { query: chip.id, label: chip.label }, true)
+  else store.openInArea2('Encyclopedias', { query: chip.id, label: chip.label }, true)
+}
+
+function openBookTool(title: string, extra: Partial<TabItem> = {}) {
+  store.openInNextArea2(title, {
+    b: props.tab.b,
+    c: props.tab.c || 1,
+    v: props.tab.v || 1,
+    label: `${title} ${store.bookName(props.tab.b, true)}`,
+    ...extra,
+  })
+}
+
+function openChapterTool(title: string, extra: Partial<TabItem> = {}) {
+  store.openInNextArea2(title, {
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v || 1,
+    bible: store.currentBible,
+    label: `${title} ${store.bookName(props.tab.b)} ${props.tab.c}`,
+    ...extra,
+  })
+}
+
+function openChapterMap() {
+  const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}`
+  openChapterTool('Maps', { query: `${ref}:1-180`, label: store.t('Chapter Map') })
+}
+
+function openChapterNote() {
+  openChapterTool('Notes', { v: 0, label: `${store.bookName(props.tab.b)} ${props.tab.c} ${store.t('Chapter Note')}` })
+}
+
+function openMap() {
+  const ids = locations.value.map((c) => c.id).join(', ')
+  store.openInArea2('Maps', { query: ids, label: store.t('Chapter Map') }, true)
+}
+
+watch(() => [props.tab.title, props.tab.b, props.tab.c, store.currentBible], load)
+onMounted(load)
+onUnmounted(clearPlaceMap)
+</script>

@@ -1,0 +1,207 @@
+<template>
+  <q-input
+    v-model="text"
+    dense
+    dark
+    standout
+    :placeholder="store.t('Quick search')"
+    class="q-mx-sm"
+    style="width: 280px"
+    @keyup.enter="run"
+    @focus="menu = suggestions.length > 0"
+    @blur="menu = false"
+  >
+    <template #append>
+      <q-btn flat dense round icon="search" size="sm" @mousedown.prevent @click="run" />
+    </template>
+    <q-menu v-model="menu" no-focus no-refocus fit anchor="bottom left" self="top left">
+      <q-list dense style="min-width: 260px">
+        <q-item v-for="item in suggestions" :key="item" clickable @mousedown.prevent @click="pick(item)">
+          <q-item-section>{{ item }}</q-item-section>
+        </q-item>
+      </q-list>
+    </q-menu>
+  </q-input>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { callGo } from '../../bridge/wails'
+import { useAppStore } from '../../stores/appStore'
+
+const store = useAppStore()
+const text = ref('')
+const menu = ref(false)
+
+const toolTitles: Record<string, string> = {
+  analysis: 'Analysis',
+  summary: 'Summary',
+  comparechapter: 'CompareChapter',
+  multitool: 'MultiTool',
+  notes: 'Notes',
+  notepad: 'Notepad',
+  parousia: 'Parousia',
+  parousia_zh: 'Parousia',
+  chat: 'Agents',
+  partner: 'Agents',
+  agent: 'Agents',
+  agents: 'Agents',
+  studio: 'Agents',
+  workspace: 'Agents',
+  morphology: 'Morphology',
+  indexes: 'Indexes',
+  chapterindexes: 'ChapterIndex',
+  bookindexes: 'BookIndex',
+  podcast: 'Podcast',
+  audio: 'Audio',
+  verses: 'Verses',
+  treasury: 'Treasury',
+  commentary: 'Commentary',
+  books: 'Books',
+  chronology: 'Chronology',
+  reading: 'ReadingPlan',
+  timelines: 'Timelines',
+  xrefs: 'Xrefs',
+  promises: 'Promises',
+  parallels: 'Parallels',
+  topics: 'Topics',
+  characters: 'Characters',
+  locations: 'Locations',
+  names: 'Names',
+  dictionaries: 'Dictionaries',
+  encyclopedias: 'Encyclopedias',
+  lexicons: 'Lexicons',
+  maps: 'Maps',
+  relationships: 'Relationships',
+}
+
+const catalog = computed(() => {
+  const books: string[] = []
+  for (let i = 1; i <= 132; i++) {
+    const short = store.bookName(i)
+    const full = store.bookName(i, true)
+    if (!short || short.startsWith('Book ')) continue
+    books.push(short)
+    if (full && full !== short) books.push(full)
+  }
+  return [
+    ...(store.resources.bibles || []),
+    ...books,
+    ...Object.keys(toolTitles).map((name) => `${name}:::`),
+  ]
+})
+
+const suggestions = computed(() => {
+  const q = text.value.trim().toLowerCase()
+  if (q.length < 1) return []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of catalog.value) {
+    const key = item.toLowerCase()
+    if (!key.startsWith(q) || seen.has(key)) continue
+    seen.add(key)
+    out.push(item)
+    if (out.length >= 8) break
+  }
+  return out
+})
+
+watch(suggestions, (items) => {
+  menu.value = items.length > 0 && text.value.trim().length > 0
+})
+
+function bookNumber(name: string) {
+  const key = name.trim().toLowerCase()
+  for (let i = 1; i <= 132; i++) {
+    if (store.bookName(i).toLowerCase() === key || store.bookName(i, true).toLowerCase() === key) return i
+  }
+  return 0
+}
+
+async function findRefs(query: string) {
+  return (await callGo<{ b: number; c: number; v: number }[]>('FindReferences', query)) || []
+}
+
+async function run() {
+  const raw = text.value.trim()
+  if (!raw) return
+  menu.value = false
+  const bibles = new Set(store.resources.bibles || [])
+  if (bibles.has(raw)) {
+    const here = store.currentBCV
+    store.openInArea1(raw, here.b, here.c, here.v)
+    text.value = ''
+    return
+  }
+  const colon = raw.indexOf(':::')
+  if (colon > 0) {
+    const head = raw.slice(0, colon).trim()
+    const rest = raw.slice(colon + 3).trim()
+    const key = head.toLowerCase()
+    if (key === 'bible') {
+      let version = store.settings.secondary_bible || 'KJV'
+      let passage = rest
+      const nested = rest.indexOf(':::')
+      if (nested > 0 && bibles.has(rest.slice(0, nested).trim())) {
+        version = rest.slice(0, nested).trim()
+        passage = rest.slice(nested + 3).trim()
+      }
+      const refs = await findRefs(passage)
+      const ref = refs[0] || store.currentBCV
+      store.openInArea2('Bible', {
+        bible: version,
+        b: ref.b,
+        c: ref.c,
+        v: ref.v,
+        label: `${version} ${store.bookName(ref.b)} ${ref.c}`,
+      }, true)
+      text.value = ''
+      return
+    }
+    const tool = toolTitles[key]
+    if (tool) {
+      const refs = key === 'parousia_zh' ? [] : await findRefs(rest)
+      const query = key === 'parousia_zh' ? 'zh' : rest
+      store.openInArea2(tool, {
+        query,
+        ...(refs[0] ? refs[0] : {}),
+        label: rest && key !== 'parousia_zh' ? `${head}: ${rest.slice(0, 28)}` : store.t(tool),
+      }, true)
+      text.value = ''
+      return
+    }
+    if (bibles.has(head)) {
+      const refs = await findRefs(rest)
+      if (refs.length === 1) {
+        store.openInArea1(head, refs[0].b, refs[0].c, refs[0].v)
+        text.value = ''
+        return
+      }
+    }
+  }
+  const refs = await findRefs(raw)
+  if (refs.length === 1) {
+    store.openInArea1(store.currentBible, refs[0].b, refs[0].c, refs[0].v)
+  } else {
+    store.openInArea2('Verses', { query: raw, label: `${store.t('Search')}: ${raw.slice(0, 32)}` }, true)
+  }
+  text.value = ''
+}
+
+function pick(item: string) {
+  if (item.endsWith(':::')) {
+    text.value = item
+    menu.value = false
+    return
+  }
+  const book = bookNumber(item)
+  if (book) {
+    store.openInArea1(store.currentBible, book, 1, 1)
+    text.value = ''
+    menu.value = false
+    return
+  }
+  text.value = item
+  void run()
+}
+</script>

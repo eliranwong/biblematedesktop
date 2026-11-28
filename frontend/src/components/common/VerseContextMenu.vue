@@ -1,13 +1,45 @@
 <template>
   <q-dialog v-model="open">
-    <q-card style="min-width: 320px">
+    <q-card style="min-width: 340px; max-width: 420px">
       <q-card-section class="row items-center q-pb-xs">
-        <div class="text-subtitle1 text-weight-bold">{{ store.bookName(b) }} {{ c }}:{{ v }}</div>
+        <div class="text-subtitle1 text-weight-bold">{{ sourceBible }} {{ store.bookName(b, true) }} {{ c }}:{{ v }}</div>
         <q-space />
         <q-btn icon="close" flat round dense v-close-popup />
       </q-card-section>
 
       <q-list dense separator>
+        <q-item clickable v-close-popup @click="copyVerse">
+          <q-item-section avatar><q-icon name="content_copy" /></q-item-section>
+          <q-item-section>{{ store.t('Copy') }}</q-item-section>
+        </q-item>
+        <q-item clickable v-close-popup @click="bookmark">
+          <q-item-section avatar><q-icon :name="bookmarked ? 'bookmark_remove' : 'bookmark_add'" /></q-item-section>
+          <q-item-section>{{ bookmarked ? store.t('Remove bookmark') : store.t('Bookmark Verse') }}</q-item-section>
+        </q-item>
+        <q-item clickable v-close-popup @click="addToNotepad">
+          <q-item-section avatar><q-icon name="note_add" /></q-item-section>
+          <q-item-section>{{ store.t('Add to Notepad') }}</q-item-section>
+        </q-item>
+        <q-item clickable v-close-popup @click="openTool('Audio')">
+          <q-item-section avatar><q-icon name="headphones" /></q-item-section>
+          <q-item-section>{{ store.t('Bible Audio') }}</q-item-section>
+        </q-item>
+        <q-item clickable v-close-popup @click="openTool('Podcast')">
+          <q-item-section avatar><q-icon name="podcasts" /></q-item-section>
+          <q-item-section>{{ store.t('Bible Podcast') }}</q-item-section>
+        </q-item>
+        <q-item clickable v-close-popup @click="openTool('Xrefs')">
+          <q-item-section avatar><q-icon name="link" /></q-item-section>
+          <q-item-section>{{ store.t('Cross-references') }}</q-item-section>
+        </q-item>
+        <q-item clickable v-close-popup @click="openTool('Treasury')">
+          <q-item-section avatar><q-icon name="library_books" /></q-item-section>
+          <q-item-section>{{ store.t('Treasury') }}</q-item-section>
+        </q-item>
+        <q-item clickable v-close-popup @click="openAiCommentary">
+          <q-item-section avatar><q-icon name="psychology" /></q-item-section>
+          <q-item-section>{{ store.t('AI Commentary') }}</q-item-section>
+        </q-item>
         <q-item clickable v-close-popup @click="openTool('Commentary')">
           <q-item-section avatar><q-icon name="comment" /></q-item-section>
           <q-item-section>{{ store.t('Commentary') }}</q-item-section>
@@ -16,29 +48,33 @@
           <q-item-section avatar><q-icon name="translate" /></q-item-section>
           <q-item-section>{{ store.t('Morphology') }}</q-item-section>
         </q-item>
-        <q-item clickable v-close-popup @click="openTool('Xrefs')">
-          <q-item-section avatar><q-icon name="link" /></q-item-section>
-          <q-item-section>{{ store.t('Cross References') }}</q-item-section>
-        </q-item>
-        <q-item clickable v-close-popup @click="openTool('Treasury')">
-          <q-item-section avatar><q-icon name="library_books" /></q-item-section>
-          <q-item-section>TSKE</q-item-section>
-        </q-item>
-        <q-item clickable v-close-popup @click="openTool('CompareChapter')">
+        <q-item clickable v-close-popup @click="compareVerse">
           <q-item-section avatar><q-icon name="compare" /></q-item-section>
-          <q-item-section>{{ store.t('Compare') }}</q-item-section>
+          <q-item-section>{{ store.t('Compare Translations') }}</q-item-section>
+        </q-item>
+        <q-item clickable v-close-popup @click="openTool('Indexes')">
+          <q-item-section avatar><q-icon name="list_alt" /></q-item-section>
+          <q-item-section>{{ store.t('Indexes') }}</q-item-section>
+        </q-item>
+        <q-item clickable v-close-popup @click="openTool('Summary')">
+          <q-item-section avatar><q-icon name="summarize" /></q-item-section>
+          <q-item-section>{{ store.t('Chapter Summary') }}</q-item-section>
+        </q-item>
+        <q-item clickable v-close-popup @click="openMap">
+          <q-item-section avatar><q-icon name="map" /></q-item-section>
+          <q-item-section>{{ store.t('Chapter Map') }}</q-item-section>
         </q-item>
         <q-item clickable v-close-popup @click="openTool('Notes')">
           <q-item-section avatar><q-icon name="edit_note" /></q-item-section>
           <q-item-section>{{ store.t('Notes') }}</q-item-section>
         </q-item>
-        <q-item clickable v-close-popup @click="askAI">
+        <q-item clickable v-close-popup @click="quoteInAgents">
           <q-item-section avatar><q-icon name="smart_toy" color="secondary" /></q-item-section>
-          <q-item-section>Ask BibleMate AI</q-item-section>
+          <q-item-section>{{ store.t('Quote in Agents') }}</q-item-section>
         </q-item>
-        <q-item clickable v-close-popup @click="bookmark">
-          <q-item-section avatar><q-icon name="bookmark_add" /></q-item-section>
-          <q-item-section>{{ store.t('Bookmark') }}</q-item-section>
+        <q-item clickable v-close-popup @click="deepDive">
+          <q-item-section avatar><q-icon name="dashboard" /></q-item-section>
+          <q-item-section>{{ store.t('Verse Deep Dive (Multi-Tool)') }}</q-item-section>
         </q-item>
       </q-list>
 
@@ -50,19 +86,22 @@
           round
           size="sm"
           :style="{ backgroundColor: item.swatch }"
-          :title="item.label"
+          :title="store.t(item.label)"
           @click="highlight(String(colorKey))"
         />
-        <q-btn flat dense round icon="format_color_reset" size="sm" @click="highlight('')" title="Clear Highlight" />
+        <q-btn flat dense round icon="format_color_reset" size="sm" @click="highlight('')" :title="store.t('Clear Highlight')" />
       </q-card-section>
     </q-card>
   </q-dialog>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useQuasar } from 'quasar'
+import { callGo } from '../../bridge/wails'
+import { selectedText } from '../../composables/useBibleEvents'
 import { useAppStore } from '../../stores/appStore'
+import { verseComparisonBibles } from '../../utils/bibleOptions'
 
 const store = useAppStore()
 const $q = useQuasar()
@@ -70,28 +109,110 @@ const open = ref(false)
 const b = ref(1)
 const c = ref(1)
 const v = ref(1)
+const sourceBible = ref('NET')
+const sourceRoot = ref<HTMLElement | null>(null)
 
 const emit = defineEmits<{ (e: 'highlighted'): void }>()
 
-function show(book: number, chap: number, verse: number) {
+function show(book: number, chap: number, verse: number, bible?: string, root?: HTMLElement | null) {
   b.value = book
   c.value = chap
   v.value = verse
+  sourceBible.value = bible || store.currentBible
+  sourceRoot.value = root || null
   open.value = true
 }
 
-function openTool(tool: string) {
-  store.openInArea2(tool, { b: b.value, c: c.value, v: v.value })
+function passageOpts(extra: Record<string, unknown> = {}) {
+  return { b: b.value, c: c.value, v: v.value, bible: sourceBible.value, ...extra }
 }
 
-function askAI() {
-  const refStr = `${store.bookName(b.value)} ${c.value}:${v.value}`
-  store.openInArea2('Chat', { b: b.value, c: c.value, v: v.value, query: `Explain ${refStr} in detail.` })
+function openTool(tool: string) {
+  store.openInArea2(tool, passageOpts(), true)
 }
+
+function openAiCommentary() {
+  const lang = store.settings.ui_language
+  const ai = lang === 'tc' ? 'AICTC' : lang === 'sc' ? 'AICSC' : 'AIC'
+  if ((store.resources.commentaries || []).includes(ai)) {
+    store.settings.favorite_commentary = ai
+    store.saveSettings()
+  }
+  openTool('Commentary')
+}
+
+function reference() {
+  return `${store.bookName(b.value, true)} ${c.value}:${v.value}`
+}
+
+function versePlain() {
+  const id = `v${b.value}.${c.value}.${v.value}`
+  const vid = sourceRoot.value?.querySelector(`[id="${id}"]`) || document.getElementById(id)
+  const verse = vid?.closest('verse')
+  const text = (verse?.textContent || '').replace(/^\s*\d+\s*/, '').replace(/\s+/g, ' ').trim()
+  return text ? `[${reference()}] ${text}` : `[${reference()}]`
+}
+
+async function copyVerse() {
+  const text = versePlain()
+  try {
+    await navigator.clipboard.writeText(text)
+    $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
+  } catch {
+    $q.notify({ message: text, timeout: 4000 })
+  }
+}
+
+const bookmarked = computed(() => store.isBookmarked(b.value, c.value, v.value, sourceBible.value))
 
 function bookmark() {
-  store.addBookmark(b.value, c.value, v.value)
-  $q.notify({ message: 'Bookmarked!', type: 'positive', timeout: 1200 })
+  const added = store.addBookmark(b.value, c.value, v.value, sourceBible.value)
+  $q.notify({ message: store.t(added ? 'Bookmarked' : 'Bookmark removed'), type: added ? 'positive' : 'info', timeout: 1200 })
+}
+
+async function addToNotepad() {
+  const block = versePlain()
+  const current = (await callGo<string>('GetNotepad')) || ''
+  const sep = current && !current.endsWith('\n') ? '\n\n' : current ? '\n' : ''
+  await callGo('SaveNotepad', `${current}${sep}${block}\n`)
+  store.openInArea2('Notepad', { query: block, label: store.t('Notepad') }, true)
+}
+
+function comparisonBibles() {
+  return verseComparisonBibles({
+    bibles: store.resources.bibles || [],
+    mode: store.settings.verse_comparison_mode,
+    custom: store.settings.verse_comparison_bibles || [],
+    active: sourceBible.value,
+    primary: store.settings.primary_bible,
+  })
+}
+
+function compareVerse() {
+  const bibles = comparisonBibles()
+  const ref = reference()
+  store.openInArea2('Verses', passageOpts({
+    bible: bibles[0] || sourceBible.value,
+    query: bibles.length ? `${bibles.join(',')}:::${ref}` : ref,
+    label: `${store.t('Compare Translations')} ${ref}`,
+  }), true)
+}
+
+function openMap() {
+  store.openInArea2('Maps', passageOpts({ query: reference(), label: `${store.t('Chapter Map')} ${reference()}` }), true)
+}
+
+function quoteInAgents() {
+  const quotes = [{ label: reference(), text: versePlain() }]
+  const highlight = selectedText()
+  if (highlight && !versePlain().includes(highlight)) {
+    quotes.push({ label: `${store.t('Quote highlight')} · ${reference()}`, text: highlight })
+  }
+  store.focusAgents({ quotes })
+}
+
+function deepDive() {
+  store.openInArea2('MultiTool', passageOpts({ query: 'Verse Deep Dive', label: store.t('Verse Deep Dive (Multi-Tool)') }), true)
 }
 
 function highlight(color: string) {

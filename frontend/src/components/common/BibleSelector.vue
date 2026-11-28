@@ -3,24 +3,32 @@
     <q-btn flat dense round icon="chevron_left" size="sm" @click="prevChapter" :title="store.t('Previous Chapter')" />
     <q-select
       v-model="localBible"
-      :options="store.resources.bibles"
+      :options="filteredBibles"
       dense
       outlined
       options-dense
-      style="min-width: 95px"
-      @update:model-value="emitChange"
+      use-input
+      input-debounce="0"
+      emit-value
+      map-options
+      style="min-width: 210px"
+      @filter="filterBibles"
+      @update:model-value="onBibleChange"
     />
     <q-select
       v-model="localBook"
-      :options="bookOptions"
+      :options="filteredBooks"
       option-value="value"
       option-label="label"
       emit-value
       map-options
+      use-input
+      input-debounce="0"
       dense
       outlined
       options-dense
-      style="min-width: 115px"
+      style="min-width: 140px"
+      @filter="filterBooks"
       @update:model-value="onBookChange"
     />
     <q-select
@@ -48,8 +56,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { callGo } from '../../bridge/wails'
 import { useAppStore } from '../../stores/appStore'
+import { groupedBibleOptions } from '../../utils/bibleOptions'
 
 const props = defineProps<{
   bible: string
@@ -65,6 +75,20 @@ const emit = defineEmits<{
 
 const store = useAppStore()
 const localBible = ref(props.bible)
+const filteredBibles = ref(groupedBibleOptions(store.resources.bibles, store.resources.bible_names))
+
+function filterBibles(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    filteredBibles.value = groupedBibleOptions(store.resources.bibles, store.resources.bible_names, val)
+  })
+}
+
+watch(
+  () => [store.resources.bibles, store.resources.bible_names],
+  () => {
+    filteredBibles.value = groupedBibleOptions(store.resources.bibles, store.resources.bible_names)
+  }
+)
 const localBook = ref(props.b)
 const localChapter = ref(props.c)
 const localVerse = ref(props.v)
@@ -79,23 +103,80 @@ watch(
   }
 )
 
-const bookOptions = computed(() => {
-  const out = []
-  for (let i = 1; i <= 66; i++) {
-    out.push({ value: i, label: store.bookName(i) })
+const fallbackBooks = Array.from({ length: 66 }, (_, i) => i + 1)
+const bookIds = ref<number[]>(fallbackBooks)
+const chapterIds = ref<number[]>([1])
+const verseIds = ref<number[]>([1])
+const filteredBooks = ref<{ value: number; label: string }[]>([])
+
+function bookLabel(id: number) {
+  const name = store.bookName(id) || store.bookName(id, true)
+  return name || `Book ${id}`
+}
+
+const bookOptions = computed(() => bookIds.value.map((id) => ({ value: id, label: bookLabel(id) })))
+
+function filterBooks(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    const q = val.trim().toLowerCase()
+    filteredBooks.value = q ? bookOptions.value.filter((opt) => opt.label.toLowerCase().includes(q)) : bookOptions.value
+  })
+}
+
+watch(bookOptions, (opts) => {
+  filteredBooks.value = opts
+})
+
+function staticChapters(book: number) {
+  const count = Number(store.booksData.chapters[String(book)] || 1)
+  return Array.from({ length: count }, (_, i) => i + 1)
+}
+
+function staticVerses(book: number, chapter: number) {
+  const count = Number(store.booksData.verses?.[String(book)]?.[String(chapter)] || 1)
+  return Array.from({ length: count }, (_, i) => i + 1)
+}
+
+const chapterOptions = computed(() => (chapterIds.value.length ? chapterIds.value : staticChapters(localBook.value)))
+const verseOptions = computed(() => (verseIds.value.length ? verseIds.value : staticVerses(localBook.value, localChapter.value)))
+
+let outlineToken = 0
+
+async function refreshOutline() {
+  const token = ++outlineToken
+  const bible = localBible.value
+  const books = (await callGo<number[]>('GetBibleBookList', bible)) || []
+  if (token !== outlineToken) return
+  bookIds.value = books.length ? books : fallbackBooks
+  let changed = false
+  if (!bookIds.value.includes(localBook.value)) {
+    localBook.value = bookIds.value[0]
+    localChapter.value = 1
+    localVerse.value = 1
+    changed = true
   }
-  return out
-})
+  const chapters = (await callGo<number[]>('GetBibleChapterList', bible, localBook.value)) || []
+  if (token !== outlineToken) return
+  chapterIds.value = chapters.length ? chapters : staticChapters(localBook.value)
+  if (!chapterIds.value.includes(localChapter.value)) {
+    localChapter.value = chapterIds.value[0]
+    localVerse.value = 1
+    changed = true
+  }
+  const verses = (await callGo<number[]>('GetBibleVerseList', bible, localBook.value, localChapter.value)) || []
+  if (token !== outlineToken) return
+  verseIds.value = verses.length ? verses : staticVerses(localBook.value, localChapter.value)
+  if (!verseIds.value.includes(localVerse.value)) {
+    localVerse.value = verseIds.value[0] || 1
+    changed = true
+  }
+  if (changed) emitChange()
+}
 
-const chapterOptions = computed(() => {
-  const count = store.booksData.chapters[String(localBook.value)] || 1
-  return Array.from({ length: count }, (_, i) => i + 1)
-})
-
-const verseOptions = computed(() => {
-  const count = store.booksData.verses[String(localBook.value)]?.[String(localChapter.value)] || 30
-  return Array.from({ length: count }, (_, i) => i + 1)
-})
+async function onBibleChange() {
+  await refreshOutline()
+  emitChange()
+}
 
 function emitChange() {
   emit('change', {
@@ -110,11 +191,13 @@ function onBookChange() {
   localChapter.value = 1
   localVerse.value = 1
   emitChange()
+  void refreshOutline()
 }
 
 function onChapterChange() {
   localVerse.value = 1
   emitChange()
+  void refreshOutline()
 }
 
 function onVerseChange() {
@@ -122,29 +205,56 @@ function onVerseChange() {
 }
 
 function prevChapter() {
-  if (localChapter.value > 1) {
-    localChapter.value--
+  const chapters = chapterOptions.value
+  const idx = chapters.indexOf(localChapter.value)
+  if (idx > 0) {
+    localChapter.value = chapters[idx - 1]
     localVerse.value = 1
     emitChange()
-  } else if (localBook.value > 1) {
-    localBook.value--
-    localChapter.value = store.booksData.chapters[String(localBook.value)] || 1
-    localVerse.value = 1
-    emitChange()
+    return
   }
+  const books = bookIds.value.length ? bookIds.value : fallbackBooks
+  const bi = books.indexOf(localBook.value)
+  localBook.value = bi > 0 ? books[bi - 1] : books[books.length - 1]
+  void refreshOutline().then(() => {
+    const last = chapterIds.value[chapterIds.value.length - 1]
+    if (last && localChapter.value !== last) {
+      localChapter.value = last
+      localVerse.value = 1
+    }
+    emitChange()
+  })
 }
 
 function nextChapter() {
-  const maxC = store.booksData.chapters[String(localBook.value)] || 1
-  if (localChapter.value < maxC) {
-    localChapter.value++
+  const chapters = chapterOptions.value
+  const idx = chapters.indexOf(localChapter.value)
+  if (idx >= 0 && idx < chapters.length - 1) {
+    localChapter.value = chapters[idx + 1]
     localVerse.value = 1
     emitChange()
-  } else if (localBook.value < 66) {
-    localBook.value++
-    localChapter.value = 1
-    localVerse.value = 1
-    emitChange()
+    return
   }
+  const books = bookIds.value.length ? bookIds.value : fallbackBooks
+  const bi = books.indexOf(localBook.value)
+  localBook.value = bi >= 0 && bi < books.length - 1 ? books[bi + 1] : books[0]
+  localChapter.value = 1
+  localVerse.value = 1
+  emitChange()
+  void refreshOutline()
 }
+
+watch(
+  () => props.bible,
+  () => {
+    void refreshOutline()
+  }
+)
+
+onMounted(() => {
+  filteredBooks.value = bookOptions.value
+  void refreshOutline()
+})
+
+defineExpose({ prevChapter, nextChapter })
 </script>

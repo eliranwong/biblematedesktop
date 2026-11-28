@@ -1,5 +1,84 @@
 export namespace ai {
 	
+	export class AgentBackend {
+	    id: string;
+	    label: string;
+	    available: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentBackend(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.label = source["label"];
+	        this.available = source["available"];
+	    }
+	}
+	export class AgentPersona {
+	    name: string;
+	    description: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentPersona(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.description = source["description"];
+	    }
+	}
+	export class AgentCatalog {
+	    backend: string;
+	    personas: AgentPersona[];
+	    skills: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentCatalog(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.backend = source["backend"];
+	        this.personas = this.convertValues(source["personas"], AgentPersona);
+	        this.skills = source["skills"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AgentLookup {
+	    direct: boolean;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentLookup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.direct = source["direct"];
+	        this.text = source["text"];
+	    }
+	}
+	
 	export class Message {
 	    role: string;
 	    content: string;
@@ -31,6 +110,7 @@ export namespace config {
 	    favorite_commentary: string;
 	    favorite_commentaries: string[];
 	    favorite_encyclopedia: string;
+	    favorite_book: string;
 	    favorite_lexicon: string;
 	    hebrew_lexicon: string;
 	    greek_lexicon: string;
@@ -74,6 +154,7 @@ export namespace config {
 	    show_tabs: boolean;
 	    loop_audio: boolean;
 	    loop_podcast: boolean;
+	    media_rate: number;
 	    prompt_engineering: boolean;
 	    use_agent: boolean;
 	    auto_scroll: boolean;
@@ -107,6 +188,7 @@ export namespace config {
 	        this.favorite_commentary = source["favorite_commentary"];
 	        this.favorite_commentaries = source["favorite_commentaries"];
 	        this.favorite_encyclopedia = source["favorite_encyclopedia"];
+	        this.favorite_book = source["favorite_book"];
 	        this.favorite_lexicon = source["favorite_lexicon"];
 	        this.hebrew_lexicon = source["hebrew_lexicon"];
 	        this.greek_lexicon = source["greek_lexicon"];
@@ -150,6 +232,7 @@ export namespace config {
 	        this.show_tabs = source["show_tabs"];
 	        this.loop_audio = source["loop_audio"];
 	        this.loop_podcast = source["loop_podcast"];
+	        this.media_rate = source["media_rate"];
 	        this.prompt_engineering = source["prompt_engineering"];
 	        this.use_agent = source["use_agent"];
 	        this.auto_scroll = source["auto_scroll"];
@@ -179,6 +262,7 @@ export namespace db {
 	    b: number;
 	    c: number;
 	    v: number;
+	    source?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new SearchVerseResult(source);
@@ -192,6 +276,7 @@ export namespace db {
 	        this.b = source["b"];
 	        this.c = source["c"];
 	        this.v = source["v"];
+	        this.source = source["source"];
 	    }
 	}
 	export class BibleSearchResponse {
@@ -230,6 +315,36 @@ export namespace db {
 		    return a;
 		}
 	}
+	export class BookChapter {
+	    id: number;
+	    title: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new BookChapter(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	    }
+	}
+	export class BookHit {
+	    id: number;
+	    title: string;
+	    snippet: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new BookHit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.snippet = source["snippet"];
+	    }
+	}
 	export class CollectionEntry {
 	    tool: number;
 	    number: number;
@@ -246,6 +361,135 @@ export namespace db {
 	        this.number = source["number"];
 	        this.topic = source["topic"];
 	        this.passages = source["passages"];
+	    }
+	}
+	export class CollectionTopic {
+	    tool: number;
+	    number: number;
+	    topic: string;
+	    key: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CollectionTopic(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.tool = source["tool"];
+	        this.number = source["number"];
+	        this.topic = source["topic"];
+	        this.key = source["key"];
+	    }
+	}
+	export class FamilyPerson {
+	    id: number;
+	    name: string;
+	    sex: string;
+	    role: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FamilyPerson(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.sex = source["sex"];
+	        this.role = source["role"];
+	    }
+	}
+	export class FamilyGraph {
+	    id: number;
+	    name: string;
+	    sex: string;
+	    parents: FamilyPerson[];
+	    spouses: FamilyPerson[];
+	    children: FamilyPerson[];
+	    siblings: FamilyPerson[];
+	    siblings_same_father: FamilyPerson[];
+	    siblings_same_mother: FamilyPerson[];
+	
+	    static createFrom(source: any = {}) {
+	        return new FamilyGraph(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.sex = source["sex"];
+	        this.parents = this.convertValues(source["parents"], FamilyPerson);
+	        this.spouses = this.convertValues(source["spouses"], FamilyPerson);
+	        this.children = this.convertValues(source["children"], FamilyPerson);
+	        this.siblings = this.convertValues(source["siblings"], FamilyPerson);
+	        this.siblings_same_father = this.convertValues(source["siblings_same_father"], FamilyPerson);
+	        this.siblings_same_mother = this.convertValues(source["siblings_same_mother"], FamilyPerson);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class LexiconHit {
+	    topic: string;
+	    label: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LexiconHit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.topic = source["topic"];
+	        this.label = source["label"];
+	    }
+	}
+	export class LocationPin {
+	    id: string;
+	    name: string;
+	    lat: number;
+	    lng: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new LocationPin(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.lat = source["lat"];
+	        this.lng = source["lng"];
+	    }
+	}
+	export class MorphCount {
+	    morphology: string;
+	    count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new MorphCount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.morphology = source["morphology"];
+	        this.count = source["count"];
 	    }
 	}
 	export class MorphWord {
@@ -310,7 +554,170 @@ export namespace db {
 	        this.relationship_order = source["relationship_order"];
 	    }
 	}
+	export class ScopeEdge {
+	    from: number;
+	    to: number;
+	    relationship: string;
 	
+	    static createFrom(source: any = {}) {
+	        return new ScopeEdge(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.from = source["from"];
+	        this.to = source["to"];
+	        this.relationship = source["relationship"];
+	    }
+	}
+	export class ScopePerson {
+	    id: number;
+	    name: string;
+	    sex: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ScopePerson(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.sex = source["sex"];
+	    }
+	}
+	export class ScopePeopleGraph {
+	    people: ScopePerson[];
+	    edges: ScopeEdge[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ScopePeopleGraph(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.people = this.convertValues(source["people"], ScopePerson);
+	        this.edges = this.convertValues(source["edges"], ScopeEdge);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class TransWord {
+	    word: string;
+	    count: number;
+	    verses: string[];
+	    lemmas: string[];
+	    rare_count?: number;
+	    stopword: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new TransWord(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.word = source["word"];
+	        this.count = source["count"];
+	        this.verses = source["verses"];
+	        this.lemmas = source["lemmas"];
+	        this.rare_count = source["rare_count"];
+	        this.stopword = source["stopword"];
+	    }
+	}
+	export class VocabLemma {
+	    entry: string;
+	    lexeme: string;
+	    gloss: string;
+	    count: number;
+	    rare_count?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new VocabLemma(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.entry = source["entry"];
+	        this.lexeme = source["lexeme"];
+	        this.gloss = source["gloss"];
+	        this.count = source["count"];
+	        this.rare_count = source["rare_count"];
+	    }
+	}
+	export class ScopeVocabulary {
+	    top: VocabLemma[];
+	    rare: VocabLemma[];
+	    version: string;
+	    matched: boolean;
+	    translation_top: TransWord[];
+	    translation_all: TransWord[];
+	    translation_rare: TransWord[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ScopeVocabulary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.top = this.convertValues(source["top"], VocabLemma);
+	        this.rare = this.convertValues(source["rare"], VocabLemma);
+	        this.version = source["version"];
+	        this.matched = source["matched"];
+	        this.translation_top = this.convertValues(source["translation_top"], TransWord);
+	        this.translation_all = this.convertValues(source["translation_all"], TransWord);
+	        this.translation_rare = this.convertValues(source["translation_rare"], TransWord);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class StudyHit {
+	    path: string;
+	    title: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StudyHit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.title = source["title"];
+	    }
+	}
 	export class TooltipData {
 	    description: string;
 	    links: string;
@@ -325,6 +732,7 @@ export namespace db {
 	        this.links = source["links"];
 	    }
 	}
+	
 	export class VerseRow {
 	    b: number;
 	    c: number;
@@ -341,6 +749,65 @@ export namespace db {
 	        this.c = source["c"];
 	        this.v = source["v"];
 	        this.text = source["text"];
+	    }
+	}
+
+}
+
+export namespace deeplink {
+	
+	export class Link {
+	    bible: string;
+	    b: number;
+	    c: number;
+	    v: number;
+	    hasPassage: boolean;
+	    tool: string;
+	    toolBible: string;
+	    tb: number;
+	    tc: number;
+	    tv: number;
+	    hasToolPassage: boolean;
+	    query: string;
+	    layout: number;
+	    lang: string;
+	    setDark: boolean;
+	    dark: boolean;
+	    setSync: boolean;
+	    sync: boolean;
+	    fontSize: number;
+	    primaryColor: string;
+	    secondaryColor: string;
+	    negativeColor: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Link(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.bible = source["bible"];
+	        this.b = source["b"];
+	        this.c = source["c"];
+	        this.v = source["v"];
+	        this.hasPassage = source["hasPassage"];
+	        this.tool = source["tool"];
+	        this.toolBible = source["toolBible"];
+	        this.tb = source["tb"];
+	        this.tc = source["tc"];
+	        this.tv = source["tv"];
+	        this.hasToolPassage = source["hasToolPassage"];
+	        this.query = source["query"];
+	        this.layout = source["layout"];
+	        this.lang = source["lang"];
+	        this.setDark = source["setDark"];
+	        this.dark = source["dark"];
+	        this.setSync = source["setSync"];
+	        this.sync = source["sync"];
+	        this.fontSize = source["fontSize"];
+	        this.primaryColor = source["primaryColor"];
+	        this.secondaryColor = source["secondaryColor"];
+	        this.negativeColor = source["negativeColor"];
 	    }
 	}
 
@@ -374,6 +841,7 @@ export namespace main {
 	    label: string;
 	    text: string;
 	    url: string;
+	    clips?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new AudioTrack(source);
@@ -385,6 +853,81 @@ export namespace main {
 	        this.label = source["label"];
 	        this.text = source["text"];
 	        this.url = source["url"];
+	        this.clips = source["clips"];
+	    }
+	}
+	export class ChapterExport {
+	    title: string;
+	    markdown: string;
+	    text: string;
+	    headers: string[];
+	    rows: string[][];
+	    sheet: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ChapterExport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.markdown = source["markdown"];
+	        this.text = source["text"];
+	        this.headers = source["headers"];
+	        this.rows = source["rows"];
+	        this.sheet = source["sheet"];
+	    }
+	}
+	export class LocationArticle {
+	    html: string;
+	    name: string;
+	    lat: number;
+	    lng: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new LocationArticle(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.html = source["html"];
+	        this.name = source["name"];
+	        this.lat = source["lat"];
+	        this.lng = source["lng"];
+	    }
+	}
+	export class MapPlace {
+	    id: string;
+	    name: string;
+	    lat: number;
+	    lng: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new MapPlace(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.lat = source["lat"];
+	        this.lng = source["lng"];
+	    }
+	}
+	export class VerseCompareRow {
+	    bible: string;
+	    text: string;
+	    html: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new VerseCompareRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.bible = source["bible"];
+	        this.text = source["text"];
+	        this.html = source["html"];
 	    }
 	}
 
@@ -409,6 +952,25 @@ export namespace mcp_tools {
 
 }
 
+export namespace notes {
+	
+	export class NoteHit {
+	    key: string;
+	    snippet: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new NoteHit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.snippet = source["snippet"];
+	    }
+	}
+
+}
+
 export namespace parser {
 	
 	export class BooksData {
@@ -427,6 +989,26 @@ export namespace parser {
 	        this.verses = source["verses"];
 	    }
 	}
+	export class ReadingPassage {
+	    ref: string;
+	    b: number;
+	    c: number;
+	    v: number;
+	    chapter_only: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ReadingPassage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ref = source["ref"];
+	        this.b = source["b"];
+	        this.c = source["c"];
+	        this.v = source["v"];
+	        this.chapter_only = source["chapter_only"];
+	    }
+	}
 
 }
 
@@ -436,6 +1018,7 @@ export namespace staticdata {
 	    year: string;
 	    event: string;
 	    reference: string;
+	    linked: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new BibleEvent(source);
@@ -446,6 +1029,21 @@ export namespace staticdata {
 	        this.year = source["year"];
 	        this.event = source["event"];
 	        this.reference = source["reference"];
+	        this.linked = source["linked"];
+	    }
+	}
+	export class BibleName {
+	    name: string;
+	    meaning: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new BibleName(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.meaning = source["meaning"];
 	    }
 	}
 

@@ -13,6 +13,7 @@ type BibleEvent struct {
 	Year      string `json:"year"`
 	Event     string `json:"event"`
 	Reference string `json:"reference"`
+	Linked    bool   `json:"linked"`
 }
 
 type LocationTuple []any // [name, lat, lng]

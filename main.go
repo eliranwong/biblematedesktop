@@ -2,6 +2,7 @@ package main
 
 import (
 	"embed"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -81,6 +82,29 @@ func buildMediaMux(app *App) http.Handler {
 				http.ServeFile(w, r, fp)
 				return
 			}
+		case strings.HasPrefix(p, "/bookmedia/"):
+			rel := strings.TrimPrefix(p, "/bookmedia/")
+			if rel == "" || strings.Contains(rel, "..") {
+				break
+			}
+			rel = filepath.Clean(filepath.FromSlash(rel))
+			if rel == "." || strings.HasPrefix(rel, "..") {
+				break
+			}
+			for _, base := range []string{
+				filepath.Join(app.cfg.DataDir, "books"),
+				filepath.Join(app.cfg.CustomDir, "books"),
+			} {
+				fp := filepath.Join(base, rel)
+				if !strings.HasPrefix(fp, base+string(os.PathSeparator)) {
+					continue
+				}
+				info, err := os.Stat(fp)
+				if err == nil && !info.IsDir() {
+					http.ServeFile(w, r, fp)
+					return
+				}
+			}
 		case strings.HasPrefix(p, "/dbimage/"):
 			rel := strings.TrimPrefix(p, "/dbimage/")
 			parts := strings.SplitN(rel, "/", 2)
@@ -118,6 +142,7 @@ func newMediaMiddleware(app *App) assetserver.Middleware {
 				strings.HasPrefix(p, "/audio/") ||
 				strings.HasPrefix(p, "/podcast/") ||
 				strings.HasPrefix(p, "/timelines/") ||
+				strings.HasPrefix(p, "/bookmedia/") ||
 				strings.HasPrefix(p, "/dbimage/") {
 				media.ServeHTTP(w, r)
 				return
@@ -137,12 +162,41 @@ func startOptionalHTTPAPI(app *App) {
 		port = 33355
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("/api/data", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("query")
+		if q == "" {
+			q = r.URL.Query().Get("q")
+		}
+		if strings.TrimSpace(q) == "" {
+			http.Error(w, "query is required", http.StatusBadRequest)
+			return
+		}
+		lang := r.URL.Query().Get("language")
+		if lang == "" {
+			lang = app.cfg.GetSettings().UiLanguage
+		}
+		body, err := json.Marshal(map[string]any{
+			"query":   q,
+			"custom":  app.cfg.IsCustomAuthorized(),
+			"content": app.apiEngine.Execute(q, lang, app.cfg.IsCustomAuthorized()),
+		})
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write(body)
+	})
 	mux.HandleFunc("/api", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query().Get("q")
 		if q == "" {
 			q = r.URL.Query().Get("query")
 		}
-		res := app.ExecuteAPIQuery(q)
+		lang := r.URL.Query().Get("language")
+		if lang == "" {
+			lang = app.cfg.GetSettings().UiLanguage
+		}
+		res := app.apiEngine.Execute(q, lang, app.cfg.IsCustomAuthorized())
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte(res))
 	})
@@ -169,6 +223,12 @@ func main() {
 		BackgroundColour: &options.RGBA{R: 18, G: 18, B: 18, A: 1},
 		OnStartup:        app.startup,
 		OnShutdown:       app.shutdown,
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "com.eliranwong.biblematedesktop",
+			OnSecondInstanceLaunch: func(data options.SecondInstanceData) {
+				app.AcceptDeepLinkArgs(data.Args)
+			},
+		},
 		Bind: []any{
 			app,
 		},
@@ -178,6 +238,9 @@ func main() {
 		},
 		Mac: &mac.Options{
 			TitleBar: mac.TitleBarDefault(),
+			OnUrlOpen: func(url string) {
+				app.AcceptDeepLink(url)
+			},
 			About: &mac.AboutInfo{
 				Title:   "BibleMate AI Desktop",
 				Message: "Automate Your Bible Study — © 2025-2026 Eliran Wong",

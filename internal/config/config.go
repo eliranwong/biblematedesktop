@@ -121,135 +121,138 @@ type ResourceEntry struct {
 }
 
 type UserSettings struct {
-	FontSize                   int                    `json:"font_size"`
-	PrimaryColor               string                 `json:"primary_color"`
-	SecondaryColor             string                 `json:"secondary_color"`
-	NegativeColor              string                 `json:"negative_color"`
-	Avatar                     string                 `json:"avatar"`
-	CustomToken                string                 `json:"custom_token"`
-	PrimaryBible               string                 `json:"primary_bible"`
-	SecondaryBible             string                 `json:"secondary_bible"`
-	FavoriteCommentary         string                 `json:"favorite_commentary"`
-	FavoriteCommentaries       []string               `json:"favorite_commentaries"`
-	FavoriteEncyclopedia       string                 `json:"favorite_encyclopedia"`
-	FavoriteLexicon            string                 `json:"favorite_lexicon"`
-	HebrewLexicon              string                 `json:"hebrew_lexicon"`
-	GreekLexicon               string                 `json:"greek_lexicon"`
-	OpbOtTrans1                string                 `json:"opb_ot_trans1"`
-	OpbOtTrans2                string                 `json:"opb_ot_trans2"`
-	OpbNtTrans1                string                 `json:"opb_nt_trans1"`
-	OpbNtTrans2                string                 `json:"opb_nt_trans2"`
-	OdbOtTrans                 string                 `json:"odb_ot_trans"`
-	OdbNtTrans                 string                 `json:"odb_nt_trans"`
-	VerseComparisonMode        string                 `json:"verse_comparison_mode"`
-	VerseComparisonBibles      []string               `json:"verse_comparison_bibles"`
-	ChapterComparisonMode      string                 `json:"chapter_comparison_mode"`
-	ChapterComparisonBibles    []string               `json:"chapter_comparison_bibles"`
-	CompareChapterVerseByVerse bool                   `json:"compare_chapter_verse_by_verse"`
-	CompareChapterDiff         bool                   `json:"compare_chapter_diff"`
-	MultitoolLast              any                    `json:"multitool_last"`
-	MultitoolCustomPresets     map[string]any         `json:"multitool_custom_presets"`
-	MultitoolCols              int                    `json:"multitool_cols"`
-	MultitoolHeightScale       float64                `json:"multitool_height_scale"`
-	Bookmarks                  []map[string]any       `json:"bookmarks"`
-	ReadingHistory             []map[string]any       `json:"reading_history"`
-	VerseHighlights            map[string]string      `json:"verse_highlights"`
-	ReadingPlanCompleted       []int                  `json:"reading_plan_completed"`
-	AiBackend                  string                 `json:"ai_backend"`
-	AiModel                    string                 `json:"ai_model"`
-	WorkspaceBackend           string                 `json:"workspace_backend"`
-	ApiEndpoint                string                 `json:"api_endpoint"`
-	ApiKey                     string                 `json:"api_key"`
-	UiLanguage                 string                 `json:"ui_language"`
-	DarkMode                   bool                   `json:"dark_mode"`
-	HoverTooltip               bool                   `json:"hover_tooltip"`
-	Notes                      bool                   `json:"notes"`
-	SearchCaseSensitivity      bool                   `json:"search_case_sensitivity"`
-	SearchMode                 int                    `json:"search_mode"`
-	TopSimilarEntries          int                    `json:"top_similar_entries"`
-	TopSimilarVerses           int                    `json:"top_similar_verses"`
-	DefaultNumberOfTabs1       int                    `json:"default_number_of_tabs1"`
-	DefaultNumberOfTabs2       int                    `json:"default_number_of_tabs2"`
-	LayoutSwapButton           bool                   `json:"layout_swap_button"`
-	BibleSelectButton          bool                   `json:"bible_select_button"`
-	ShowTabs                   bool                   `json:"show_tabs"`
-	LoopAudio                  bool                   `json:"loop_audio"`
-	LoopPodcast                bool                   `json:"loop_podcast"`
-	PromptEngineering          bool                   `json:"prompt_engineering"`
-	UseAgent                   bool                   `json:"use_agent"`
-	AutoScroll                 bool                   `json:"auto_scroll"`
-	AutoToolSelection          bool                   `json:"auto_tool_selection"`
-	ChatModeReview             bool                   `json:"chat_mode_review"`
-	MaxTokens                  int                    `json:"max_tokens"`
-	Temperature                float64                `json:"temperature"`
-	Layout                     int                    `json:"layout"` // 1=Bible, 2=Both, 3=Tools
-	DataDirOverride            string                 `json:"data_dir_override"`
-	EnableLocalHTTPAPI         bool                   `json:"enable_local_http_api"`
-	HTTPPort                   int                    `json:"http_port"`
-	VersesLimit                int                    `json:"verses_limit"`
-	GoogleClientID             string                 `json:"google_client_id"`
-	GoogleClientSecret         string                 `json:"google_client_secret"`
-	TabsState                  map[string]any         `json:"tabs_state"`
+	FontSize                   int               `json:"font_size"`
+	PrimaryColor               string            `json:"primary_color"`
+	SecondaryColor             string            `json:"secondary_color"`
+	NegativeColor              string            `json:"negative_color"`
+	Avatar                     string            `json:"avatar"`
+	CustomToken                string            `json:"custom_token"`
+	PrimaryBible               string            `json:"primary_bible"`
+	SecondaryBible             string            `json:"secondary_bible"`
+	FavoriteCommentary         string            `json:"favorite_commentary"`
+	FavoriteCommentaries       []string          `json:"favorite_commentaries"`
+	FavoriteEncyclopedia       string            `json:"favorite_encyclopedia"`
+	FavoriteBook               string            `json:"favorite_book"`
+	FavoriteLexicon            string            `json:"favorite_lexicon"`
+	HebrewLexicon              string            `json:"hebrew_lexicon"`
+	GreekLexicon               string            `json:"greek_lexicon"`
+	OpbOtTrans1                string            `json:"opb_ot_trans1"`
+	OpbOtTrans2                string            `json:"opb_ot_trans2"`
+	OpbNtTrans1                string            `json:"opb_nt_trans1"`
+	OpbNtTrans2                string            `json:"opb_nt_trans2"`
+	OdbOtTrans                 string            `json:"odb_ot_trans"`
+	OdbNtTrans                 string            `json:"odb_nt_trans"`
+	VerseComparisonMode        string            `json:"verse_comparison_mode"`
+	VerseComparisonBibles      []string          `json:"verse_comparison_bibles"`
+	ChapterComparisonMode      string            `json:"chapter_comparison_mode"`
+	ChapterComparisonBibles    []string          `json:"chapter_comparison_bibles"`
+	CompareChapterVerseByVerse bool              `json:"compare_chapter_verse_by_verse"`
+	CompareChapterDiff         bool              `json:"compare_chapter_diff"`
+	MultitoolLast              any               `json:"multitool_last"`
+	MultitoolCustomPresets     map[string]any    `json:"multitool_custom_presets"`
+	MultitoolCols              int               `json:"multitool_cols"`
+	MultitoolHeightScale       float64           `json:"multitool_height_scale"`
+	Bookmarks                  []map[string]any  `json:"bookmarks"`
+	ReadingHistory             []map[string]any  `json:"reading_history"`
+	VerseHighlights            map[string]string `json:"verse_highlights"`
+	ReadingPlanCompleted       []int             `json:"reading_plan_completed"`
+	AiBackend                  string            `json:"ai_backend"`
+	AiModel                    string            `json:"ai_model"`
+	WorkspaceBackend           string            `json:"workspace_backend"`
+	ApiEndpoint                string            `json:"api_endpoint"`
+	ApiKey                     string            `json:"api_key"`
+	UiLanguage                 string            `json:"ui_language"`
+	DarkMode                   bool              `json:"dark_mode"`
+	HoverTooltip               bool              `json:"hover_tooltip"`
+	Notes                      bool              `json:"notes"`
+	SearchCaseSensitivity      bool              `json:"search_case_sensitivity"`
+	SearchMode                 int               `json:"search_mode"`
+	TopSimilarEntries          int               `json:"top_similar_entries"`
+	TopSimilarVerses           int               `json:"top_similar_verses"`
+	DefaultNumberOfTabs1       int               `json:"default_number_of_tabs1"`
+	DefaultNumberOfTabs2       int               `json:"default_number_of_tabs2"`
+	LayoutSwapButton           bool              `json:"layout_swap_button"`
+	BibleSelectButton          bool              `json:"bible_select_button"`
+	ShowTabs                   bool              `json:"show_tabs"`
+	LoopAudio                  bool              `json:"loop_audio"`
+	LoopPodcast                bool              `json:"loop_podcast"`
+	MediaRate                  float64           `json:"media_rate"`
+	PromptEngineering          bool              `json:"prompt_engineering"`
+	UseAgent                   bool              `json:"use_agent"`
+	AutoScroll                 bool              `json:"auto_scroll"`
+	AutoToolSelection          bool              `json:"auto_tool_selection"`
+	ChatModeReview             bool              `json:"chat_mode_review"`
+	MaxTokens                  int               `json:"max_tokens"`
+	Temperature                float64           `json:"temperature"`
+	Layout                     int               `json:"layout"` // 1=Bible, 2=Both, 3=Tools
+	DataDirOverride            string            `json:"data_dir_override"`
+	EnableLocalHTTPAPI         bool              `json:"enable_local_http_api"`
+	HTTPPort                   int               `json:"http_port"`
+	VersesLimit                int               `json:"verses_limit"`
+	GoogleClientID             string            `json:"google_client_id"`
+	GoogleClientSecret         string            `json:"google_client_secret"`
+	TabsState                  map[string]any    `json:"tabs_state"`
 }
 
 func DefaultUserSettings() UserSettings {
 	return UserSettings{
-		FontSize:               100,
-		PrimaryColor:           "#827e67",
-		SecondaryColor:         "#c7c279",
-		NegativeColor:          "#ff384f",
-		PrimaryBible:           "NET",
-		SecondaryBible:         "KJV",
-		FavoriteCommentary:     "AIC",
-		FavoriteCommentaries:   []string{},
-		FavoriteEncyclopedia:   "ISB",
-		FavoriteLexicon:        "Morphology",
-		HebrewLexicon:          "TBESH",
-		GreekLexicon:           "TBESG",
-		OpbOtTrans1:            "KJV",
-		OpbOtTrans2:            "NET",
-		OpbNtTrans1:            "KJV",
-		OpbNtTrans2:            "NET",
-		OdbOtTrans:             "NET",
-		OdbNtTrans:             "NET",
-		VerseComparisonMode:    "default",
-		VerseComparisonBibles:  []string{},
-		ChapterComparisonMode:  "default",
+		FontSize:                100,
+		PrimaryColor:            "#827e67",
+		SecondaryColor:          "#c7c279",
+		NegativeColor:           "#ff384f",
+		PrimaryBible:            "NET",
+		SecondaryBible:          "KJV",
+		FavoriteCommentary:      "AIC",
+		FavoriteCommentaries:    []string{},
+		FavoriteEncyclopedia:    "ISB",
+		FavoriteLexicon:         "Morphology",
+		HebrewLexicon:           "TBESH",
+		GreekLexicon:            "TBESG",
+		OpbOtTrans1:             "KJV",
+		OpbOtTrans2:             "NET",
+		OpbNtTrans1:             "KJV",
+		OpbNtTrans2:             "NET",
+		OdbOtTrans:              "NET",
+		OdbNtTrans:              "NET",
+		VerseComparisonMode:     "default",
+		VerseComparisonBibles:   []string{},
+		ChapterComparisonMode:   "default",
 		ChapterComparisonBibles: []string{},
-		MultitoolCustomPresets: map[string]any{},
-		MultitoolCols:          2,
-		MultitoolHeightScale:   1.0,
-		Bookmarks:              []map[string]any{},
-		ReadingHistory:         []map[string]any{},
-		VerseHighlights:        map[string]string{},
-		ReadingPlanCompleted:   []int{},
-		AiBackend:              "openai",
-		AiModel:                "",
-		WorkspaceBackend:       "agy",
-		UiLanguage:             "eng",
-		DarkMode:               true,
-		HoverTooltip:           true,
-		Notes:                  true,
-		SearchMode:             1,
-		TopSimilarEntries:      5,
-		TopSimilarVerses:       20,
-		DefaultNumberOfTabs1:   3,
-		DefaultNumberOfTabs2:   3,
-		LayoutSwapButton:       true,
-		BibleSelectButton:      true,
-		ShowTabs:               true,
-		LoopAudio:              true,
-		LoopPodcast:            true,
-		PromptEngineering:      true,
-		UseAgent:               true,
-		AutoScroll:             true,
-		MaxTokens:              8192,
-		Temperature:            0.3,
-		Layout:                 2,
-		EnableLocalHTTPAPI:     false,
-		HTTPPort:               33355,
-		VersesLimit:            2000,
-		TabsState:              map[string]any{},
+		MultitoolCustomPresets:  map[string]any{},
+		MultitoolCols:           2,
+		MultitoolHeightScale:    1.0,
+		Bookmarks:               []map[string]any{},
+		ReadingHistory:          []map[string]any{},
+		VerseHighlights:         map[string]string{},
+		ReadingPlanCompleted:    []int{},
+		AiBackend:               "openai",
+		AiModel:                 "",
+		WorkspaceBackend:        "agy",
+		UiLanguage:              "eng",
+		DarkMode:                true,
+		HoverTooltip:            true,
+		Notes:                   true,
+		SearchMode:              1,
+		TopSimilarEntries:       5,
+		TopSimilarVerses:        20,
+		DefaultNumberOfTabs1:    3,
+		DefaultNumberOfTabs2:    3,
+		LayoutSwapButton:        true,
+		BibleSelectButton:       true,
+		ShowTabs:                true,
+		LoopAudio:               true,
+		LoopPodcast:             true,
+		MediaRate:               1,
+		PromptEngineering:       true,
+		UseAgent:                true,
+		AutoScroll:              true,
+		MaxTokens:               8192,
+		Temperature:             0.3,
+		Layout:                  2,
+		EnableLocalHTTPAPI:      false,
+		HTTPPort:                33355,
+		VersesLimit:             2000,
+		TabsState:               map[string]any{},
 	}
 }
 

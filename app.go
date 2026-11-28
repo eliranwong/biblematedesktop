@@ -1,34 +1,55 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	"BibleMateDesktop/internal/ai"
 	"BibleMateDesktop/internal/ai/mcp_tools"
 	"BibleMateDesktop/internal/api"
 	"BibleMateDesktop/internal/config"
 	"BibleMateDesktop/internal/db"
+	"BibleMateDesktop/internal/deeplink"
 	"BibleMateDesktop/internal/export"
 	"BibleMateDesktop/internal/i18n"
 	"BibleMateDesktop/internal/notes"
 	"BibleMateDesktop/internal/parser"
 	"BibleMateDesktop/internal/staticdata"
 
+	"github.com/skip2/go-qrcode"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
+// EncodeQR returns a PNG data URL for a passage address a phone can open.
+func (a *App) EncodeQR(text string) string {
+	if strings.TrimSpace(text) == "" {
+		return ""
+	}
+	png, err := qrcode.Encode(text, qrcode.Medium, 256)
+	if err != nil {
+		return ""
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)
+}
+
 type App struct {
-	ctx          context.Context
-	cfg          *config.Manager
-	apiEngine    *api.Engine
-	notes        *notes.Store
-	aiClient     *ai.Client
-	mediaBaseURL string
+	ctx           context.Context
+	cfg           *config.Manager
+	apiEngine     *api.Engine
+	notes         *notes.Store
+	aiClient      *ai.Client
+	linkMu        sync.Mutex
+	pendingLink   *deeplink.Link
+	frontendReady bool
+	mediaBaseURL  string
 }
 
 func NewApp() *App {
@@ -43,6 +64,49 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	a.AcceptDeepLinkArgs(os.Args)
+}
+
+// AcceptDeepLink opens a biblemate:// link in this window.
+func (a *App) AcceptDeepLink(raw string) {
+	link, ok := deeplink.Parse(raw)
+	if !ok {
+		return
+	}
+	a.linkMu.Lock()
+	ctx := a.ctx
+	ready := a.frontendReady && ctx != nil
+	if !ready {
+		a.pendingLink = &link
+	}
+	a.linkMu.Unlock()
+	if ctx == nil {
+		return
+	}
+	runtime.WindowUnminimise(ctx)
+	runtime.WindowShow(ctx)
+	if ready {
+		runtime.EventsEmit(ctx, "deeplink", link)
+	}
+}
+
+// AcceptDeepLinkArgs scans process arguments for a BibleMate link.
+func (a *App) AcceptDeepLinkArgs(args []string) {
+	for _, arg := range args {
+		if deeplink.LooksLike(arg) {
+			a.AcceptDeepLink(arg)
+		}
+	}
+}
+
+// TakePendingDeepLink returns a link that arrived before the window was ready.
+func (a *App) TakePendingDeepLink() *deeplink.Link {
+	a.linkMu.Lock()
+	defer a.linkMu.Unlock()
+	a.frontendReady = true
+	link := a.pendingLink
+	a.pendingLink = nil
+	return link
 }
 
 func (a *App) shutdown(ctx context.Context) {
@@ -153,14 +217,22 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 	if err != nil {
 		return fmt.Sprintf("Error: %v", err)
 	}
+	content = parser.OpenBibleSchemeLinks(parser.RevealKetiv(parser.ShowHiddenMarks(parser.KeepWordSpaces(content))))
+	switch bible {
+	case "ORB", "OIB", "OPB", "ODB", "OLB":
+	default:
+		content = parser.NormalizeChapterBreaks(content)
+	}
 	if bible == "ODB" && strings.Contains(content, "<trans></trans>") {
-		clauseMod := s.OdbOtTrans
+		transMod := s.OdbOtTrans
 		if b >= 40 {
-			clauseMod = s.OdbNtTrans
+			transMod = s.OdbNtTrans
 		}
-		if clausePath := a.cfg.GetClausePath(clauseMod, custom); clausePath != "" {
-			content = db.InjectOriginalDiscourseClauses(content, clausePath, b, c)
+		biblePath := a.cfg.GetBiblePath(transMod, custom)
+		if biblePath == "" {
+			biblePath = a.cfg.GetBiblePath("NET", custom)
 		}
+		content = db.WrapDiscourseTranslation(db.InjectOriginalDiscourseVerses(content, biblePath, b, c))
 	}
 	if bible == "OPB" && strings.Contains(content, "<trans1></trans1><trans2></trans2>") {
 		t1Mod, t2Mod := s.OpbOtTrans1, s.OpbOtTrans2
@@ -178,6 +250,9 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 		palette[k] = [2]string{v.Light, v.Dark}
 	}
 	content = parser.ApplyVerseHighlightsHTML(content, b, c, s.VerseHighlights, s.DarkMode, palette)
+	if s.Notes {
+		content = parser.MarkChapterNotesHTML(content, b, c, a.notes.GetChapterNotesVerses(b, c))
+	}
 	return content
 }
 
@@ -187,6 +262,9 @@ func (a *App) GetBibleChapterVerses(bible string, b, c int) []db.VerseRow {
 		return nil
 	}
 	verses, _ := db.GetBibleChapterVerses(dbPath, b, c)
+	for i := range verses {
+		verses[i].Text = parser.AddBibleWordTooltips(verses[i].Text, bible)
+	}
 	return verses
 }
 
@@ -202,10 +280,64 @@ func (a *App) GetBibleChapterList(bible string, b int) []int {
 	return chaps
 }
 
+func (a *App) GetStudyArticle(bible string, book int) string {
+	return db.FetchStudyArticle(a.cfg.GetBiblePath(bible, a.cfg.IsCustomAuthorized()), book)
+}
+
+func (a *App) HasStudyArticle(bible string, book int) bool {
+	return db.HasStudyArticle(a.cfg.GetBiblePath(bible, a.cfg.IsCustomAuthorized()), book)
+}
+
 func (a *App) GetBibleVerseList(bible string, b, c int) []int {
 	dbPath := a.cfg.GetBiblePath(bible, a.cfg.IsCustomAuthorized())
 	verses, _ := db.GetBibleVerseList(dbPath, b, c)
 	return verses
+}
+
+// VerseCompareRow is one translation in a verse comparison. HTML is plain for the
+// first row and a word diff against that row for the rest.
+type VerseCompareRow struct {
+	Bible string `json:"bible"`
+	Text  string `json:"text"`
+	HTML  string `json:"html"`
+}
+
+func (a *App) CompareVerse(bibles []string, b, c, v int) []VerseCompareRow {
+	seen := map[string]bool{}
+	var rows []VerseCompareRow
+	var base string
+	custom := a.cfg.IsCustomAuthorized()
+	for _, bible := range bibles {
+		if bible == "" || seen[bible] || len(rows) >= 6 {
+			continue
+		}
+		seen[bible] = true
+		path := a.cfg.GetBiblePath(bible, custom)
+		if path == "" {
+			continue
+		}
+		text := db.GetBibleVersePlain(path, b, c, v)
+		if text == "" {
+			continue
+		}
+		row := VerseCompareRow{Bible: bible, Text: text}
+		if base == "" {
+			base = text
+			row.HTML = parser.WordDiffHTML(text, text)
+		} else {
+			row.HTML = parser.WordDiffHTML(base, text)
+		}
+		rows = append(rows, row)
+	}
+	if rows == nil {
+		rows = []VerseCompareRow{}
+	}
+	return rows
+}
+
+func (a *App) GetMorphologyBreakdown(query string, books []int, chapter int) []db.MorphCount {
+	morphDB := a.cfg.ResolveDB("morphology.sqlite", a.cfg.IsCustomAuthorized())
+	return db.MorphologyBreakdown(morphDB, query, books, chapter)
 }
 
 func (a *App) SearchBible(query string, bibles []string, bookFilter []int, mode int, caseSensitive bool) db.BibleSearchResponse {
@@ -222,11 +354,41 @@ func (a *App) SearchBible(query string, bibles []string, bookFilter []int, mode 
 			paths = append(paths, p)
 		}
 	}
-	res := db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, s.VersesLimit, s.UiLanguage, true, filepath.Join(a.cfg.DataDir, "vectors", "bible.db"), nil)
+	if db.IsMorphologyQuery(query) {
+		morphDB := a.cfg.ResolveDB("morphology.sqlite", custom)
+		refs, limited := db.MorphologyRefs(morphDB, query, bookFilter, 0, s.VersesLimit)
+		return versesFromRefs(paths, refs, s.UiLanguage, limited)
+	}
+	if refs, ok, limited := db.IndexEntryRefs(filepath.Join(a.cfg.DataDir, "data", "biblePeople.data"), filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), query, s.UiLanguage, s.VersesLimit); ok {
+		return versesFromRefs(paths, refs, s.UiLanguage, limited)
+	}
+	var queryVector []float32
+	if mode == 3 {
+		queryVector, _ = db.EmbedQuery(query)
+	}
+	res := db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, s.VersesLimit, s.UiLanguage, true, filepath.Join(a.cfg.DataDir, "vectors", "bible.db"), queryVector)
 	for i := range res.Results {
 		res.Results[i].Content = parser.AddBibleWordTooltips(res.Results[i].Content, res.Results[i].Bible)
 	}
 	return res
+}
+
+func versesFromRefs(paths []string, refs [][3]int, lang string, limited bool) db.BibleSearchResponse {
+	resp := db.BibleSearchResponse{
+		Results:       []db.SearchVerseResult{},
+		BookCounts:    map[int]int{},
+		ChapterCounts: map[string]int{},
+		LimitReached:  limited,
+	}
+	for _, path := range paths {
+		abb := strings.TrimSuffix(filepath.Base(path), ".bible")
+		for _, verse := range db.FetchVersesByRef(path, abb, lang, refs) {
+			resp.Results = append(resp.Results, verse)
+			resp.BookCounts[verse.Book]++
+			resp.ChapterCounts[fmt.Sprintf("%d:%d", verse.Book, verse.Chapter)]++
+		}
+	}
+	return resp
 }
 
 // --- Tooltips ---
@@ -259,13 +421,34 @@ func (a *App) GetTooltipData(word string) *db.TooltipData {
 
 // --- Study Tools & Reference Search ---
 
+func (a *App) CommentaryPassages(query string) []map[string]int {
+	p := parser.NewVerseParser(a.cfg.GetSettings().UiLanguage)
+	var out []map[string]int
+	for _, r := range p.CommentaryTargets(query) {
+		out = append(out, map[string]int{"b": r[0], "c": r[1], "v": r[2]})
+	}
+	return out
+}
+
 func (a *App) GetCommentary(module string, b, c, v int) string {
+	return a.commentaryHTML(module, b, c, []int{v})
+}
+
+func (a *App) GetCommentarySpan(module string, b, c int, verses []int) string {
+	return a.commentaryHTML(module, b, c, verses)
+}
+
+func (a *App) commentaryHTML(module string, b, c int, verses []int) string {
 	s := a.cfg.GetSettings()
 	dbPath := a.cfg.GetCommentaryPath(module, a.cfg.IsCustomAuthorized())
 	if dbPath == "" {
 		return ""
 	}
-	return db.FetchCommentary(dbPath, b, c, v, s.UiLanguage)
+	html := db.FetchCommentarySpan(dbPath, b, c, verses, s.UiLanguage)
+	if s.DarkMode {
+		html = db.ApplyStudyDark(html)
+	}
+	return html
 }
 
 func (a *App) GetMorphology(b, c, v int) []db.MorphWord {
@@ -273,55 +456,295 @@ func (a *App) GetMorphology(b, c, v int) []db.MorphWord {
 	return db.FetchMorphology(morphDB, b, c, v)
 }
 
-func (a *App) GetXrefs(bible string, b, c, v int) map[string]any {
+func (a *App) GetXrefs(bible string, b, c, v int, query string) map[string]any {
 	s := a.cfg.GetSettings()
+	lang := s.UiLanguage
+	p := parser.NewVerseParser(lang)
+	query = strings.TrimSpace(query)
+	if query == "" {
+		query = p.BcvToVerseReference(parser.VerseRef{Book: b, Chapter: c, Verse: v}, false)
+	}
 	custom := a.cfg.IsCustomAuthorized()
 	xrefDB := filepath.Join(a.cfg.DataDir, "cross-reference.sqlite")
-	raw := db.FetchXrefs(xrefDB, b, c, v)
-	if raw == "" {
-		return map[string]any{"raw": "", "verses": []db.SearchVerseResult{}}
+	inputRefs := p.ExtractExhaustiveReferences(query)
+	if len(inputRefs) == 0 {
+		return map[string]any{"raw": "", "query": query, "verses": []db.SearchVerseResult{}}
+	}
+	var pieces []string
+	for _, r := range inputRefs {
+		info := strings.TrimSpace(db.FetchXrefs(xrefDB, r[0], r[1], r[2]))
+		if info == "" {
+			continue
+		}
+		src := p.BcvToVerseReference(parser.VerseRef{Book: r[0], Chapter: r[1], Verse: r[2]}, false)
+		pieces = append(pieces, src+"; "+info)
+	}
+	if len(pieces) == 0 {
+		return map[string]any{"raw": "", "query": query, "verses": []db.SearchVerseResult{}}
+	}
+	joined := strings.Join(pieces, "; ")
+	expanded := p.ExtractExhaustiveReferences(joined)
+	limit := s.VersesLimit
+	if limit <= 0 {
+		limit = 2000
+	}
+	limited := false
+	if len(expanded) > limit {
+		expanded = expanded[:limit]
+		limited = true
 	}
 	dbPath := a.cfg.GetBiblePath(bible, custom)
-	res := db.SearchBibleContent(raw, []string{dbPath}, nil, 1, 20, false, s.VersesLimit, s.UiLanguage, true, "", nil)
-	return map[string]any{"raw": raw, "verses": res.Results}
+	abb := strings.TrimSuffix(filepath.Base(dbPath), ".bible")
+	verses := db.MarkLeadingSources(db.FetchVersesByRef(dbPath, abb, lang, expanded), inputRefs)
+	return map[string]any{"raw": joined, "query": query, "verses": verses, "limit_reached": limited}
+}
+
+func (a *App) GetCRBooks() map[string]int {
+	books := staticdata.Get().CRBooks
+	if books == nil {
+		return map[string]int{}
+	}
+	return books
 }
 
 func (a *App) GetTSKE(b, c, v int) string {
+	return a.treasuryVerse(b, c, v)
+}
+
+func (a *App) GetTreasury(query string) string {
+	s := a.cfg.GetSettings()
+	p := parser.NewVerseParser(s.UiLanguage)
+	targets := p.CommentaryTargets(query)
+	if len(targets) == 0 {
+		return ""
+	}
+	multiple := len(targets) > 1 || targets[0][2] == 0
+	var parts []string
+	for _, t := range targets {
+		verses := []int{t[2]}
+		if t[2] == 0 {
+			n := parser.GetVersesCount(t[0], t[1])
+			verses = make([]int, 0, n)
+			for v := 1; v <= n; v++ {
+				verses = append(verses, v)
+			}
+		}
+		for _, v := range verses {
+			body := a.treasuryVerse(t[0], t[1], v)
+			if strings.TrimSpace(body) == "" {
+				continue
+			}
+			if multiple {
+				ref := p.BcvToVerseReference(parser.VerseRef{Book: t[0], Chapter: t[1], Verse: v}, false)
+				parts = append(parts, "<h2>"+ref+"</h2>"+body)
+			} else {
+				parts = append(parts, body)
+			}
+		}
+	}
+	return strings.Join(parts, "<hr>")
+}
+
+func (a *App) treasuryVerse(b, c, v int) string {
 	s := a.cfg.GetSettings()
 	xrefDB := filepath.Join(a.cfg.DataDir, "cross-reference.sqlite")
 	raw := db.FetchTSKE(xrefDB, b, c, v)
-	return parser.NewVerseParser(s.UiLanguage).ParseText(raw)
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	p := parser.NewVerseParser(s.UiLanguage)
+	html := db.PrepareStudyHTML(p.ParseText(raw))
+	if s.DarkMode {
+		html = db.ApplyStudyDark(html)
+	}
+	return html
+}
+
+func (a *App) presentStudy(html string) string {
+	if a.cfg.GetSettings().DarkMode {
+		return db.ApplyStudyDark(html)
+	}
+	return html
 }
 
 func (a *App) GetLexiconEntry(lexicon, topic string) string {
 	p := a.cfg.GetLexiconPath(lexicon, a.cfg.IsCustomAuthorized())
-	return db.FetchLexiconEntry(p, topic)
+	return a.presentStudy(db.FetchLexiconEntry(p, topic))
 }
 
-func (a *App) SearchLexiconTopics(lexicon, query string) []string {
+func (a *App) ListLexiconTopics(lexicon, prefix string, offset, limit int) []db.LexiconHit {
 	p := a.cfg.GetLexiconPath(lexicon, a.cfg.IsCustomAuthorized())
-	return db.SearchLexiconTopics(p, query, 100)
+	return db.ListLexiconTopics(p, prefix, offset, limit)
+}
+
+func (a *App) SearchLexiconTopics(lexicon, query string) []db.LexiconHit {
+	p := a.cfg.GetLexiconPath(lexicon, a.cfg.IsCustomAuthorized())
+	return db.SearchLexiconTopics(p, query, 40)
 }
 
 func (a *App) GetCollectionList(table, query string) []db.CollectionEntry {
 	collDB := filepath.Join(a.cfg.DataDir, "collections3.sqlite")
-	return db.FetchCollectionList(collDB, table, query)
+	list := db.FetchCollectionList(collDB, table, query)
+	if len(list) > 0 || strings.TrimSpace(query) == "" {
+		return list
+	}
+	table = db.SafeCollectionTable(table)
+	vec, err := db.EmbedQuery(query)
+	if err != nil || table == "" {
+		return list
+	}
+	top := a.cfg.GetSettings().TopSimilarEntries
+	if top <= 0 {
+		top = 5
+	}
+	hits := db.SearchStudySimilar(filepath.Join(a.cfg.DataDir, "vectors", "collection.db"), table, vec, top)
+	keys := make([]string, 0, len(hits))
+	for _, hit := range hits {
+		keys = append(keys, hit.Path)
+	}
+	return db.FetchCollectionByKeys(collDB, table, keys)
+}
+
+func (a *App) ListCollectionTopics(table, query string) []db.CollectionTopic {
+	return db.ListCollectionTopics(filepath.Join(a.cfg.DataDir, "collections3.sqlite"), table, query)
+}
+
+func (a *App) GetCollectionVerses(table, key, bible string) map[string]any {
+	s := a.cfg.GetSettings()
+	if bible == "" {
+		bible = s.PrimaryBible
+	}
+	coll := filepath.Join(a.cfg.DataDir, "collections3.sqlite")
+	topic, passages := db.FetchCollectionEntry(coll, table, key)
+	p := parser.NewVerseParser(s.UiLanguage)
+	refs := p.ExpandRefs(p.ExtractAllReferences(passages, true))
+	limit := s.VersesLimit
+	limited := false
+	if limit > 0 && len(refs) > limit {
+		refs = refs[:limit]
+		limited = true
+	}
+	verses := db.FetchVersesByRef(a.cfg.GetBiblePath(bible, a.cfg.IsCustomAuthorized()), bible, s.UiLanguage, refs)
+	if verses == nil {
+		verses = []db.SearchVerseResult{}
+	}
+	return map[string]any{
+		"topic":         db.PlainStudyText(topic),
+		"key":           key,
+		"verses":        verses,
+		"limit_reached": limited,
+	}
 }
 
 func (a *App) GetDictionaryEntry(path string) string {
-	return db.FetchDataEntry(filepath.Join(a.cfg.DataDir, "data", "dictionary.data"), "Dictionary", path)
+	return a.presentStudy(db.FetchDataEntry(filepath.Join(a.cfg.DataDir, "data", "dictionary.data"), "Dictionary", path))
 }
 
 func (a *App) SearchDictionary(query string) []string {
 	return db.SearchDataEntries(filepath.Join(a.cfg.DataDir, "data", "dictionary.data"), "Dictionary", query, 150)
 }
 
+func (a *App) studyTitleOrSimilar(dbPath, table, query string, limit int) []db.StudyHit {
+	hits := db.SearchStudyTitles(dbPath, table, query, limit)
+	if len(hits) > 0 || strings.TrimSpace(query) == "" {
+		return hits
+	}
+	vec, err := db.EmbedQuery(query)
+	if err != nil {
+		return nil
+	}
+	top := a.cfg.GetSettings().TopSimilarEntries
+	if top <= 0 {
+		top = 5
+	}
+	return db.SearchStudySimilar(dbPath, table, vec, top)
+}
+
+func (a *App) ListDictionaryTitles(offset, limit int) []db.StudyHit {
+	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", "dictionary.db"), "Dictionary", offset, limit)
+}
+
+func (a *App) SearchDictionaryTitles(query string) []db.StudyHit {
+	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "dictionary.db"), "Dictionary", query, 40)
+}
+
+func (a *App) ListEncyclopediaTitles(table string, offset, limit int) []db.StudyHit {
+	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", "encyclopedia.db"), table, offset, limit)
+}
+
+func (a *App) SearchEncyclopediaTitles(table, query string) []db.StudyHit {
+	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "encyclopedia.db"), table, query, 40)
+}
+
+func (a *App) SearchEXLBTitles(kind, query string) []db.StudyHit {
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	switch kind {
+	case "exlbt", "exlbp", "exlbl":
+	default:
+		return nil
+	}
+	lang := a.cfg.GetSettings().UiLanguage
+	table := kind
+	if lang == "tc" || lang == "sc" {
+		table += "_" + lang
+	}
+	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", kind+".db"), table, query, 40)
+}
+
+func (a *App) ListEXLBTitles(kind string, offset, limit int) []db.StudyHit {
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	switch kind {
+	case "exlbt", "exlbp", "exlbl":
+	default:
+		return nil
+	}
+	lang := a.cfg.GetSettings().UiLanguage
+	table := kind
+	if lang == "tc" || lang == "sc" {
+		table += "_" + lang
+	}
+	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", kind+".db"), table, offset, limit)
+}
+
 func (a *App) GetEncyclopediaEntry(table, path string) string {
-	return db.FetchDataEntry(filepath.Join(a.cfg.DataDir, "data", "encyclopedia.data"), table, path)
+	return a.presentStudy(db.FetchDataEntry(filepath.Join(a.cfg.DataDir, "data", "encyclopedia.data"), table, path))
 }
 
 func (a *App) SearchEncyclopedia(table, query string) []string {
 	return db.SearchDataEntries(filepath.Join(a.cfg.DataDir, "data", "encyclopedia.data"), table, query, 150)
+}
+
+type LocationArticle struct {
+	HTML string  `json:"html"`
+	Name string  `json:"name"`
+	Lat  float64 `json:"lat"`
+	Lng  float64 `json:"lng"`
+}
+
+func (a *App) GetLocationPoints(paths []string) []db.LocationPin {
+	s := a.cfg.GetSettings()
+	info := "exlbli"
+	if s.UiLanguage == "tc" || s.UiLanguage == "sc" {
+		info += "_" + s.UiLanguage
+	}
+	return db.FetchLocationPoints(filepath.Join(a.cfg.DataDir, "data", "exlb3.data"), info, paths)
+}
+
+func (a *App) GetLocationArticle(path string) LocationArticle {
+	s := a.cfg.GetSettings()
+	article, info := "exlbl", "exlbli"
+	if s.UiLanguage == "tc" || s.UiLanguage == "sc" {
+		article += "_" + s.UiLanguage
+		info += "_" + s.UiLanguage
+	}
+	dbPath := filepath.Join(a.cfg.DataDir, "data", "exlb3.data")
+	html := db.FetchDataEntry(dbPath, article, path)
+	name, lat, lng := db.FetchLocationPoint(dbPath, info, path)
+	if lat != 0 || lng != 0 {
+		earth := fmt.Sprintf("https://earth.google.com/web/@%.6f,%.6f,654a,1336d,35y,0h,0t,0r", lat, lng)
+		html = strings.Replace(html, "Click HERE for a Live Google Map</ref>", fmt.Sprintf(`Google Map</ref> <ref onclick="emitEvent('website', ['%s']); return false;">Google Earth</ref>`, earth), 1)
+	}
+	return LocationArticle{HTML: a.presentStudy(db.StripLocationChrome(html)), Name: name, Lat: lat, Lng: lng}
 }
 
 func (a *App) GetEXLBEntry(table, path string) string {
@@ -329,7 +752,7 @@ func (a *App) GetEXLBEntry(table, path string) string {
 	if s.UiLanguage == "tc" || s.UiLanguage == "sc" {
 		table += "_" + s.UiLanguage
 	}
-	return db.FetchDataEntry(filepath.Join(a.cfg.DataDir, "data", "exlb3.data"), table, path)
+	return a.presentStudy(db.FetchDataEntry(filepath.Join(a.cfg.DataDir, "data", "exlb3.data"), table, path))
 }
 
 func (a *App) SearchEXLB(table, query string) []string {
@@ -338,6 +761,238 @@ func (a *App) SearchEXLB(table, query string) []string {
 		table += "_" + s.UiLanguage
 	}
 	return db.SearchDataEntries(filepath.Join(a.cfg.DataDir, "data", "exlb3.data"), table, query, 150)
+}
+
+type MapPlace struct {
+	ID   string  `json:"id"`
+	Name string  `json:"name"`
+	Lat  float64 `json:"lat"`
+	Lng  float64 `json:"lng"`
+}
+
+func placesForLanguage(lang string) map[string]staticdata.LocationTuple {
+	sd := staticdata.Get()
+	switch lang {
+	case "tc":
+		return sd.BibleLocationsTC
+	case "sc":
+		return sd.BibleLocationsSC
+	default:
+		return sd.BibleLocations
+	}
+}
+
+func mapPlace(id string, t staticdata.LocationTuple) (MapPlace, bool) {
+	if len(t) < 3 {
+		return MapPlace{}, false
+	}
+	name, _ := t[0].(string)
+	lat, ok1 := asFloat(t[1])
+	lng, ok2 := asFloat(t[2])
+	if !ok1 || !ok2 {
+		return MapPlace{}, false
+	}
+	return MapPlace{ID: id, Name: name, Lat: lat, Lng: lng}, true
+}
+
+func asFloat(v any) (float64, bool) {
+	switch n := v.(type) {
+	case float64:
+		return n, true
+	case float32:
+		return float64(n), true
+	case int:
+		return float64(n), true
+	case jsonNumber:
+		f, err := n.Float64()
+		return f, err == nil
+	default:
+		return 0, false
+	}
+}
+
+// jsonNumber is a tiny alias so encoding/json.Number can be accepted without importing it twice.
+type jsonNumber interface{ Float64() (float64, error) }
+
+func (a *App) ListMapPlaces() []MapPlace {
+	locs := placesForLanguage(a.cfg.GetSettings().UiLanguage)
+	out := make([]MapPlace, 0, len(locs))
+	for id, tuple := range locs {
+		if place, ok := mapPlace(id, tuple); ok {
+			out = append(out, place)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
+	})
+	return out
+}
+
+func (a *App) SearchMapLocations(query string) []MapPlace {
+	s := a.cfg.GetSettings()
+	locs := placesForLanguage(s.UiLanguage)
+	query = strings.TrimSpace(query)
+	out := []MapPlace{}
+	if query == "" {
+		return out
+	}
+	addID := func(id string) {
+		if p, ok := mapPlace(id, locs[id]); ok {
+			out = append(out, p)
+		}
+	}
+	if strings.Contains(strings.ToUpper(query), "BL") && !strings.Contains(query, ":") {
+		for _, part := range strings.FieldsFunc(query, func(r rune) bool { return r == ',' || r == ' ' || r == ';' }) {
+			id := strings.ToUpper(strings.TrimSpace(part))
+			if strings.HasPrefix(id, "BL") {
+				addID(id)
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	p := parser.NewVerseParser(s.UiLanguage)
+	refs := p.ExtractAllReferences(query, false)
+	if len(refs) > 0 {
+		// "John 3" names a chapter. The places in that chapter are not all in verse 1.
+		if !strings.Contains(query, ":") && !strings.Contains(query, "：") {
+			for i := range refs {
+				if refs[i].EndChapter == 0 || refs[i].EndChapter == refs[i].Chapter {
+					refs[i].Verse = 0
+					refs[i].EndVerse = 0
+				}
+			}
+		}
+		ids := db.LocationIDsForRefs(filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), refs)
+		for _, id := range ids {
+			addID(id)
+		}
+		return out
+	}
+	return matchNamedPlaces(locs, query)
+}
+
+// matchNamedPlaces finds places by name. One name returns every match, up to 40.
+// A comma-separated list returns the closest name for each part, so "Jerusalem, Bethlehem" keeps both cities.
+func matchNamedPlaces(locs map[string]staticdata.LocationTuple, query string) []MapPlace {
+	parts := strings.Split(query, ",")
+	if len(parts) <= 1 {
+		lq := strings.ToLower(strings.TrimSpace(query))
+		var out []MapPlace
+		for id, t := range locs {
+			place, ok := mapPlace(id, t)
+			if !ok {
+				continue
+			}
+			if strings.Contains(strings.ToLower(place.Name), lq) || strings.EqualFold(id, query) {
+				out = append(out, place)
+			}
+		}
+		sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+		if len(out) > 40 {
+			out = out[:40]
+		}
+		return out
+	}
+	var out []MapPlace
+	seen := map[string]bool{}
+	for _, part := range parts {
+		place := bestNamedPlace(locs, part)
+		if place.ID == "" || seen[place.ID] {
+			continue
+		}
+		seen[place.ID] = true
+		out = append(out, place)
+	}
+	return out
+}
+
+func bestNamedPlace(locs map[string]staticdata.LocationTuple, query string) MapPlace {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return MapPlace{}
+	}
+	var exact MapPlace
+	var contains MapPlace
+	containsLen := int(^uint(0) >> 1)
+	for id, t := range locs {
+		place, ok := mapPlace(id, t)
+		if !ok {
+			continue
+		}
+		name := strings.ToLower(place.Name)
+		if name == q || strings.EqualFold(id, strings.TrimSpace(query)) {
+			exact = place
+			break
+		}
+		if strings.Contains(name, q) && len(place.Name) < containsLen {
+			contains = place
+			containsLen = len(place.Name)
+		}
+	}
+	if exact.ID != "" {
+		return exact
+	}
+	return contains
+}
+
+func (a *App) ResolveReference(query string) map[string]int {
+	refs := a.FindReferences(query)
+	if len(refs) == 0 {
+		return map[string]int{}
+	}
+	return refs[0]
+}
+
+func (a *App) FindReferences(query string) []map[string]int {
+	s := a.cfg.GetSettings()
+	found := parser.NewVerseParser(s.UiLanguage).ExtractAllReferences(query, false)
+	out := []map[string]int{}
+	for _, r := range found {
+		if r.Book <= 0 || r.Chapter <= 0 {
+			continue
+		}
+		v := r.Verse
+		if v <= 0 {
+			v = 1
+		}
+		out = append(out, map[string]int{"b": r.Book, "c": r.Chapter, "v": v})
+	}
+	return out
+}
+
+func (a *App) GetScopeVocabulary(book, chapter int, bible string) db.ScopeVocabulary {
+	s := a.cfg.GetSettings()
+	custom := a.cfg.IsCustomAuthorized()
+	if bible == "" {
+		bible = s.PrimaryBible
+	}
+	return db.FetchScopeVocabulary(
+		a.cfg.ResolveDB("morphology.sqlite", custom),
+		a.cfg.ResolveDB("tagged_translations.sqlite", custom),
+		bible, s.UiLanguage, book, chapter,
+	)
+}
+
+func (a *App) GetScopeIndex(book, chapter int) map[string][]db.StudyChip {
+	s := a.cfg.GetSettings()
+	return db.FetchScopeChips(filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), s.UiLanguage, book, chapter)
+}
+
+func (a *App) ListPeople() []db.FamilyPerson {
+	s := a.cfg.GetSettings()
+	return db.ListPeople(filepath.Join(a.cfg.DataDir, "data", "biblePeople.data"), s.UiLanguage)
+}
+
+func (a *App) GetScopePeopleGraph(book, chapter int) db.ScopePeopleGraph {
+	s := a.cfg.GetSettings()
+	return db.FetchScopePeopleGraph(filepath.Join(a.cfg.DataDir, "data", "biblePeople.data"), s.UiLanguage, book, chapter)
+}
+
+func (a *App) GetFamilyGraph(personID int) db.FamilyGraph {
+	s := a.cfg.GetSettings()
+	return db.FetchFamilyGraph(filepath.Join(a.cfg.DataDir, "data", "biblePeople.data"), s.UiLanguage, personID)
 }
 
 func (a *App) GetLocations() map[string]staticdata.LocationTuple {
@@ -351,6 +1006,40 @@ func (a *App) GetLocations() map[string]staticdata.LocationTuple {
 	default:
 		return sd.BibleLocations
 	}
+}
+
+func (a *App) ListBibleNames() []staticdata.BibleName {
+	return staticdata.ListBibleNames()
+}
+
+func (a *App) SearchBibleNames(query string) []db.StudyHit {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return nil
+	}
+	lang := a.cfg.GetSettings().UiLanguage
+	table := "exlbn"
+	if lang == "tc" || lang == "sc" {
+		table += "_" + lang
+	}
+	vec, err := db.EmbedQuery(query)
+	if err != nil {
+		return nil
+	}
+	top := a.cfg.GetSettings().TopSimilarEntries
+	if top <= 0 {
+		top = 5
+	}
+	hits := db.SearchStudySimilar(filepath.Join(a.cfg.DataDir, "vectors", "exlbn.db"), table, vec, top)
+	names := staticdata.Get().BibleNames
+	for i := range hits {
+		if meaning, ok := names[hits[i].Path]; ok && meaning != "" {
+			hits[i].Title = meaning
+			continue
+		}
+		hits[i].Title = db.PlainStudyText(hits[i].Title)
+	}
+	return hits
 }
 
 func (a *App) GetBibleNames(query string) map[string]string {
@@ -380,6 +1069,14 @@ func (a *App) GetIndexes(b, c, v int) map[string]string {
 	return db.FetchIndexes(filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), b, c, v, s.UiLanguage)
 }
 
+func (a *App) GetChapterCollections(b, c int) map[string][]db.CollectionTopic {
+	return db.FetchChapterCollections(filepath.Join(a.cfg.DataDir, "collections3.sqlite"), b, c)
+}
+
+func (a *App) GetVerseCollections(b, c, v int) map[string][]db.CollectionTopic {
+	return db.FetchVerseCollections(filepath.Join(a.cfg.DataDir, "collections3.sqlite"), b, c, v)
+}
+
 func (a *App) GetBookAnalysis(b int) []string {
 	s := a.cfg.GetSettings()
 	fn := "book_analysis.data"
@@ -398,7 +1095,23 @@ func (a *App) GetChapterSummary(b, c int) string {
 	return db.FetchChapterSummary(filepath.Join(a.cfg.DataDir, "data", fn), b, c)
 }
 
-func (a *App) GetBookChapters(bookName string) []string {
+func (a *App) outlineBookPath(kind string) string {
+	name := "Bible_Promises.book"
+	if strings.EqualFold(kind, "parallels") {
+		name = "Harmonies_and_Parallels.book"
+	}
+	return filepath.Join(a.cfg.DataDir, "books", name)
+}
+
+func (a *App) GetOutlineChapters(kind string) []db.BookChapter {
+	return db.FetchBookChapters(a.outlineBookPath(kind))
+}
+
+func (a *App) GetOutlineChapter(kind string, rowID int) string {
+	return db.FetchBookContent(a.outlineBookPath(kind), rowID, a.cfg.GetSettings().DarkMode)
+}
+
+func (a *App) GetBookChapters(bookName string) []db.BookChapter {
 	books := a.cfg.DiscoverBooks(a.cfg.IsCustomAuthorized())
 	p := books[bookName]
 	if p == "" {
@@ -407,28 +1120,32 @@ func (a *App) GetBookChapters(bookName string) []string {
 	return db.FetchBookChapters(p)
 }
 
-func (a *App) GetBookContent(bookName, chapter string) string {
+func (a *App) SearchBook(bookName, query string) []db.BookHit {
+	books := a.cfg.DiscoverBooks(a.cfg.IsCustomAuthorized())
+	return db.SearchBookChapters(books[bookName], query, 20)
+}
+
+func (a *App) GetBookContent(bookName string, rowID int) string {
 	books := a.cfg.DiscoverBooks(a.cfg.IsCustomAuthorized())
 	p := books[bookName]
 	if p == "" {
 		return ""
 	}
-	return db.FetchBookContent(p, chapter)
+	return db.FetchBookContent(p, rowID, a.cfg.GetSettings().DarkMode)
 }
 
 func (a *App) GetChronology(query string) []staticdata.BibleEvent {
 	all := staticdata.Get().BibleEvents
-	if strings.TrimSpace(query) == "" {
-		return all
-	}
-	lq := strings.ToLower(query)
-	var out []staticdata.BibleEvent
+	lq := strings.ToLower(strings.TrimSpace(query))
+	out := make([]staticdata.BibleEvent, 0, len(all))
 	for _, ev := range all {
-		if strings.Contains(strings.ToLower(ev.Year), lq) ||
-			strings.Contains(strings.ToLower(ev.Event), lq) ||
-			strings.Contains(strings.ToLower(ev.Reference), lq) {
-			out = append(out, ev)
+		if lq != "" && !strings.Contains(strings.ToLower(ev.Year), lq) &&
+			!strings.Contains(strings.ToLower(ev.Event), lq) &&
+			!strings.Contains(strings.ToLower(ev.Reference), lq) {
+			continue
 		}
+		ev.Linked = parser.CitesVerse(ev.Reference)
+		out = append(out, ev)
 	}
 	return out
 }
@@ -441,20 +1158,31 @@ func (a *App) GetReadingPlan() map[string][]string {
 	return staticdata.Get().Readings
 }
 
+func (a *App) GetReadingDay(day int) []parser.ReadingPassage {
+	if day < 1 {
+		day = 1
+	}
+	if day > 365 {
+		day = 365
+	}
+	raws := staticdata.Get().Readings[fmt.Sprint(day)]
+	if len(raws) == 0 {
+		return []parser.ReadingPassage{}
+	}
+	return parser.ParseReadingLine(raws[0], a.cfg.GetSettings().UiLanguage)
+}
+
 type AudioTrack struct {
-	Verse int    `json:"verse"`
-	Label string `json:"label"`
-	Text  string `json:"text"`
-	URL   string `json:"url"`
+	Verse int      `json:"verse"`
+	Label string   `json:"label"`
+	Text  string   `json:"text"`
+	URL   string   `json:"url"`
+	Clips []string `json:"clips,omitempty"`
 }
 
 func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
 	if version == "ORB" || version == "OIB" || version == "OPB" || version == "ODB" || version == "OLB" || version == "OHGB" || version == "OHGBi" {
-		if b < 40 {
-			version = "BHS5"
-		} else {
-			version = "OGNT"
-		}
+		version = "OHGB"
 	}
 	var dir string
 	if version == "BHS5" || version == "OGNT" {
@@ -481,48 +1209,45 @@ func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
 			}
 		}
 	}
-	var files []string
+	var names []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".mp3") {
-			files = append(files, e.Name())
+		if !e.IsDir() {
+			names = append(names, e.Name())
 		}
 	}
-	sort.Strings(files)
+	chapterDir := fmt.Sprintf("%d_%d", b, c)
 	var out []AudioTrack
-	for idx, fn := range files {
-		out = append(out, AudioTrack{
-			Verse: idx + 1,
-			Label: fn,
-			Text:  verseTexts[idx+1],
-			URL:   fmt.Sprintf("%s/audio/%s/%d_%d/%s", a.mediaBaseURL, version, b, c, fn),
-		})
+	for _, group := range chapterAudioSelection(names) {
+		clips := make([]string, 0, len(group.Files))
+		for _, name := range group.Files {
+			clips = append(clips, mediaURL(a.mediaBaseURL, "audio", version, chapterDir, name))
+		}
+		if len(clips) == 0 {
+			continue
+		}
+		track := AudioTrack{
+			Verse: group.Verse,
+			Label: group.Files[0],
+			Text:  verseTexts[group.Verse],
+			URL:   clips[0],
+		}
+		if len(clips) > 1 {
+			track.Clips = clips
+		}
+		out = append(out, track)
 	}
 	return out
 }
 
 func (a *App) GetPodcastFilesByBook(b int) []AudioTrack {
-	prefix := fmt.Sprintf("%02d_", b)
-	var folder string
-	var dir string
-	for k, v := range a.cfg.Podcasts {
-		if strings.HasPrefix(k, prefix) || strings.HasPrefix(k, fmt.Sprintf("%d_", b)) {
-			folder = k
-			dir = v
-			break
-		}
-	}
+	folder, dir := podcastFolderForBook(a.cfg.Podcasts, b)
 	if dir == "" {
 		return nil
 	}
 	var files []string
 	if m3u, err := filepath.Glob(filepath.Join(dir, "*.m3u")); err == nil && len(m3u) > 0 {
 		if raw, err := os.ReadFile(m3u[0]); err == nil {
-			for _, line := range strings.Split(string(raw), "\n") {
-				line = strings.TrimSpace(line)
-				if line != "" && !strings.HasPrefix(line, "#") {
-					files = append(files, line)
-				}
-			}
+			files = splitPlaylist(string(raw))
 		}
 	}
 	if len(files) == 0 {
@@ -533,17 +1258,24 @@ func (a *App) GetPodcastFilesByBook(b int) []AudioTrack {
 					files = append(files, e.Name())
 				}
 			}
-			sort.Strings(files)
 		}
 	}
 	var out []AudioTrack
-	for idx, fn := range files {
+	for _, fn := range files {
+		verse, title := parsePodcastFile(fn)
 		out = append(out, AudioTrack{
-			Verse: idx + 1,
-			Label: strings.TrimSuffix(strings.ReplaceAll(fn, "_", " "), filepath.Ext(fn)),
-			URL:   fmt.Sprintf("%s/podcast/%s/%s", a.mediaBaseURL, folder, fn),
+			Verse: verse,
+			Label: fn,
+			Text:  title,
+			URL:   mediaURL(a.mediaBaseURL, "podcast", folder, filepath.Base(fn)),
 		})
 	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Verse != out[j].Verse {
+			return out[i].Verse < out[j].Verse
+		}
+		return out[i].Label < out[j].Label
+	})
 	return out
 }
 
@@ -580,11 +1312,122 @@ func (a *App) SaveNotepad(content string) error {
 	return a.notes.SaveNotepad(content)
 }
 
+// LinkNoteHTML turns verse references in rendered note HTML into Bible links.
+func (a *App) LinkNoteHTML(html string) string {
+	if strings.TrimSpace(html) == "" {
+		return ""
+	}
+	lang := a.cfg.GetSettings().UiLanguage
+	if lang == "" {
+		lang = "eng"
+	}
+	return db.LinkPlainBookTitles(parser.NewVerseParser(lang).ParseText(html))
+}
+
+func (a *App) SearchNotes(query string) []notes.NoteHit {
+	return a.notes.SearchText(query, 40)
+}
+
 func (a *App) ListAllNotes() []string {
 	return a.notes.ListAllNotes()
 }
 
+// ChapterExport is the text, Markdown, and spreadsheet forms of one chapter.
+type ChapterExport struct {
+	Title    string     `json:"title"`
+	Markdown string     `json:"markdown"`
+	Text     string     `json:"text"`
+	Headers  []string   `json:"headers"`
+	Rows     [][]string `json:"rows"`
+	Sheet    string     `json:"sheet"`
+}
+
+// GetChapterExport builds the same chapter files the web reader offers.
+func (a *App) GetChapterExport(bible string, b, c int) ChapterExport {
+	lang := a.cfg.GetSettings().UiLanguage
+	if lang == "" {
+		lang = "eng"
+	}
+	ref := parser.NewVerseParser(lang).BcvToVerseReference(parser.VerseRef{Book: b, Chapter: c, Verse: 1}, true)
+	title := fmt.Sprintf("%s (%s)", ref, bible)
+	out := ChapterExport{
+		Title:   title,
+		Headers: []string{"Reference", bible},
+		Rows:    [][]string{},
+		Sheet:   ref,
+	}
+	custom := a.cfg.IsCustomAuthorized()
+	var dbPath string
+	switch bible {
+	case "ORB", "OIB", "OPB", "ODB", "OLB":
+		dbPath = a.cfg.GetOriginalDBPath(bible)
+	default:
+		dbPath = a.cfg.GetBiblePath(bible, custom)
+	}
+	raw := ""
+	if dbPath != "" {
+		raw, _ = db.GetBibleChapter(dbPath, b, c)
+		raw = parser.RevealKetiv(parser.ShowHiddenMarks(raw))
+		verses, _ := db.GetBibleChapterVerses(dbPath, b, c)
+		var text strings.Builder
+		text.WriteString("# " + title + "\n\n")
+		for _, v := range verses {
+			plain := parser.StripHTML(v.Text)
+			fmt.Fprintf(&text, "[%d] %s\n", v.Verse, plain)
+			out.Rows = append(out.Rows, []string{fmt.Sprintf("%s:%d", ref, v.Verse), plain})
+		}
+		out.Text = strings.TrimSpace(text.String())
+	}
+	body := parser.ChapterHTMLToMarkdown(raw)
+	if body == "" {
+		out.Markdown = out.Text
+	} else {
+		out.Markdown = "# " + title + "\n\n" + body
+	}
+	if out.Text == "" {
+		out.Text = out.Markdown
+	}
+	return out
+}
+
 // --- Native File Export ---
+
+func (a *App) ExportNotesZip() (string, error) {
+	var buf bytes.Buffer
+	n, err := a.notes.WriteBackup(&buf)
+	if err != nil {
+		return "", err
+	}
+	if n == 0 {
+		return "", fmt.Errorf("no notes to export")
+	}
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		DefaultFilename: "biblemate_notes.zip",
+		Title:           "Save notes",
+		Filters:         []runtime.FileFilter{{DisplayName: "Zip archive (*.zip)", Pattern: "*.zip"}},
+	})
+	if err != nil || path == "" {
+		return "", err
+	}
+	return path, os.WriteFile(path, buf.Bytes(), 0644)
+}
+
+func (a *App) ImportNotesArchive() (int, error) {
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Import notes",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "Notes (*.zip, *.json, *.md)", Pattern: "*.zip;*.json;*.md"},
+		},
+	})
+	if err != nil || path == "" {
+		return 0, err
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0, err
+	}
+	return a.notes.ImportFile(filepath.Base(path), raw)
+}
 
 func (a *App) ExportTXT(defaultName, content string) (string, error) {
 	if !strings.HasSuffix(defaultName, ".txt") {
@@ -666,8 +1509,47 @@ func (a *App) GetWorkspaceBackends() map[string]string {
 	return ai.AvailableWorkspaceBackends(a.cfg.UserDir)
 }
 
-func (a *App) StreamWorkspacePrompt(streamID, backend, prompt string) error {
-	err := a.aiClient.StreamWorkspaceCLI(a.ctx, a.cfg.UserDir, backend, prompt, func(kind, content string) {
+func (a *App) GetAgentBackends() []ai.AgentBackend {
+	return ai.AgentBackends()
+}
+
+func (a *App) GetAgentCatalog(backend string) ai.AgentCatalog {
+	return ai.LoadAgentCatalog(a.cfg.UserDir, backend)
+}
+
+func (a *App) ClearAgentSession(backend string) {
+	a.aiClient.ClearSession(backend)
+}
+
+// RunAgentLookup answers a workspace slash command from the local database
+// scripts. Direct is false when the text should be sent to a CLI.
+func (a *App) RunAgentLookup(query string) ai.AgentLookup {
+	text, direct, err := a.aiClient.RunLocalRetriever(a.ctx, a.cfg.UserDir, query)
+	if !direct {
+		return ai.AgentLookup{}
+	}
+	if err != nil {
+		switch {
+		case errors.Is(err, context.DeadlineExceeded):
+			text = "The lookup timed out."
+		case errors.Is(err, context.Canceled):
+			if strings.TrimSpace(text) == "" {
+				text = "Stopped."
+			}
+		default:
+			if strings.TrimSpace(text) == "" {
+				text = err.Error()
+			}
+		}
+	}
+	if strings.TrimSpace(text) == "" {
+		text = "(no output)"
+	}
+	return ai.AgentLookup{Direct: true, Text: text}
+}
+
+func (a *App) StreamWorkspacePrompt(streamID, backend, prompt, persona, skill string) error {
+	err := a.aiClient.StreamWorkspaceCLI(a.ctx, a.cfg.UserDir, backend, prompt, persona, skill, func(kind, content string) {
 		runtime.EventsEmit(a.ctx, "workspace:event", map[string]string{
 			"id":      streamID,
 			"kind":    kind,
@@ -675,7 +1557,7 @@ func (a *App) StreamWorkspacePrompt(streamID, backend, prompt string) error {
 		})
 	})
 	errStr := ""
-	if err != nil {
+	if err != nil && !errors.Is(err, context.Canceled) {
 		errStr = err.Error()
 	}
 	runtime.EventsEmit(a.ctx, "workspace:event", map[string]string{
@@ -684,6 +1566,17 @@ func (a *App) StreamWorkspacePrompt(streamID, backend, prompt string) error {
 		"content": errStr,
 	})
 	return err
+}
+
+func (a *App) SetFullscreen(on bool) {
+	if a.ctx == nil {
+		return
+	}
+	if on {
+		runtime.WindowFullscreen(a.ctx)
+	} else {
+		runtime.WindowUnfullscreen(a.ctx)
+	}
 }
 
 func (a *App) OpenExternalURL(url string) {

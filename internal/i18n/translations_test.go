@@ -1,0 +1,100 @@
+package i18n
+
+import "testing"
+
+func TestDrawerLabels(t *testing.T) {
+	cases := map[string]string{
+		"Bible Translation": "聖經譯本",
+		"Cross-references":  "經文串珠",
+		"BibleMate Agents":  "BibleMate 智能助手",
+		"Study Tools":       "研經工具",
+	}
+	for key, want := range cases {
+		if got := Get("tc", key); got != want {
+			t.Fatalf("tc %s = %s", key, got)
+		}
+		if got := Get("eng", key); got != key {
+			t.Fatalf("eng %s = %s", key, got)
+		}
+	}
+	if got := Get("sc", "Bible Translation"); got != "圣经译本" {
+		t.Fatalf("sc Bible Translation = %s", got)
+	}
+	if got := Get("tc", "Cross-references"); got != "經文串珠" {
+		t.Fatalf("cross-references = %s", got)
+	}
+	if got := Get("tc", "Quote in Agents"); got != "引用到智能助手" {
+		t.Fatalf("quote = %s", got)
+	}
+	if got := Get("tc", "Move tab left"); got != "標籤頁左移" {
+		t.Fatalf("move left = %s", got)
+	}
+	if got := Get("sc", "Forward"); got != "前进" {
+		t.Fatalf("forward = %s", got)
+	}
+	settings := map[string][2]string{
+		"Primary Bible":                    {"主要譯本", "主要译本"},
+		"Secondary Bible":                  {"對照譯本", "对照译本"},
+		"Hebrew Lexicon":                   {"希伯來文詞典", "希伯来文词典"},
+		"Greek Lexicon":                    {"希臘文詞典", "希腊文词典"},
+		"Hover Tooltip":                    {"懸停提示", "悬停提示"},
+		"Show Tabs":                        {"顯示分頁", "显示分页"},
+		"Font Size (%)":                    {"字體大小（%）", "字体大小（%）"},
+		"Bible Version":                    {"聖經譯本", "圣经译本"},
+		"Previous Chapter":                 {"上一章", "上一章"},
+		"Introduction":                     {"導論", "导论"},
+		"Saved!":                           {"已儲存", "已保存"},
+		"Verse":                            {"節", "节"},
+		"Open":                             {"開啟", "打开"},
+		"Bible Reading Plan":               {"一年讀經計劃", "一年读经计划"},
+		"Next Unread":                      {"下一個未讀", "下一个未读"},
+		"No readings for this day.":        {"這一天沒有讀經。", "这一天没有读经。"},
+		"Literal":                          {"字面", "字面"},
+		"Open in Bible":                    {"在聖經中開啟", "在圣经中打开"},
+		"No verses in this filter.":        {"此篩選沒有經文。", "此筛选没有经文。"},
+		"Hide distribution":                {"隱藏分佈", "隐藏分布"},
+		"Export Cross-References":          {"匯出經文串珠", "导出经文串珠"},
+		"Export Commentary":                {"匯出聖經註釋", "导出圣经注释"},
+		"No entry found.":                  {"找不到資料。", "找不到资料。"},
+		"Diff":                             {"顯示差異", "显示差异"},
+		"Choose at least one translation.": {"請至少選擇一個譯本。", "请至少选择一个译本。"},
+		"Notepad":                          {"筆記本", "笔记本"},
+		"No saved notes yet.":              {"尚無已存筆記。", "暂无已存笔记。"},
+		"Clear the notepad?":               {"要清空筆記本嗎？", "要清空笔记本吗？"},
+		"Chapter Indexes":                  {"全章索引", "全章索引"},
+		"Map these":                        {"在地圖上顯示這些地點", "在地图上显示这些地点"},
+		"Hide common words":                {"隱藏常見虛詞", "隐藏常见虚词"},
+		"Bookmarks & History":              {"書籤與閱讀紀錄", "书签与阅读记录"},
+		"Note marks":                       {"經文註記", "经文注记"},
+		"Favorite commentaries":            {"常用註釋", "常用注释"},
+		"Rescan Data":                      {"重新掃描資料", "重新扫描资料"},
+		"Word & Topic Study":               {"詞語與主題研讀", "词语与主题研读"},
+		"Article":                          {"文章", "文章"},
+		"Location not found":               {"找不到這個地點。", "找不到这个地点。"},
+		"Quote highlight":                  {"引用標示文字", "引用标示文字"},
+		"Persona":                          {"人格", "人格"},
+		"New conversation":                 {"新對話", "新对话"},
+		"Select an entry to view details.": {"選擇一個條目以查看內容。", "选择一个条目以查看内容。"},
+		"Fit width":                        {"符合寬度", "符合宽度"},
+		"Copy web link":                    {"複製網頁連結", "复制网页链接"},
+		"Book (note saved)":                {"書卷（已有筆記）", "书卷（已有笔记）"},
+		"Forms":                            {"詞形", "词形"},
+		"Area 1":                           {"區域 1", "区域 1"},
+		"Link copied":                      {"已複製連結", "已复制链接"},
+		"Commentary copied":                {"已複製註釋", "已复制注释"},
+		"Imported":                         {"已匯入", "已导入"},
+		"Add to the map":                   {"加到地圖上", "加到地图上"},
+		"Clear markers":                    {"清除標記", "清除标记"},
+		"Fit markers":                      {"縮放至標記", "缩放至标记"},
+		"Select one more":                  {"請再選一個地點", "请再选一个地点"},
+		"locations found":                  {"個地點已加到地圖", "个地点已加到地图"},
+	}
+	for key, pair := range settings {
+		if got := Get("tc", key); got != pair[0] {
+			t.Fatalf("tc %s = %s", key, got)
+		}
+		if got := Get("sc", key); got != pair[1] {
+			t.Fatalf("sc %s = %s", key, got)
+		}
+	}
+}

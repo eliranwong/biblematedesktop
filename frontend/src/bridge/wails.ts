@@ -10,6 +10,7 @@ declare global {
     runtime?: {
       EventsOn: (eventName: string, callback: (...data: any[]) => void) => () => void
       EventsOff: (eventName: string) => void
+      WindowSetTitle?: (title: string) => void
     }
     emitEvent?: (name: string, args: any[]) => void
   }
