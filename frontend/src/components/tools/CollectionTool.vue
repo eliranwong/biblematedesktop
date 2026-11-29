@@ -75,9 +75,9 @@
           </div>
           <div v-if="showChart && chartBars.length" class="q-px-md q-pb-sm" style="max-height: 180px; overflow: auto">
             <div v-for="bar in chartBars" :key="bar.key" class="row items-center no-wrap q-mb-xs cursor-pointer" @click="clickBar(bar)">
-              <div class="text-caption text-right q-pr-sm ellipsis" style="width: 88px">{{ bar.label }}</div>
+              <div class="text-caption bm-xref-label q-pr-sm">{{ bar.label }}</div>
               <div class="col bm-xref-track"><div class="bm-xref-fill" :style="{ width: bar.pct + '%' }" /></div>
-              <div class="text-caption q-pl-sm" style="width: 36px">{{ bar.count }}</div>
+              <div class="text-caption bm-xref-count q-pl-sm">{{ bar.count }}</div>
             </div>
           </div>
           <q-scroll-area class="col q-pa-sm">
@@ -100,11 +100,17 @@
                         <q-item clickable v-close-popup @click="openHere(v, true)">
                           <q-item-section>{{ store.t('Open in new tab') }}</q-item-section>
                         </q-item>
+                        <q-item clickable v-close-popup @click="compareVerse(v)">
+                          <q-item-section>{{ store.t('Compare Translations') }}</q-item-section>
+                        </q-item>
+                        <q-item clickable v-close-popup @click="quoteVerse(v)">
+                          <q-item-section>{{ store.t('Quote in Agents') }}</q-item-section>
+                        </q-item>
                       </q-list>
                     </q-menu>
                   </q-chip>
                   <q-space />
-                  <q-btn flat dense round size="sm" icon="close" @click="removeVerse(v)" />
+                  <q-btn flat dense round size="sm" icon="close" :title="store.t('Remove')" @click="removeVerse(v)" />
                 </div>
                 <div class="q-mt-xs bm-chapter" v-html="v.content" />
               </q-card-section>
@@ -123,6 +129,7 @@ import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { downloadBarChart } from '../../utils/chartImage'
 import { TabItem, useAppStore } from '../../stores/appStore'
+import { verseComparisonBibles } from '../../utils/bibleOptions'
 
 interface Topic { tool: number; number: number; topic: string; key: string }
 interface Verse { ref: string; content: string; bible: string; b: number; c: number; v: number }
@@ -171,21 +178,47 @@ const visible = computed(() => {
 const matchCount = computed(() => Object.values(fullBookCounts.value).reduce((sum, n) => sum + (Number(n) || 0), 0))
 const chartBars = computed(() => {
   const pairs: { key: string; label: string; count: number; book?: number; chapter?: number }[] = []
-  if (bookFilter.value != null) {
-    const prefix = `${bookFilter.value}:`
-    for (const [key, count] of Object.entries(fullChapterCounts.value)) {
-      if (!key.startsWith(prefix) || !count) continue
-      const chapter = Number(key.slice(prefix.length))
-      pairs.push({ key, label: `${store.bookName(bookFilter.value)} ${chapter}`, count: Number(count), book: bookFilter.value, chapter })
+  if (filter.value.trim()) {
+    const rows = visible.value
+    const books = new Set(rows.map((row) => row.b))
+    if ((books.size <= 1 || chapterFilter.value != null) && rows.length) {
+      const book = bookFilter.value ?? rows[0].b
+      const counts = new Map<number, number>()
+      for (const row of rows) {
+        if (row.b !== book) continue
+        if (chapterFilter.value != null && row.c !== chapterFilter.value) continue
+        counts.set(row.c, (counts.get(row.c) || 0) + 1)
+      }
+      for (const [chapter, count] of [...counts.entries()].sort((a, b) => a[0] - b[0])) {
+        pairs.push({ key: `c${chapter}`, label: `${store.bookName(book)} ${chapter}`, count, book, chapter })
+      }
+    } else {
+      const counts = new Map<number, number>()
+      for (const row of rows) counts.set(row.b, (counts.get(row.b) || 0) + 1)
+      for (const [book, count] of [...counts.entries()].sort((a, b) => a[0] - b[0])) {
+        pairs.push({ key: `b${book}`, label: store.bookName(book), count, book })
+      }
     }
-    pairs.sort((a, b) => (a.chapter || 0) - (b.chapter || 0))
   } else {
-    for (const [key, count] of Object.entries(fullBookCounts.value)) {
-      const book = Number(key)
-      if (!book || !count) continue
-      pairs.push({ key: `b${book}`, label: store.bookName(book), count: Number(count), book })
+    const books = Object.entries(fullBookCounts.value)
+      .map(([key, count]) => ({ book: Number(key), count: Number(count) }))
+      .filter((row) => row.book > 0 && row.count > 0)
+    const book = bookFilter.value ?? (books.length === 1 ? books[0].book : null)
+    if (book != null) {
+      const prefix = `${book}:`
+      for (const [key, count] of Object.entries(fullChapterCounts.value)) {
+        if (!key.startsWith(prefix) || !count) continue
+        const chapter = Number(key.slice(prefix.length))
+        if (!Number.isFinite(chapter) || key !== `${book}:${chapter}`) continue
+        if (chapterFilter.value != null && chapter !== chapterFilter.value) continue
+        pairs.push({ key, label: `${store.bookName(book)} ${chapter}`, count: Number(count), book, chapter })
+      }
+      pairs.sort((a, b) => (a.chapter || 0) - (b.chapter || 0))
+    } else {
+      for (const row of books.sort((a, b) => a.book - b.book)) {
+        pairs.push({ key: `b${row.book}`, label: store.bookName(row.book), count: row.count, book: row.book })
+      }
     }
-    pairs.sort((a, b) => (a.book || 0) - (b.book || 0))
   }
   const max = Math.max(1, ...pairs.map((p) => p.count))
   return pairs.map((p) => ({ ...p, pct: Math.round((p.count / max) * 100) }))
@@ -242,7 +275,8 @@ async function applyQuery() {
   }
   searching.value = true
   try {
-    const list = (await callGo<{ tool: number; number: number; topic: string }[]>('GetCollectionList', table.value, typed)) || []
+    const found = (await callGo<{ entries?: { tool: number; number: number; topic: string }[]; similar?: boolean }>('GetCollectionList', table.value, typed)) || {}
+    const list = found.entries || []
     const hits: Topic[] = list.map((e) => ({
       tool: e.tool,
       number: e.number,
@@ -254,6 +288,10 @@ async function applyQuery() {
       return
     }
     meaningHits.value = hits
+    if (found.similar) {
+      $q.notify({ message: store.t("We couldn't find an exact match. Please select one of these topics:"), type: 'info' })
+      return
+    }
     await openTopic(hits[0])
   } finally {
     searching.value = false
@@ -267,6 +305,29 @@ function removeVerse(target: Verse) {
 function openHere(v: Verse, newTab: boolean) {
   const bible = v.bible || store.currentBible
   store.openInArea2('Bible', { bible, b: v.b, c: v.c, v: v.v, label: `${bible} ${store.bookName(v.b)} ${v.c}` }, newTab || props.tab.id.includes('__'))
+}
+
+function quoteVerse(v: Verse) {
+  const bible = v.bible || store.currentBible
+  store.focusAgents({
+    quotes: [{ label: `${bible} ${v.ref}`, text: `[${bible} ${v.ref}] ${plain(v.content)}` }],
+  })
+}
+
+function compareVerse(v: Verse) {
+  const versions = verseComparisonBibles({
+    bibles: store.resources.bibles || [],
+    mode: store.settings.verse_comparison_mode,
+    custom: store.settings.verse_comparison_bibles || [],
+    active: v.bible || store.currentBible,
+    primary: store.settings.primary_bible,
+  })
+  store.openInArea2('Verses', {
+    bible: versions[0] || v.bible || store.currentBible,
+    b: v.b, c: v.c, v: v.v,
+    query: versions.length ? `${versions.join(',')}:::${v.ref}` : v.ref,
+    label: `${store.t('Compare Translations')} ${v.ref}`,
+  }, true)
 }
 
 function plain(html: string) {
@@ -285,7 +346,7 @@ async function copyVisible() {
 
 function exportChart() {
   downloadBarChart({
-    title: `${topicTitle.value} (${matchCount.value})`,
+    title: `${topicTitle.value} (${chartBars.value.reduce((sum, bar) => sum + bar.count, 0)})`,
     bars: chartBars.value.map((bar) => ({ label: bar.label, count: bar.count })),
     filename: `${props.tab.title}_${(activeKey.value || 'topic').replace(/[^\w\-]+/g, '_')}`,
     dark: !!store.settings.dark_mode,
@@ -356,7 +417,7 @@ watch(query, (val) => {
 watch(() => [props.tab.title, props.tab.query], () => {
   meaningHits.value = null
   query.value = props.tab.query || ''
-  if (props.tab.query) view.value = 'topics'
+  view.value = props.tab.query ? 'topics' : 'outline'
   void loadTopics()
   void loadOutlineList()
 })

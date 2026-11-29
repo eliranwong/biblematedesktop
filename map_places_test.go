@@ -25,8 +25,15 @@ func TestEncodeQRIsPNG(t *testing.T) {
 	}
 }
 
-func TestListMapPlacesIncludesJerusalem(t *testing.T) {
+func englishApp(t *testing.T) *App {
+	t.Helper()
 	app := &App{cfg: config.NewManager()}
+	app.cfg.Settings.UiLanguage = "eng"
+	return app
+}
+
+func TestListMapPlacesIncludesJerusalem(t *testing.T) {
+	app := englishApp(t)
 	places := app.ListMapPlaces()
 	if len(places) < 1000 {
 		t.Fatalf("expected the full place catalog, got %d", len(places))
@@ -44,7 +51,7 @@ func TestListMapPlacesIncludesJerusalem(t *testing.T) {
 }
 
 func TestSearchMapLocationsChapter(t *testing.T) {
-	app := &App{cfg: config.NewManager()}
+	app := englishApp(t)
 	places := app.SearchMapLocations("John 3")
 	names := map[string]bool{}
 	for _, place := range places {

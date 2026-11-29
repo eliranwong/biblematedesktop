@@ -9,6 +9,19 @@ import (
 	"BibleMateDesktop/internal/parser"
 )
 
+func TestXrefChartSkipsTheLookedUpVerse(t *testing.T) {
+	books, chapters := XrefChartCounts([][][3]int{
+		{{43, 3, 16}, {1, 1, 1}, {45, 5, 8}},
+		{{45, 5, 8}, {43, 3, 16}},
+	})
+	if books[43] != 1 || books[1] != 1 || books[45] != 1 {
+		t.Fatalf("books = %#v", books)
+	}
+	if chapters["43:3"] != 1 || chapters["1:1"] != 1 || chapters["45:5"] != 1 {
+		t.Fatalf("chapters = %#v", chapters)
+	}
+}
+
 func TestMarkLeadingSourcesSkipsLaterCitation(t *testing.T) {
 	verses := []SearchVerseResult{
 		{Book: 1, Chapter: 1, Verse: 1},

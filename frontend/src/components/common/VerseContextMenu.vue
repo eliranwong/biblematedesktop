@@ -54,7 +54,7 @@
         </q-item>
         <q-item clickable v-close-popup @click="openTool('Indexes')">
           <q-item-section avatar><q-icon name="list_alt" /></q-item-section>
-          <q-item-section>{{ store.t('Indexes') }}</q-item-section>
+          <q-item-section>{{ store.t('Verse Indexes') }}</q-item-section>
         </q-item>
         <q-item clickable v-close-popup @click="openTool('Summary')">
           <q-item-section avatar><q-icon name="summarize" /></q-item-section>

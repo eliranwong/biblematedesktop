@@ -41,6 +41,15 @@ func TestToolAliases(t *testing.T) {
 	if ToolTitle("cross-reference") != "Xrefs" || ToolTitle("studio") != "Agents" || ToolTitle("reading_plan") != "ReadingPlan" {
 		t.Fatal(ToolTitle("cross-reference"), ToolTitle("studio"), ToolTitle("reading_plan"))
 	}
+	if ToolTitle("reading") != "ReadingPlan" || ToolTitle("chapterindexes") != "ChapterIndex" || ToolTitle("bookindexes") != "BookIndex" {
+		t.Fatal(ToolTitle("reading"), ToolTitle("chapterindexes"), ToolTitle("bookindexes"))
+	}
+	if ToolTitle("books") != "Books" || ToolTitle("parousia_zh") != "Parousia" || ToolTitle("agent") != "Agents" {
+		t.Fatal(ToolTitle("books"), ToolTitle("parousia_zh"), ToolTitle("agent"))
+	}
+	if ToolTitle("chapterindex") != "ChapterIndex" || ToolTitle("readingplan") != "ReadingPlan" {
+		t.Fatal("older desktop names should still open")
+	}
 	if ToolTitle("not-a-tool") != "" {
 		t.Fatal("unknown tool should be ignored")
 	}

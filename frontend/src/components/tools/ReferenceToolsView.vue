@@ -29,53 +29,102 @@
           dense
           outlined
           use-input
-          fill-input
-          hide-selected
           input-debounce="0"
           style="min-width: 220px"
           @filter="filterBookTitles"
           @update:model-value="loadBookChapters()"
         />
         <q-btn flat dense round icon="chevron_left" :disable="bookChapterIndex <= 0" @click="stepBook(-1)" />
-        <q-select v-if="bookChapters.length" v-model="selectedChapter" :options="bookChapters.map((c) => ({ label: c.title, value: c.id }))" emit-value map-options dense outlined style="min-width: 180px" @update:model-value="loadBookContent" />
+        <q-select
+          v-if="bookChapters.length"
+          v-model="selectedChapter"
+          :options="filteredBookChapters"
+          emit-value
+          map-options
+          use-input
+          input-debounce="0"
+          dense
+          outlined
+          options-dense
+          style="min-width: 180px; max-width: 360px"
+          @filter="filterBookChapters"
+          @update:model-value="loadBookContent"
+        />
         <q-btn flat dense round icon="chevron_right" :disable="bookChapterIndex < 0 || bookChapterIndex >= bookChapters.length - 1" @click="stepBook(1)" />
         <q-input v-model="bookQuery" dense outlined style="min-width: 160px" :placeholder="store.t('Search this book')" @keyup.enter="searchBook" />
         <q-btn dense color="primary" icon="search" @click="searchBook" />
         <q-btn flat dense round icon="content_copy" :title="store.t('Copy')" @click="copyBook" />
       </template>
-      <q-select v-if="tab.title === 'Audio'" v-model="selectedAudio" :options="audioVersions" dense outlined style="min-width: 120px" />
+      <q-select
+        v-if="tab.title === 'Audio'"
+        v-model="selectedAudio"
+        :options="filteredAudio"
+        emit-value
+        map-options
+        use-input
+        input-debounce="0"
+        dense
+        outlined
+        options-dense
+        style="min-width: 160px; max-width: 280px"
+        @filter="filterAudio"
+      />
       <q-space />
       <template v-if="tab.title === 'Audio' || tab.title === 'Podcast'">
         <q-btn flat dense round icon="chevron_left" @click="stepPassage(-1)" />
         <q-select
           :model-value="tab.b"
-          :options="mediaBooks"
+          :options="filteredMediaBooks"
           emit-value
           map-options
+          use-input
+          input-debounce="0"
           dense
           outlined
           options-dense
           style="min-width: 130px"
+          @filter="filterMediaBooks"
           @update:model-value="goMediaBook"
+        />
+        <q-select
+          v-if="tab.title === 'Podcast' && podcastChapters.length"
+          :model-value="podcastChapter"
+          :options="filteredPodcastChapters"
+          emit-value
+          map-options
+          use-input
+          input-debounce="0"
+          dense
+          outlined
+          options-dense
+          style="min-width: 96px"
+          @filter="filterPodcastChapters"
+          @update:model-value="goPodcastChapter"
         />
         <q-select
           v-if="tab.title === 'Audio'"
           :model-value="tab.c"
-          :options="audioChapters"
+          :options="filteredAudioChapters"
+          use-input
+          input-debounce="0"
           dense
           outlined
           options-dense
           style="width: 76px"
+          @filter="filterAudioChapters"
           @update:model-value="goAudioChapter"
         />
         <q-select
           v-if="tab.title === 'Audio'"
           :model-value="tab.v"
-          :options="audioVerses"
+          :options="filteredAudioVerses"
+          use-input
+          input-debounce="0"
           dense
           outlined
           options-dense
           style="width: 76px"
+          @filter="filterAudioVerses"
           @update:model-value="goAudioVerse"
         />
         <q-btn flat dense round icon="chevron_right" @click="stepPassage(1)" />
@@ -271,7 +320,7 @@ import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { verseComparisonBibles } from '../../utils/bibleOptions'
+import { labeledBibleOptions, verseComparisonBibles } from '../../utils/bibleOptions'
 
 interface AudioTrack {
   verse: number
@@ -285,9 +334,9 @@ const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const toolTitles: Record<string, string> = {
   Chronology: 'Bible Chronology',
-  Timelines: 'Timelines',
+  Timelines: 'Bible Timelines',
   Books: 'Books',
-  Indexes: 'Indexes',
+  Indexes: 'Verse Indexes',
   Summary: 'Chapter Summary',
   Analysis: 'Book Analysis',
   Audio: 'Bible Audio',
@@ -322,6 +371,19 @@ function filterBookTitles(val: string, update: (fn: () => void) => void) {
   })
 }
 const bookChapters = ref<{ id: number; title: string }[]>([])
+const bookChapterOptions = computed(() => bookChapters.value.map((chapter) => ({ label: chapter.title, value: chapter.id })))
+const filteredBookChapters = ref<{ label: string; value: number }[]>([])
+function filterBookChapters(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    const q = val.trim().toLowerCase()
+    filteredBookChapters.value = q
+      ? bookChapterOptions.value.filter((opt) => opt.label.toLowerCase().includes(q))
+      : bookChapterOptions.value
+  })
+}
+watch(bookChapterOptions, (opts) => {
+  filteredBookChapters.value = opts
+}, { immediate: true })
 const selectedChapter = ref<number | null>(null)
 const bookQuery = ref('')
 interface BookHit { id: number; title: string; snippet: string }
@@ -341,6 +403,16 @@ const mediaBooks = computed(() => {
     : Array.from({ length: 66 }, (_, i) => i + 1)
   return ids.map((id) => ({ label: store.bookName(id, true) || store.bookName(id) || String(id), value: id }))
 })
+const filteredMediaBooks = ref<{ label: string; value: number }[]>([])
+function filterMediaBooks(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    const q = val.trim().toLowerCase()
+    filteredMediaBooks.value = q ? mediaBooks.value.filter((book) => book.label.toLowerCase().includes(q)) : mediaBooks.value
+  })
+}
+watch(mediaBooks, (books) => {
+  filteredMediaBooks.value = books
+}, { immediate: true })
 
 async function loadMediaOutline() {
   if (props.tab.title !== 'Audio' || !selectedAudio.value) return
@@ -519,6 +591,15 @@ const audioVersions = computed(() => {
   if (!list.includes('OGNT')) list.push('OGNT')
   return list.sort()
 })
+const filteredAudio = ref<{ label: string; value: string }[]>([])
+function filterAudio(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    filteredAudio.value = labeledBibleOptions(audioVersions.value, store.resources.bible_names, val)
+  })
+}
+watch(audioVersions, (codes) => {
+  filteredAudio.value = labeledBibleOptions(codes, store.resources.bible_names)
+}, { immediate: true })
 const originalReaders = new Set(['ORB', 'OIB', 'OPB', 'ODB', 'OLB'])
 function defaultAudioVersion() {
   const installed = store.resources.audio || []
@@ -667,6 +748,22 @@ function saveLoop(v: boolean) {
   store.saveSettings()
 }
 
+const podcastChapter = computed(() => {
+  const trk = currentTrackIndex.value >= 0 ? tracks.value[currentTrackIndex.value] : undefined
+  return trk ? trk.verse : props.tab.c
+})
+const podcastChapters = computed(() =>
+  tracks.value.map((trk) => ({
+    label: trk.verse === 0 ? store.t('Overview') : String(trk.verse),
+    value: trk.verse,
+  }))
+)
+
+function goPodcastChapter(verse: number) {
+  const idx = tracks.value.findIndex((trk) => trk.verse === Number(verse))
+  if (idx >= 0) void playTrack(idx)
+}
+
 const audioChapters = computed(() => {
   if (mediaChapterIds.value.length) return mediaChapterIds.value
   const count = store.booksData.chapters[String(props.tab.b)] || 1
@@ -676,6 +773,40 @@ const audioVerses = computed(() => {
   const count = store.booksData.verses?.[String(props.tab.b)]?.[String(props.tab.c)] || tracks.value.length || 1
   return Array.from({ length: count }, (_, i) => i + 1)
 })
+const filteredAudioChapters = ref<number[]>([])
+const filteredAudioVerses = ref<number[]>([])
+const filteredPodcastChapters = ref<{ label: string; value: number }[]>([])
+function filterByNumber(all: number[], val: string) {
+  const q = val.trim()
+  return q ? all.filter((n) => String(n).startsWith(q)) : all
+}
+function filterAudioChapters(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    filteredAudioChapters.value = filterByNumber(audioChapters.value, val)
+  })
+}
+function filterAudioVerses(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    filteredAudioVerses.value = filterByNumber(audioVerses.value, val)
+  })
+}
+function filterPodcastChapters(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    const q = val.trim().toLowerCase()
+    filteredPodcastChapters.value = q
+      ? podcastChapters.value.filter((opt) => opt.label.toLowerCase().includes(q) || String(opt.value).startsWith(q))
+      : podcastChapters.value
+  })
+}
+watch(audioChapters, (opts) => {
+  filteredAudioChapters.value = opts
+}, { immediate: true })
+watch(audioVerses, (opts) => {
+  filteredAudioVerses.value = opts
+}, { immediate: true })
+watch(podcastChapters, (opts) => {
+  filteredPodcastChapters.value = opts
+}, { immediate: true })
 
 function inPane() {
   return props.tab.id.includes('__')
@@ -897,6 +1028,7 @@ async function load() {
         const books = store.resources.books || []
         const fav = String(store.settings.favorite_book || '')
         selectedBook.value = books.includes(asked.book) ? asked.book : books.includes(fav) ? fav : books[0] || ''
+        if (!filteredBookTitles.value.length) filteredBookTitles.value = books
         await loadBookChapters(asked.chapter)
       }
       break
@@ -1074,7 +1206,13 @@ onMounted(() => {
 
 <style scoped>
 .bm-chronology {
-  padding: 12px 8px 12px 36px;
+  padding: 12px 8px 12px 12px;
+}
+.bm-chronology :deep(.q-timeline--dense--right .q-timeline__entry) {
+  padding-left: 56px;
+}
+.bm-chronology :deep(.q-timeline--dense--right .q-timeline__entry--icon .q-timeline__dot) {
+  left: 8px;
 }
 .bm-chron-ref {
   border: 0;

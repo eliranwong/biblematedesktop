@@ -29,7 +29,7 @@
     </div>
     <div v-else class="row items-center q-gutter-xs q-px-xs q-pb-xs">
       <span class="text-caption text-secondary">{{ store.t('Book Tools') }}</span>
-      <q-btn flat dense no-caps icon="timeline" :label="store.t('Timelines')" @click="openBookTool('Timelines')" />
+      <q-btn flat dense no-caps icon="timeline" :label="store.t('Bible Timelines')" @click="openBookTool('Timelines')" />
       <q-btn flat dense no-caps icon="auto_awesome" :label="store.t('Book Analysis')" @click="openBookTool('Analysis')" />
       <q-btn v-for="section in bookSections" :key="section" flat dense no-caps icon="insights" :label="store.t(section)" @click="openBookTool('Analysis', { query: section })" />
       <q-btn flat dense no-caps icon="library_books" :label="store.t('Chapter Indexes')" @click="openBookTool('ChapterIndex')" />
@@ -127,18 +127,19 @@
             clickable outline color="primary" icon="translate"
             @click="openLemma(word.entry)"
           >
-            {{ word.lexeme || word.entry }} ({{ word.count }})
-            <q-tooltip>{{ word.gloss }}</q-tooltip>
+            {{ word.lexeme || word.entry }} ({{ word.count }})<template v-if="word.gloss"> — {{ word.gloss }}</template>
           </q-chip>
           <div v-if="vocab.rare.length" class="text-caption text-weight-bold q-mt-sm q-mb-xs">{{ store.t(isChapter ? 'Rare-Lemma Words in Chapter (<= 3x in Bible)' : 'Rare-Lemma Words in Book (<= 3x in Bible)') }}</div>
           <q-chip
             v-for="word in vocab.rare"
             :key="'rare-' + word.entry"
-            clickable outline color="deep-orange" icon="translate"
+            clickable
+            :color="word.rare_count === 1 ? 'deep-orange' : 'amber-8'"
+            text-color="white"
+            icon="translate"
             @click="openLemma(word.entry)"
           >
-            {{ word.lexeme || word.entry }} ({{ word.rare_count }})
-            <q-tooltip>{{ word.gloss }}</q-tooltip>
+            {{ word.lexeme || word.entry }} [{{ rarity(word.rare_count) }}]<template v-if="word.gloss"> — {{ word.gloss }}</template>
           </q-chip>
         </q-card-section>
       </q-card>
@@ -167,10 +168,13 @@
           <q-chip
             v-for="word in vocab.translation_rare"
             :key="'trare-' + word.word"
-            clickable outline color="deep-orange" icon="search"
+            clickable
+            :color="word.rare_count === 1 ? 'deep-orange' : 'amber-8'"
+            text-color="white"
+            icon="search"
             @click="searchWord(word.word)"
           >
-            {{ word.word }} ({{ word.rare_count }})
+            {{ word.word }} [{{ rarity(word.rare_count) }}]
             <q-tooltip>{{ wordTip(word) }}</q-tooltip>
           </q-chip>
         </q-card-section>
@@ -404,12 +408,15 @@ function sheetText() {
   }
   if (vocab.value.rare.length) {
     lines.push(`## ${store.t(isChapter.value ? 'Rare-Lemma Words in Chapter (<= 3x in Bible)' : 'Rare-Lemma Words in Book (<= 3x in Bible)')}`)
-    for (const word of vocab.value.rare) lines.push(`- ${word.lexeme || word.entry} (${word.rare_count || 0}x): ${word.gloss || ''}`)
+    for (const word of vocab.value.rare) lines.push(`- ${word.lexeme || word.entry} [${rarity(word.rare_count)}]: ${word.gloss || ''}`)
     lines.push('')
   }
   if (shownTranslation.value.length) {
     lines.push(`## ${store.t(isChapter.value ? 'Key Words in Chapter' : 'Key Words in Book')}`)
-    for (const word of shownTranslation.value) lines.push(`- ${word.word} (${word.count}x)`)
+    for (const word of shownTranslation.value) {
+      const verses = (word.verses || []).join(', ')
+      lines.push(`- ${word.word} (${word.count}x)${verses ? ` [vv. ${verses}]` : ''}`)
+    }
     lines.push('')
   }
   return lines.join('\n')
@@ -445,8 +452,18 @@ async function load() {
   await drawPlaceMap()
 }
 
+function rarity(count?: number) {
+  return count === 1 ? '1x (hapax)' : `${count || 0}x`
+}
+
+function lexiconId(entry: string) {
+  const parts = entry.split(',')
+  if (entry.endsWith(',') && parts.length > 1) return parts[parts.length - 2] || parts[0]
+  return parts[0] || entry
+}
+
 function openLemma(entry: string) {
-  const id = entry.split(',')[0]
+  const id = lexiconId(entry)
   store.openInArea2('Lexicons', { query: id, label: `${store.t('Lexicon')}: ${id}` }, true)
 }
 

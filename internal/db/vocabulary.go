@@ -213,7 +213,7 @@ func fetchTranslationVocabulary(taggedDB, bible, uiLanguage string, book, chapte
 		if chapter <= 0 {
 			ref = fmt.Sprintf("%d:%d", chap, verse)
 		}
-		if !item.seenVerse[ref] && len(item.Verses) < 12 {
+		if !item.seenVerse[ref] {
 			item.seenVerse[ref] = true
 			item.Verses = append(item.Verses, ref)
 		}
@@ -222,7 +222,7 @@ func fetchTranslationVocabulary(taggedDB, bible, uiLanguage string, book, chapte
 			if gloss != "" {
 				label = lexeme + " (" + gloss + ")"
 			}
-			if !item.seenLemma[label] && len(item.Lemmas) < 4 {
+			if !item.seenLemma[label] {
 				item.seenLemma[label] = true
 				item.Lemmas = append(item.Lemmas, label)
 			}

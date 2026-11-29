@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -412,14 +411,22 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 	c.mu.Unlock()
 	defer c.Cancel()
 
-	composed := ComposeAgentPrompt(workspaceDir, id, persona, skill, prompt)
+	// Grok and Claude keep the typed text as the request. Their workspace
+	// guidance goes to --rules and --append-system-prompt. A leading slash
+	// command then stays a slash command. The other CLIs take one prompt.
+	launchPrompt := ComposeAgentPrompt(workspaceDir, id, persona, skill, prompt)
+	rules := ""
+	if id == "grok" || id == "claude" {
+		rules = AgentInstructions(workspaceDir, id, persona, skill)
+		launchPrompt = prompt
+	}
 	promptFile := ""
 	if id == "grok" {
 		f, ferr := os.CreateTemp("", "biblemate-grok-*.txt")
 		if ferr != nil {
 			return ferr
 		}
-		if _, ferr = f.WriteString(composed); ferr != nil {
+		if _, ferr = f.WriteString(launchPrompt); ferr != nil {
 			f.Close()
 			os.Remove(f.Name())
 			return ferr
@@ -428,7 +435,7 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 		promptFile = f.Name()
 		defer os.Remove(promptFile)
 	}
-	args, stdin, err := PlanWorkspaceLaunch(id, workspaceDir, composed, c.session(id), promptFile)
+	args, stdin, err := PlanWorkspaceLaunch(id, workspaceDir, launchPrompt, c.session(id), promptFile, rules)
 	if err != nil {
 		return err
 	}
@@ -462,13 +469,17 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 	}
 
 	onEvent("log", "starting "+id+"\n")
-	var convID atomic.Value
-	convID.Store("")
+	var agyState *agyLiveState
 	if id == "agy" {
-		go watchAgyLive(ctx, func() string {
-			s, _ := convID.Load().(string)
-			return s
-		}, onEvent)
+		resumeID := c.session(id)
+		floor := 0
+		if resumeID != "" {
+			if maxIdx := maxAgyStepIndex(resumeID, agyDataDirs()); maxIdx >= 0 {
+				floor = maxIdx + 1
+			}
+		}
+		agyState = &agyLiveState{resume: resumeID, floor: floor}
+		go watchAgyLive(ctx, agyState, onEvent)
 	}
 	board := &thoughtBoard{text: map[string]string{}, pending: map[string]string{}}
 	emit := func(kind, content string) {
@@ -497,6 +508,7 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 0, 128*1024), 4*1024*1024)
+	sawStream := false
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" {
@@ -513,7 +525,20 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 		}
 		if sid := sessionIDFromEvent(obj); sid != "" {
 			c.rememberSession(id, sid)
-			convID.Store(sid)
+			if agyState != nil {
+				agyState.note(obj)
+			}
+		} else if agyState != nil {
+			agyState.note(obj)
+		}
+		evType, _ := obj["type"].(string)
+		// Partial chunks already built the reply. The later assistant
+		// message repeats that same text, so it is not appended again.
+		if evType == "assistant" && sawStream {
+			continue
+		}
+		if evType == "stream_event" {
+			sawStream = true
 		}
 		parseStreamJSONEvent(obj, emit)
 	}
@@ -602,21 +627,29 @@ func eventText(v any) string {
 	case string:
 		return t
 	case []any:
-		var b strings.Builder
+		var parts []string
 		for _, part := range t {
-			if s, ok := part.(string); ok {
-				b.WriteString(s)
+			if s, ok := part.(string); ok && s != "" {
+				parts = append(parts, s)
 				continue
 			}
-			m, ok := part.(map[string]any)
-			if !ok {
-				continue
-			}
-			if s, ok := m["text"].(string); ok {
-				b.WriteString(s)
+			if text := eventText(part); text != "" {
+				parts = append(parts, text)
 			}
 		}
-		return b.String()
+		return strings.Join(parts, "\n")
+	case map[string]any:
+		for _, key := range []string{"text", "content", "output", "message", "summary"} {
+			if s, ok := t[key].(string); ok && s != "" {
+				return s
+			}
+		}
+		for _, key := range []string{"text", "content", "output", "summary"} {
+			if text := eventText(t[key]); text != "" {
+				return text
+			}
+		}
+		return ""
 	default:
 		return ""
 	}
@@ -693,6 +726,23 @@ func parseStreamJSONEvent(obj map[string]any, onEvent func(kind, content string)
 		return
 	case "end", "turn.completed", "thread.started", "turn.started":
 		onEvent("log", evType+"\n")
+		return
+	case "stream_event":
+		if inner, ok := obj["event"].(map[string]any); ok {
+			parseStreamJSONEvent(inner, onEvent)
+		}
+		return
+	case "content_block_start":
+		if block, ok := obj["content_block"].(map[string]any); ok {
+			if kind, _ := block["type"].(string); kind == "tool_use" {
+				name, _ := block["name"].(string)
+				if name == "" {
+					name = "tool"
+				}
+				onEvent("tool", "Using tool: "+name)
+				onEvent("log", "tool "+name+"\n")
+			}
+		}
 		return
 	}
 
@@ -832,7 +882,10 @@ func parseStreamJSONEvent(obj map[string]any, onEvent func(kind, content string)
 		if text == "" {
 			text = eventText(item["summary"])
 		}
-		phase, _ := item["phase"].(string)
+		phase := stringField(item, "phase", "channel")
+		if phase == "" {
+			phase = stringField(obj, "phase", "channel")
+		}
 		switch it {
 		case "reasoning", "agent_reasoning":
 			if text != "" {
@@ -853,6 +906,26 @@ func parseStreamJSONEvent(obj map[string]any, onEvent func(kind, content string)
 			return
 		}
 		switch it {
+		case "todo_list":
+			var lines []string
+			if items, ok := item["items"].([]any); ok {
+				for _, todo := range items {
+					m, _ := todo.(map[string]any)
+					if m == nil {
+						continue
+					}
+					mark := " "
+					if done, _ := m["completed"].(bool); done {
+						mark = "x"
+					}
+					text, _ := m["text"].(string)
+					lines = append(lines, "- ["+mark+"] "+text)
+				}
+			}
+			if len(lines) > 0 {
+				onEvent("tool", strings.Join(lines, "\n"))
+			}
+			return
 		case "command_execution", "exec_command", "tool_call", "function_call", "mcp_tool_call", "web_search", "file_change", "collab_tool_call":
 			detail := eventText(item["command"])
 			if detail == "" {
@@ -863,6 +936,26 @@ func parseStreamJSONEvent(obj map[string]any, onEvent func(kind, content string)
 			}
 			if detail == "" {
 				detail = toolDetail(item["input"])
+			}
+			if it == "file_change" {
+				if changes, ok := item["changes"].([]any); ok && len(changes) > 0 {
+					var lines []string
+					for _, change := range changes {
+						m, _ := change.(map[string]any)
+						if m == nil {
+							continue
+						}
+						kind, _ := m["kind"].(string)
+						if kind == "" {
+							kind = "update"
+						}
+						path, _ := m["path"].(string)
+						lines = append(lines, kind+": "+path)
+					}
+					if len(lines) > 0 {
+						detail = strings.Join(lines, "\n")
+					}
+				}
 			}
 			if detail == "" {
 				detail = it

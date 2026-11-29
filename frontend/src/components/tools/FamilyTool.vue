@@ -7,8 +7,6 @@
         emit-value
         map-options
         use-input
-        fill-input
-        hide-selected
         input-debounce="150"
         dense
         outlined
@@ -153,10 +151,10 @@ function resolveId() {
 function onFilter(val: string, update: (fn: () => void) => void) {
   update(() => {
     const q = val.trim().toLowerCase()
-    const rows = q
-      ? people.value.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 80)
-      : people.value.slice(0, 80)
-    filtered.value = rows.map((p) => ({ label: p.name, value: p.id }))
+    let rows = q ? people.value.filter((p) => p.name.toLowerCase().includes(q)) : people.value
+    const current = people.value.find((p) => p.id === personId.value)
+    if (current && !rows.some((p) => p.id === current.id)) rows = [current, ...rows]
+    filtered.value = rows.slice(0, 80).map((p) => ({ label: p.name, value: p.id }))
   })
 }
 

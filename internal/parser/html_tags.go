@@ -97,6 +97,22 @@ func revealISVParallels(content string) string {
 	})
 }
 
+// PresentVerseHTML prepares one verse the same way the chapter reader prepares a chapter.
+// A restored mark, a ketiv, a Bible link, and a cross-reference survive in search results,
+// cross-references, collections, audio, and verse-by-verse comparison.
+func PresentVerseHTML(content, bible string) string {
+	if content == "" {
+		return ""
+	}
+	content = OpenBibleSchemeLinks(RevealKetiv(ShowHiddenMarks(KeepWordSpaces(content))))
+	switch bible {
+	case "ORB", "OIB", "OPB", "ODB", "OLB":
+	default:
+		content = NormalizeChapterBreaks(content)
+	}
+	return AddBibleWordTooltips(content, bible)
+}
+
 // AddBibleWordTooltips attaches tooltip-word attributes to tagged words, Strong's numbers, and study notes.
 func AddBibleWordTooltips(content, version string) string {
 	if content == "" {

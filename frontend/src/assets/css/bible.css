@@ -637,6 +637,13 @@ html, body, #app, .q-layout {
   box-shadow: inset 3px 0 0 var(--q-secondary);
 }
 
+.bm-xref-label {
+  flex: 0 0 10rem;
+  text-align: right;
+}
+.bm-xref-count {
+  flex: 0 0 3rem;
+}
 .bm-xref-track {
   height: 14px;
   background: rgba(128, 128, 128, 0.18);

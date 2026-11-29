@@ -128,6 +128,10 @@ func TestParseReadingLineDayOne(t *testing.T) {
 	if got[3].B != 19 || got[3].Ref != "Psalms 1:1-6" {
 		t.Fatalf("psalm = %+v", got[3])
 	}
+	cross := ParseReadingLine("Matthew 5:1-7:29", "eng")
+	if len(cross) != 1 || cross[0].Ref != "Matthew 5:1-7:29" || cross[0].B != 40 || cross[0].C != 5 || cross[0].V != 1 {
+		t.Fatalf("cross chapter = %+v", cross)
+	}
 	zh := ParseReadingLine("Genesis 1", "tc")
 	if len(zh) != 1 || zh[0].Ref == "Genesis 1" || zh[0].B != 1 {
 		t.Fatalf("traditional label = %+v", zh)

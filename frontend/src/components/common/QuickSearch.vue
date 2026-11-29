@@ -62,7 +62,9 @@ const toolTitles: Record<string, string> = {
   timelines: 'Timelines',
   xrefs: 'Xrefs',
   promises: 'Promises',
+  promises_: 'Promises',
   parallels: 'Parallels',
+  parallels_: 'Parallels',
   topics: 'Topics',
   characters: 'Characters',
   locations: 'Locations',
@@ -159,12 +161,14 @@ async function run() {
     }
     const tool = toolTitles[key]
     if (tool) {
-      const refs = key === 'parousia_zh' ? [] : await findRefs(rest)
-      const query = key === 'parousia_zh' ? 'zh' : rest
+      const outline = key === 'promises_' || key === 'parallels_'
+      const refs = outline || key === 'parousia_zh' ? [] : await findRefs(rest)
+      const query = outline ? '' : key === 'parousia_zh' ? 'zh' : rest
+      const outlineLabel = key === 'promises_' ? 'Bible Promises' : 'Bible Parallels'
       store.openInArea2(tool, {
         query,
         ...(refs[0] ? refs[0] : {}),
-        label: rest && key !== 'parousia_zh' ? `${head}: ${rest.slice(0, 28)}` : store.t(tool),
+        label: outline ? store.t(outlineLabel) : rest && key !== 'parousia_zh' ? `${head}: ${rest.slice(0, 28)}` : store.t(tool),
       }, true)
       text.value = ''
       return

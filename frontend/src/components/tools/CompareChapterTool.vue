@@ -4,13 +4,16 @@
       <q-btn flat dense round icon="chevron_left" size="sm" :title="store.t('Prev Chapter')" @click="shiftChapter(-1)" />
       <q-select
         :model-value="tab.b"
-        :options="bookOptions"
+        :options="filteredBooks"
         emit-value
         map-options
+        use-input
+        input-debounce="0"
         dense
         outlined
         options-dense
         style="min-width: 120px"
+        @filter="filterBooks"
         @update:model-value="goBook"
       />
       <q-select
@@ -25,15 +28,24 @@
       <q-btn flat dense round icon="chevron_right" size="sm" :title="store.t('Next Chapter')" @click="shiftChapter(1)" />
       <q-select
         v-model="selectedBibles"
-        :options="bibleOptions"
+        :options="filteredBibles"
         multiple
         use-chips
+        emit-value
+        map-options
+        use-input
+        input-debounce="0"
         dense
         outlined
         options-dense
         style="min-width: 220px; max-width: 480px"
+        @filter="filterBibles"
         @update:model-value="onBibles"
-      />
+      >
+        <template #selected-item="scope">
+          <q-chip removable dense :tabindex="scope.tabindex" @remove="scope.removeAtIndex(scope.index)">{{ scope.opt }}</q-chip>
+        </template>
+      </q-select>
       <q-toggle v-model="verseByVerse" dense :label="store.t('Verse-by-Verse')" @update:model-value="onMode" />
       <q-toggle v-if="verseByVerse" v-model="showDiff" dense :label="store.t('Diff')" @update:model-value="persist" />
       <q-space />
@@ -42,7 +54,7 @@
       <q-btn flat dense no-caps icon="table_chart" :label="store.t('Export Table')" @click="exportAs('xlsx')" />
     </div>
 
-    <q-scroll-area class="col">
+    <div class="col bm-compare-scroll">
       <div ref="compareRoot">
       <div v-if="!selectedBibles.length" class="text-grey text-center q-pa-xl">{{ store.t('Choose at least one translation.') }}</div>
 
@@ -50,7 +62,7 @@
         <div v-if="showDiff" class="text-caption text-grey q-mb-xs">
           {{ store.t('Highlight Differences') }}: {{ selectedBibles[0] }}
         </div>
-        <table class="bm-compare">
+        <table class="bm-compare" :style="{ minWidth: `max(100%, ${48 + selectedBibles.length * 240}px)` }">
           <thead>
             <tr>
               <th class="num">#</th>
@@ -78,7 +90,7 @@
         <q-btn outline no-caps icon-right="chevron_right" :label="store.t('Next Chapter')" @click="shiftChapter(1)" />
       </div>
       </div>
-    </q-scroll-area>
+    </div>
   </div>
 </template>
 
@@ -87,7 +99,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { chapterComparisonBibles, originalBibleOrder } from '../../utils/bibleOptions'
+import { chapterComparisonBibles, labeledBibleOptions, originalBibleOrder } from '../../utils/bibleOptions'
 import { wordDiff } from '../../utils/wordDiff'
 
 const props = defineProps<{ tab: TabItem }>()
@@ -95,6 +107,15 @@ const store = useAppStore()
 const $q = useQuasar()
 
 const bibleOptions = computed(() => (store.resources.bibles || []).filter((b) => !originalBibleOrder.includes(b)))
+const filteredBibles = ref<{ label: string; value: string }[]>([])
+function filterBibles(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    filteredBibles.value = labeledBibleOptions(bibleOptions.value, store.resources.bible_names, val)
+  })
+}
+watch(bibleOptions, (codes) => {
+  filteredBibles.value = labeledBibleOptions(codes, store.resources.bible_names)
+}, { immediate: true })
 
 function usable(list: string[]) {
   const allowed = new Set(bibleOptions.value)
@@ -222,6 +243,16 @@ const chapterIds = ref<number[]>([])
 const bookOptions = computed(() =>
   bookIds.value.map((id) => ({ label: store.bookName(id) || `Book ${id}`, value: id }))
 )
+const filteredBooks = ref<{ label: string; value: number }[]>([])
+function filterBooks(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    const q = val.trim().toLowerCase()
+    filteredBooks.value = q ? bookOptions.value.filter((book) => book.label.toLowerCase().includes(q)) : bookOptions.value
+  })
+}
+watch(bookOptions, (books) => {
+  filteredBooks.value = books
+}, { immediate: true })
 const chapterOptions = computed(() => (chapterIds.value.length ? chapterIds.value : [1]))
 
 async function loadOutline() {
@@ -300,28 +331,74 @@ function openVerse(v: number) {
   store.openInArea1(store.currentBible, props.tab.b, props.tab.c, v)
 }
 
-function exportRows() {
-  if (verseByVerse.value) {
-    const headers = ['Verse', ...selectedBibles.value]
-    const rows = verseNumbers.value.map((v) => [
-      String(v),
-      ...selectedBibles.value.map((b) => plain(verseMap.value[b]?.[v] || '')),
-    ])
-    return { headers, rows, body: rows.map((r) => r.join('\t')).join('\n') }
-  }
-  const headers = ['Bible', 'Chapter']
-  const rows = selectedBibles.value.map((b) => [b, plain(chapterHtml.value[b] || '')])
-  const body = selectedBibles.value.map((b) => `${b}\n${plain(chapterHtml.value[b] || '')}`).join('\n\n')
-  return { headers, rows, body }
+function cleanCell(html: string) {
+  return plain(html)
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+async function mapsForExport() {
+  if (verseByVerse.value && Object.keys(verseMap.value).length) return verseMap.value
+  const out: Record<string, Record<number, string>> = {}
+  await Promise.all(
+    selectedBibles.value.map(async (bible) => {
+      const rows = (await callGo<{ v: number; text: string }[]>('GetBibleChapterVerses', bible, props.tab.b, props.tab.c)) || []
+      const m: Record<number, string> = {}
+      for (const row of rows) m[row.v] = row.text
+      out[bible] = m
+    })
+  )
+  return out
+}
+
+function markdownTable(headers: string[], rows: string[][]) {
+  const esc = (cell: string) => cell.replace(/\|/g, '\\|')
+  const head = `| ${headers.map(esc).join(' | ')} |`
+  const rule = `| ${headers.map(() => '---').join(' | ')} |`
+  const body = rows.map((row) => `| ${row.map(esc).join(' | ')} |`)
+  return [head, rule, ...body].join('\n')
 }
 
 async function exportAs(fmt: 'txt' | 'docx' | 'xlsx') {
+  if (!selectedBibles.value.length) {
+    $q.notify({ message: store.t('Nothing to export'), type: 'warning' })
+    return
+  }
+  const maps = await mapsForExport()
+  const numbers = [...new Set(selectedBibles.value.flatMap((bible) => Object.keys(maps[bible] || {}).map(Number)))].sort((a, b) => a - b)
+  const title = `${store.bookName(props.tab.b, true)} ${props.tab.c}`
   const name = `Compare_${store.bookName(props.tab.b)}_${props.tab.c}`
-  const { headers, rows, body } = exportRows()
-  const saved =
-    fmt === 'xlsx'
-      ? await callGo<string>('ExportXLSX', name, headers, rows, 'Compare')
-      : await callGo<string>(fmt === 'docx' ? 'ExportDOCX' : 'ExportTXT', name, body)
+  let saved = ''
+  if (fmt === 'txt') {
+    const sections = [`# ${title}`]
+    for (const bible of selectedBibles.value) {
+      const lines = numbers.map((v) => `[${v}] ${cleanCell(maps[bible]?.[v] || '')}`)
+      sections.push(`## ${bible}`, lines.join('\n'))
+    }
+    saved = (await callGo<string>('ExportTXT', name, sections.join('\n\n'))) || ''
+  } else if (fmt === 'xlsx' && !verseByVerse.value) {
+    const headers = [...selectedBibles.value]
+    const row = selectedBibles.value.map((bible) => numbers.map((v) => `[${v}] ${cleanCell(maps[bible]?.[v] || '')}`).join('\n'))
+    saved = (await callGo<string>('ExportXLSX', name, headers, [row], title)) || ''
+  } else if (fmt === 'xlsx') {
+    const headers = ['#', ...selectedBibles.value]
+    const rows = numbers.map((v) => [String(v), ...selectedBibles.value.map((bible) => cleanCell(maps[bible]?.[v] || ''))])
+    saved = (await callGo<string>('ExportXLSX', name, headers, rows, title)) || ''
+  } else if (!verseByVerse.value) {
+    const cells = selectedBibles.value.map((bible) => numbers.map((v) => `**${v}** ${cleanCell(maps[bible]?.[v] || '')}`).join(' '))
+    const body = `# ${title}\n\n${markdownTable(selectedBibles.value, [cells])}`
+    saved = (await callGo<string>('ExportDOCX', name, body)) || ''
+  } else {
+    const rows = numbers.map((v) => [String(v), ...selectedBibles.value.map((bible) => cleanCell(maps[bible]?.[v] || ''))])
+    const body = `# ${title}\n\n${markdownTable(['#', ...selectedBibles.value], rows)}`
+    saved = (await callGo<string>('ExportDOCX', name, body)) || ''
+  }
   if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 
@@ -344,15 +421,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.bm-compare-wrap {
+.bm-compare-scroll {
   overflow: auto;
+  min-height: 0;
 }
 .bm-compare {
   border-collapse: separate;
   border-spacing: 0;
-  table-layout: fixed;
   width: 100%;
-  min-width: 100%;
+  table-layout: fixed;
 }
 .bm-compare th,
 .bm-compare td {
@@ -365,13 +442,12 @@ onMounted(() => {
 .bm-compare th {
   position: sticky;
   top: 0;
-  background: #fafafa;
+  background: #f3f4f6;
   z-index: 2;
   font-weight: 600;
 }
 .bm-compare .version {
   min-width: 240px;
-  width: 240px;
 }
 .bm-compare .num {
   width: 48px;
@@ -381,7 +457,7 @@ onMounted(() => {
   font-weight: 600;
   position: sticky;
   left: 0;
-  background: #fafafa;
+  background: #f3f4f6;
   cursor: pointer;
   z-index: 1;
 }
@@ -393,7 +469,10 @@ onMounted(() => {
 }
 :global(.body--dark) .bm-compare th,
 :global(.body--dark) .bm-compare .num {
-  background: #1d1d1d;
+  background: #1f2937;
+}
+:global(.body--dark) .bm-compare td.version {
+  background: #111827;
 }
 :global(.body--dark) .bm-compare tbody tr.verse-row:hover td.version {
   background: rgba(255, 255, 255, 0.04);

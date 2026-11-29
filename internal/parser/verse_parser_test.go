@@ -314,6 +314,10 @@ func TestCommentaryTargets(t *testing.T) {
 	if len(verses) != 4 || verses[0] != [3]int{43, 3, 16} || verses[3] != [3]int{45, 5, 8} {
 		t.Fatalf("verses: %+v", verses)
 	}
+	psalm := p.CommentaryTargets("Psalm 119:1-176")
+	if len(psalm) != 176 || psalm[0] != [3]int{19, 119, 1} || psalm[175] != [3]int{19, 119, 176} {
+		t.Fatalf("psalm 119 = %d %+v", len(psalm), psalm)
+	}
 }
 
 func TestScrollMapperAbbreviations(t *testing.T) {

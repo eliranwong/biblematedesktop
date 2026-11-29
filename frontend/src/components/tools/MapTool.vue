@@ -26,8 +26,6 @@
         emit-value
         map-options
         use-input
-        fill-input
-        hide-selected
         input-debounce="0"
         dense
         outlined
@@ -42,8 +40,6 @@
         emit-value
         map-options
         use-input
-        fill-input
-        hide-selected
         input-debounce="0"
         dense
         outlined
@@ -63,7 +59,7 @@
           <q-item-label caption>{{ p.id }} · {{ p.lat.toFixed(3) }}, {{ p.lng.toFixed(3) }}</q-item-label>
         </q-item-section>
         <q-item-section side>
-          <q-btn flat dense no-caps :label="store.t('Article')" @click.stop="openArticle(p.id)" />
+          <q-btn flat dense no-caps :label="store.t('Article')" @click.stop="openArticle(p)" />
         </q-item-section>
       </q-item>
     </q-virtual-scroll>
@@ -228,7 +224,7 @@ function draw() {
   for (const p of places.value) {
     const marker = L.marker([p.lat, p.lng], { icon })
     marker.bindTooltip(p.name)
-    marker.on('click', () => openArticle(p.id))
+    marker.on('click', () => openArticle(p))
     marker.addTo(layer)
   }
   const from = places.value.find((p) => p.id === fromId.value)
@@ -259,8 +255,10 @@ function focus(p: Place) {
   else if (fromId.value !== p.id) toId.value = p.id
 }
 
-function openArticle(id: string) {
-  store.openInArea2('Locations', { query: id, label: id }, true)
+function openArticle(place: Place | string) {
+  const id = typeof place === 'string' ? place : place.id
+  const name = typeof place === 'string' ? (placeById(place)?.name || place) : (place.name || place.id)
+  store.openInArea2('Locations', { query: id, label: name }, true)
 }
 
 onMounted(async () => {
@@ -291,6 +289,8 @@ watch(() => props.tab.query, (q) => {
   }
 })
 watch([fromId, toId], () => {
+  fromOptions.value = catalogOptions('', fromId.value)
+  toOptions.value = catalogOptions('', toId.value)
   ensureOnMap(fromId.value)
   ensureOnMap(toId.value)
   draw()

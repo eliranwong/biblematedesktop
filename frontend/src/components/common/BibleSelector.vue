@@ -10,8 +10,6 @@
       outlined
       options-dense
       use-input
-      fill-input
-      hide-selected
       input-debounce="0"
       emit-value
       map-options
@@ -46,20 +44,26 @@
     />
     <q-select
       v-model="localChapter"
-      :options="chapterOptions"
+      :options="filteredChapters"
+      use-input
+      input-debounce="0"
       dense
       outlined
       options-dense
       style="min-width: 72px"
+      @filter="filterChapters"
       @update:model-value="onChapterChange"
     />
     <q-select
       v-model="localVerse"
-      :options="verseOptions"
+      :options="filteredVerses"
+      use-input
+      input-debounce="0"
       dense
       outlined
       options-dense
       style="min-width: 72px"
+      @filter="filterVerses"
       @update:model-value="onVerseChange"
     />
     <q-btn flat dense round icon="chevron_right" size="sm" @click="nextChapter" :title="store.t('Next Chapter')" />
@@ -152,6 +156,28 @@ function staticVerses(book: number, chapter: number) {
 
 const chapterOptions = computed(() => (chapterIds.value.length ? chapterIds.value : staticChapters(localBook.value)))
 const verseOptions = computed(() => (verseIds.value.length ? verseIds.value : staticVerses(localBook.value, localChapter.value)))
+const filteredChapters = ref<number[]>([])
+const filteredVerses = ref<number[]>([])
+function filterNumberList(all: number[], val: string) {
+  const q = val.trim()
+  return q ? all.filter((n) => String(n).startsWith(q)) : all
+}
+function filterChapters(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    filteredChapters.value = filterNumberList(chapterOptions.value, val)
+  })
+}
+function filterVerses(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    filteredVerses.value = filterNumberList(verseOptions.value, val)
+  })
+}
+watch(chapterOptions, (opts) => {
+  filteredChapters.value = opts
+}, { immediate: true })
+watch(verseOptions, (opts) => {
+  filteredVerses.value = opts
+}, { immediate: true })
 
 let outlineToken = 0
 

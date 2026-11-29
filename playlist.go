@@ -12,6 +12,7 @@ import (
 func splitPlaylist(raw string) []string {
 	raw = strings.ReplaceAll(raw, "\r\n", "\n")
 	raw = strings.ReplaceAll(raw, "\r", "\n")
+	raw = strings.ReplaceAll(raw, "\t", "\n")
 	var out []string
 	for _, line := range strings.Split(raw, "\n") {
 		line = strings.TrimSpace(line)
@@ -21,6 +22,86 @@ func splitPlaylist(raw string) []string {
 		out = append(out, filepath.Base(line))
 	}
 	return out
+}
+
+func isAudioName(name string) bool {
+	lower := strings.ToLower(name)
+	return strings.HasSuffix(lower, ".mp3") || strings.HasSuffix(lower, ".m4a") || strings.HasSuffix(lower, ".wav")
+}
+
+// resolvePlaylistFiles keeps playlist order, substitutes a file that is on disk
+// when the listed name is missing, and appends a chapter the playlist left out.
+// A second recording of a chapter already in the list, such as a revised Daniel file, stays out.
+func resolvePlaylistFiles(listed, onDisk []string) []string {
+	have := map[string]struct{}{}
+	byVerse := map[int][]string{}
+	for _, name := range onDisk {
+		if !isAudioName(name) {
+			continue
+		}
+		have[name] = struct{}{}
+		verse, _ := parsePodcastFile(name)
+		byVerse[verse] = append(byVerse[verse], name)
+	}
+	for verse, names := range byVerse {
+		sort.Slice(names, func(i, j int) bool {
+			return names[i] < names[j]
+		})
+		byVerse[verse] = names
+	}
+	used := map[string]struct{}{}
+	covered := map[int]struct{}{}
+	var out []string
+	for _, name := range listed {
+		base := filepath.Base(name)
+		pick := ""
+		if _, ok := have[base]; ok {
+			pick = base
+		} else {
+			verse, _ := parsePodcastFile(base)
+			for _, cand := range byVerse[verse] {
+				if _, taken := used[cand]; !taken {
+					pick = cand
+					break
+				}
+			}
+		}
+		if pick == "" {
+			continue
+		}
+		if _, taken := used[pick]; taken {
+			continue
+		}
+		used[pick] = struct{}{}
+		verse, _ := parsePodcastFile(pick)
+		covered[verse] = struct{}{}
+		out = append(out, pick)
+	}
+	var extra []string
+	for _, name := range onDisk {
+		if !isAudioName(name) {
+			continue
+		}
+		if _, taken := used[name]; taken {
+			continue
+		}
+		verse, _ := parsePodcastFile(name)
+		if _, ok := covered[verse]; ok {
+			continue
+		}
+		extra = append(extra, name)
+		covered[verse] = struct{}{}
+		used[name] = struct{}{}
+	}
+	sort.Slice(extra, func(i, j int) bool {
+		vi, _ := parsePodcastFile(extra[i])
+		vj, _ := parsePodcastFile(extra[j])
+		if vi != vj {
+			return vi < vj
+		}
+		return extra[i] < extra[j]
+	})
+	return append(out, extra...)
 }
 
 var podcastFileRe = regexp.MustCompile(`^.*?_([0-9]+)[_-](.*)\.[^.]+$`)

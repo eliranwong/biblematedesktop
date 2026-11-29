@@ -109,7 +109,7 @@ const searchTools = [
   { id: 'Names', label: 'Names', icon: 'badge' },
   { id: 'Maps', label: 'Maps', icon: 'map' },
   { id: 'Locations', label: 'Locations', icon: 'place' },
-  { id: 'Dictionaries', label: 'Dictionaries', icon: 'menu_book' },
+  { id: 'Dictionaries', label: 'Dictionaries', icon: 'import_contacts' },
   { id: 'Encyclopedias', label: 'Encyclopedia', icon: 'school' },
   { id: 'Lexicons', label: 'Lexicons', icon: 'translate' },
 ]

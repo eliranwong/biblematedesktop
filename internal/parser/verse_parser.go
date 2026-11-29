@@ -507,14 +507,30 @@ func (p *VerseParser) CommentaryTargets(query string) [][3]int {
 			continue
 		}
 		expanded := p.ExpandRefs(refs)
-		if len(expanded) > 60 {
-			expanded = expanded[:60]
+		// One chapter, such as Psalm 119, keeps every verse. A range that
+		// crosses chapters stops after 250 so a request for the whole Bible
+		// does not load every commentary.
+		if len(expanded) > 250 && spansChapters(expanded) {
+			expanded = expanded[:250]
 		}
 		for _, r := range expanded {
 			add(r[0], r[1], r[2])
 		}
 	}
 	return out
+}
+
+func spansChapters(refs [][3]int) bool {
+	if len(refs) == 0 {
+		return false
+	}
+	b, c := refs[0][0], refs[0][1]
+	for _, ref := range refs[1:] {
+		if ref[0] != b || ref[1] != c {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *VerseParser) ExpandRefs(refs []VerseRef) [][3]int {

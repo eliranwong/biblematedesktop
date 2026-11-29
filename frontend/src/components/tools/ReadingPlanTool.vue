@@ -4,7 +4,19 @@
       <div class="text-subtitle2">{{ store.t('Bible Reading Plan') }}</div>
       <q-space />
       <q-btn flat dense round icon="chevron_left" :disable="day <= 1" :title="store.t('Previous Day')" @click="setDay(day - 1)" />
-      <q-select v-model="day" :options="dayOptions" emit-value map-options dense outlined style="width: 120px" />
+      <q-select
+        v-model="day"
+        :options="filteredDays"
+        emit-value
+        map-options
+        use-input
+        input-debounce="0"
+        dense
+        outlined
+        options-dense
+        style="width: 120px"
+        @filter="filterDays"
+      />
       <q-btn flat dense round icon="chevron_right" :disable="day >= 365" :title="store.t('Next Day')" @click="setDay(day + 1)" />
       <q-btn flat dense no-caps icon="today" :label="store.t('Today')" @click="setDay(today)" />
       <q-btn flat dense no-caps icon="fast_forward" :label="store.t('Next Unread')" @click="jumpUnread" />
@@ -91,6 +103,18 @@ const passages = ref<Passage[]>([])
 const dayOptions = computed(() =>
   Array.from({ length: 365 }, (_, i) => ({ label: `${store.t('Day')} ${i + 1}`, value: i + 1 })),
 )
+const filteredDays = ref<{ label: string; value: number }[]>([])
+function filterDays(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    const q = val.trim().toLowerCase()
+    filteredDays.value = q
+      ? dayOptions.value.filter((opt) => opt.label.toLowerCase().includes(q) || String(opt.value).startsWith(q))
+      : dayOptions.value
+  })
+}
+watch(dayOptions, (opts) => {
+  filteredDays.value = opts
+}, { immediate: true })
 
 const completed = computed(() => new Set<number>((store.settings.reading_plan_completed || []).map(Number)))
 const doneCount = computed(() => completed.value.size)

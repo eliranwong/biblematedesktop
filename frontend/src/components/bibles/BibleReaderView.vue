@@ -172,23 +172,49 @@ const loadedChapter = ref('')
 const bookHasNote = ref(false)
 const chapterHasNote = ref(false)
 const hasStudyArticle = ref(false)
+let chapterLoad = 0
+
+function chapterKeyNow() {
+  const bible = props.tab.bible || store.settings.primary_bible || 'NET'
+  return `${bible}:${props.tab.b}:${props.tab.c}`
+}
+
+function chapterScroller() {
+  return document.querySelector(`.${props.tab.id}_scroll .q-scrollarea__container`) as HTMLElement | null
+}
+
+async function afterPaint() {
+  await nextTick()
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+}
 
 async function loadChapter() {
+  const gen = ++chapterLoad
   const bible = props.tab.bible || store.settings.primary_bible || 'NET'
   const chapterKey = `${bible}:${props.tab.b}:${props.tab.c}`
   const chapterChanged = loadedChapter.value !== chapterKey
+  const verseAtStart = props.tab.v
+  const keptTop = !chapterChanged ? (chapterScroller()?.scrollTop || 0) : 0
+  const html = await callGo<string>('GetBibleChapterHTML', bible, props.tab.b, props.tab.c)
+  if (gen !== chapterLoad) return
   loadedChapter.value = chapterKey
-  htmlContent.value = await callGo<string>('GetBibleChapterHTML', bible, props.tab.b, props.tab.c)
+  htmlContent.value = html || ''
   const noted = (await callGo<string[]>('GetChapterNotesVerses', props.tab.b, props.tab.c)) || []
+  if (gen !== chapterLoad) return
   chapterHasNote.value = noted.includes('0')
   bookHasNote.value = await callGo<boolean>('HasBookNote', props.tab.b)
+  if (gen !== chapterLoad) return
   hasStudyArticle.value = await callGo<boolean>('HasStudyArticle', bible, props.tab.b)
-  await nextTick()
-  if (chapterChanged && props.tab.v > 1) {
+  if (gen !== chapterLoad) return
+  await afterPaint()
+  if (gen !== chapterLoad) return
+  const root = chapterScroller()
+  if (!chapterChanged && props.tab.v === verseAtStart) {
+    if (root) root.scrollTop = keptTop
+  } else if (props.tab.v > 1) {
     scrollPaneTo(props.tab.v)
-  } else if (chapterChanged) {
-    const root = document.querySelector(`.${props.tab.id}_scroll .q-scrollarea__container`) as HTMLElement | null
-    if (root) root.scrollTop = 0
+  } else if (root) {
+    root.scrollTop = 0
   }
   setupSyncScrollForActiveTabs()
 }
@@ -216,13 +242,25 @@ function paneChapter() {
 }
 
 function scrollPaneTo(v: number) {
-  scrollToVerse(`v${props.tab.b}.${props.tab.c}.${v}`, paneChapter())
+  const root = paneChapter()
+  const id = `v${props.tab.b}.${props.tab.c}.${v}`
+  const el = root?.querySelector(`[id="${id}"]`) as HTMLElement | null
+  const scroller = chapterScroller()
+  if (el && scroller) {
+    const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+    scroller.scrollTop = Math.max(0, top - 8)
+    el.classList.add('verse-flash')
+    window.setTimeout(() => el.classList.remove('verse-flash'), 1800)
+    return
+  }
+  scrollToVerse(id, root)
 }
 
 watch(
   () => props.tab.v,
   (v) => {
     if (!htmlContent.value || !v) return
+    if (loadedChapter.value !== chapterKeyNow()) return
     scrollPaneTo(v)
   },
 )

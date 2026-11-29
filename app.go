@@ -269,8 +269,19 @@ func (a *App) GetBibleChapterVerses(bible string, b, c int) []db.VerseRow {
 		return nil
 	}
 	verses, _ := db.GetBibleChapterVerses(dbPath, b, c)
+	s := a.cfg.GetSettings()
+	noted := map[string]bool{}
+	if s.Notes && a.notes != nil {
+		for _, verse := range a.notes.GetChapterNotesVerses(b, c) {
+			noted[verse] = true
+		}
+	}
 	for i := range verses {
-		verses[i].Text = parser.AddBibleWordTooltips(verses[i].Text, bible)
+		text := parser.PresentVerseHTML(verses[i].Text, bible)
+		if noted[fmt.Sprint(verses[i].Verse)] {
+			text += fmt.Sprintf(` <ref class="bm-note-mark" onclick="note(%d,%d,%d)">📝</ref>`, b, c, verses[i].Verse)
+		}
+		verses[i].Text = text
 	}
 	return verses
 }
@@ -382,11 +393,7 @@ func (a *App) searchBible(query string, bibles []string, bookFilter []int, mode 
 	if mode == 3 {
 		queryVector, _ = db.EmbedQuery(query)
 	}
-	res := db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, limit, s.UiLanguage, true, filepath.Join(a.cfg.DataDir, "vectors", "bible.db"), queryVector)
-	for i := range res.Results {
-		res.Results[i].Content = parser.AddBibleWordTooltips(res.Results[i].Content, res.Results[i].Bible)
-	}
-	return res
+	return db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, limit, s.UiLanguage, true, filepath.Join(a.cfg.DataDir, "vectors", "bible.db"), queryVector)
 }
 
 // versesFromAllRefs loads verse text up to the display limit and counts every match.
@@ -520,12 +527,13 @@ func (a *App) xrefQuery(bible string, b, c, v int, query string, all bool) map[s
 	}
 	joined := strings.Join(pieces, "; ")
 	expanded := p.ExtractExhaustiveReferences(joined)
-	bookCounts := map[int]int{}
-	chapterCounts := map[string]int{}
-	for _, r := range expanded {
-		bookCounts[r[0]]++
-		chapterCounts[fmt.Sprintf("%d:%d", r[0], r[1])]++
+	var groups [][][3]int
+	for _, piece := range pieces {
+		if refs := p.ExtractExhaustiveReferences(piece); len(refs) > 0 {
+			groups = append(groups, refs)
+		}
 	}
+	bookCounts, chapterCounts := db.XrefChartCounts(groups)
 	limit := s.VersesLimit
 	if limit <= 0 {
 		limit = 2000
@@ -628,16 +636,26 @@ func (a *App) SearchLexiconTopics(lexicon, query string) []db.LexiconHit {
 	return db.SearchLexiconTopics(p, query, 40)
 }
 
-func (a *App) GetCollectionList(table, query string) []db.CollectionEntry {
+// CollectionSearch is a topic list. Similar is true when none of the titles matched
+// and the rows were chosen by meaning, so the page can ask which one to open.
+type CollectionSearch struct {
+	Entries []db.CollectionEntry `json:"entries"`
+	Similar bool                 `json:"similar"`
+}
+
+func (a *App) GetCollectionList(table, query string) CollectionSearch {
 	collDB := filepath.Join(a.cfg.DataDir, "collections3.sqlite")
 	list := db.FetchCollectionList(collDB, table, query)
+	if list == nil {
+		list = []db.CollectionEntry{}
+	}
 	if len(list) > 0 || strings.TrimSpace(query) == "" {
-		return list
+		return CollectionSearch{Entries: list}
 	}
 	table = db.SafeCollectionTable(table)
 	vec, err := db.EmbedQuery(query)
 	if err != nil || table == "" {
-		return list
+		return CollectionSearch{Entries: list}
 	}
 	top := a.cfg.GetSettings().TopSimilarEntries
 	if top <= 0 {
@@ -648,7 +666,11 @@ func (a *App) GetCollectionList(table, query string) []db.CollectionEntry {
 	for _, hit := range hits {
 		keys = append(keys, hit.Path)
 	}
-	return db.FetchCollectionByKeys(collDB, table, keys)
+	found := db.FetchCollectionByKeys(collDB, table, keys)
+	if found == nil {
+		found = []db.CollectionEntry{}
+	}
+	return CollectionSearch{Entries: found, Similar: len(found) > 0}
 }
 
 func (a *App) ListCollectionTopics(table, query string) []db.CollectionTopic {
@@ -708,27 +730,41 @@ func (a *App) SearchDictionary(query string) []string {
 	return db.SearchDataEntries(filepath.Join(a.cfg.DataDir, "data", "dictionary.data"), "Dictionary", query, 150)
 }
 
-func (a *App) studyTitleOrSimilar(dbPath, table, query string, limit int) []db.StudyHit {
+// StudySearch is a title list. Similar is true when no title matched and the
+// hits were ranked by meaning.
+type StudySearch struct {
+	Hits    []db.StudyHit `json:"hits"`
+	Similar bool          `json:"similar"`
+}
+
+func (a *App) studyTitleOrSimilar(dbPath, table, query string, limit int) StudySearch {
 	hits := db.SearchStudyTitles(dbPath, table, query, limit)
+	if hits == nil {
+		hits = []db.StudyHit{}
+	}
 	if len(hits) > 0 || strings.TrimSpace(query) == "" {
-		return hits
+		return StudySearch{Hits: hits}
 	}
 	vec, err := db.EmbedQuery(query)
 	if err != nil {
-		return nil
+		return StudySearch{Hits: hits}
 	}
 	top := a.cfg.GetSettings().TopSimilarEntries
 	if top <= 0 {
 		top = 5
 	}
-	return db.SearchStudySimilar(dbPath, table, vec, top)
+	similar := db.SearchStudySimilar(dbPath, table, vec, top)
+	if similar == nil {
+		similar = []db.StudyHit{}
+	}
+	return StudySearch{Hits: similar, Similar: len(similar) > 0}
 }
 
 func (a *App) ListDictionaryTitles(offset, limit int) []db.StudyHit {
 	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", "dictionary.db"), "Dictionary", offset, limit)
 }
 
-func (a *App) SearchDictionaryTitles(query string) []db.StudyHit {
+func (a *App) SearchDictionaryTitles(query string) StudySearch {
 	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "dictionary.db"), "Dictionary", query, 40)
 }
 
@@ -736,16 +772,16 @@ func (a *App) ListEncyclopediaTitles(table string, offset, limit int) []db.Study
 	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", "encyclopedia.db"), table, offset, limit)
 }
 
-func (a *App) SearchEncyclopediaTitles(table, query string) []db.StudyHit {
+func (a *App) SearchEncyclopediaTitles(table, query string) StudySearch {
 	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "encyclopedia.db"), table, query, 40)
 }
 
-func (a *App) SearchEXLBTitles(kind, query string) []db.StudyHit {
+func (a *App) SearchEXLBTitles(kind, query string) StudySearch {
 	kind = strings.ToLower(strings.TrimSpace(kind))
 	switch kind {
 	case "exlbt", "exlbp", "exlbl":
 	default:
-		return nil
+		return StudySearch{Hits: []db.StudyHit{}}
 	}
 	lang := a.cfg.GetSettings().UiLanguage
 	table := kind
@@ -1269,7 +1305,7 @@ func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
 	if biblePath := a.cfg.GetBiblePath(version, a.cfg.IsCustomAuthorized()); biblePath != "" {
 		if rows, err := db.GetBibleChapterVerses(biblePath, b, c); err == nil {
 			for _, r := range rows {
-				verseTexts[r.Verse] = parser.AddBibleWordTooltips(r.Text, version)
+				verseTexts[r.Verse] = parser.PresentVerseHTML(r.Text, version)
 			}
 		}
 	}
@@ -1314,15 +1350,18 @@ func (a *App) GetPodcastFilesByBook(b int) []AudioTrack {
 			files = splitPlaylist(string(raw))
 		}
 	}
-	if len(files) == 0 {
-		if entries, err := os.ReadDir(dir); err == nil {
-			for _, e := range entries {
-				lower := strings.ToLower(e.Name())
-				if !e.IsDir() && (strings.HasSuffix(lower, ".mp3") || strings.HasSuffix(lower, ".m4a") || strings.HasSuffix(lower, ".wav")) {
-					files = append(files, e.Name())
-				}
+	var onDisk []string
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() && isAudioName(e.Name()) {
+				onDisk = append(onDisk, e.Name())
 			}
 		}
+	}
+	if len(files) == 0 {
+		files = onDisk
+	} else {
+		files = resolvePlaylistFiles(files, onDisk)
 	}
 	var out []AudioTrack
 	for _, fn := range files {

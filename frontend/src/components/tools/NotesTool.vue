@@ -1,5 +1,5 @@
 <template>
-  <div class="column full-height no-wrap q-pa-sm q-gutter-sm">
+  <div class="column full-height no-wrap q-pa-sm bm-notes">
     <div class="row items-center q-gutter-xs">
       <q-btn v-if="!isNotepad" flat dense no-caps icon="list" :label="`${store.t('Notes')} (${notes.length})`" @click="showIndex = !showIndex" />
       <q-input
@@ -47,18 +47,14 @@
       <input ref="fileInput" type="file" accept=".md,.txt,text/markdown,text/plain" style="display: none" @change="onImport" />
     </div>
 
-    <div class="col relative-position" style="min-height: 0">
-      <q-input
+    <div class="col column no-wrap relative-position bm-note-pane">
+      <textarea
         v-if="!reading"
         v-model="content"
-        type="textarea"
-        outlined
-        class="full-height"
-        input-class="bm-note-input"
-        input-style="height: 100%; min-height: 100%; font-family: inherit; font-size: 1.05rem; line-height: 1.55;"
+        class="bm-note-editor"
         :placeholder="store.t('Start typing your notes here...')"
       />
-      <q-scroll-area v-else class="full-height bordered rounded-borders q-pa-md">
+      <q-scroll-area v-else class="col bordered rounded-borders q-pa-md bm-note-read">
         <div class="bm-study-html" v-html="rendered" />
       </q-scroll-area>
       <div v-if="showIndex && !isNotepad" class="bm-note-index column">
@@ -188,8 +184,8 @@ function noteItem(key: string): NoteItem | null {
   const [b, c, v] = parts
   let label = store.bookName(b, true)
   if (c > 0 && v > 0) label = `${store.bookName(b)} ${c}:${v}`
-  else if (c > 0) label = `${store.bookName(b)} ${c} · chapter`
-  else label = `${label} · book`
+  else if (c > 0) label = `${store.bookName(b)} ${c} · ${store.t('Chapter Note')}`
+  else label = `${label} · ${store.t('Book Note')}`
   return { key, b, c, v, label }
 }
 
@@ -221,22 +217,31 @@ async function load() {
   loaded.value = content.value
 }
 
+function driveText(st?: { message?: string; last_sync?: string } | null) {
+  if (st?.last_sync) {
+    const when = new Date(st.last_sync)
+    if (!Number.isNaN(when.getTime())) return `${store.t('Last sync')} ${when.toLocaleString()}`
+  }
+  const message = st?.message || ''
+  return message ? store.t(message) : store.t('Google Drive')
+}
+
 async function refreshDrive() {
-  const st = await callGo<{ connected: boolean; message: string }>('NotesSyncStatus')
+  const st = await callGo<{ connected: boolean; message: string; last_sync?: string }>('NotesSyncStatus')
   driveConnected.value = !!st?.connected
-  driveMessage.value = st?.message || store.t('Google Drive')
+  driveMessage.value = driveText(st)
 }
 
 async function driveAction() {
   if (driveConnected.value) {
     const report = await callGo<{ error?: string; uploaded: number; downloaded: number; conflicts: number }>('SyncNotesNow')
-    if (report?.error) $q.notify({ message: report.error, type: 'warning' })
+    if (report?.error) $q.notify({ message: store.t(report.error), type: 'warning' })
     else $q.notify({ message: store.t('Notes synced'), type: 'positive', timeout: 1200 })
   } else {
     $q.notify({ message: store.t('Opening Google sign-in'), type: 'info', timeout: 1500 })
-    const st = await callGo<{ message: string; connected: boolean }>('ConnectGoogleDrive')
+    const st = await callGo<{ message: string; connected: boolean; last_sync?: string }>('ConnectGoogleDrive')
     driveConnected.value = !!st?.connected
-    driveMessage.value = st?.message || driveMessage.value
+    driveMessage.value = driveText(st)
     $q.notify({ message: driveMessage.value, type: st?.connected ? 'positive' : 'warning' })
   }
   if (content.value === loaded.value) await load()
@@ -379,6 +384,16 @@ onUnmounted(stopSync)
 </script>
 
 <style scoped>
+.bm-notes {
+  min-height: 0;
+  gap: 8px;
+}
+.bm-note-pane {
+  min-height: 0;
+}
+.bm-note-read {
+  min-height: 0;
+}
 .bm-note-index {
   position: absolute;
   z-index: 2;
@@ -394,11 +409,28 @@ onUnmounted(stopSync)
 :global(body.body--dark) .bm-note-index {
   background: #1d1d1d;
 }
-:deep(.q-field),
-:deep(.q-field__inner),
-:deep(.q-field__control),
-:deep(.q-field__control-container),
-:deep(.bm-note-input) {
-  height: 100%;
+.bm-note-editor {
+  flex: 1 1 0;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  box-sizing: border-box;
+  resize: none;
+  overflow: auto;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  border-radius: 4px;
+  padding: 12px 14px;
+  font-family: inherit;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  background: transparent;
+  color: inherit;
+}
+.bm-note-editor:focus {
+  outline: 2px solid var(--q-primary);
+  outline-offset: -1px;
+}
+.bm-note-editor::placeholder {
+  color: #9ca3af;
 }
 </style>

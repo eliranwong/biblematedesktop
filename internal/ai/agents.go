@@ -22,11 +22,12 @@ type AgentPersona struct {
 	Description string `json:"description"`
 }
 
-// AgentCatalog is the persona and skill lists for one CLI's workspace folder.
+// AgentCatalog is the persona, skill, and slash-command lists for one CLI's workspace folder.
 type AgentCatalog struct {
 	Backend  string         `json:"backend"`
 	Personas []AgentPersona `json:"personas"`
 	Skills   []string       `json:"skills"`
+	Commands []string       `json:"commands"`
 }
 
 // AgentBackends reports the four CLIs, in a stable order. A backend is available
@@ -176,6 +177,7 @@ func LoadAgentCatalog(workspace, backend string) AgentCatalog {
 		Backend:  id,
 		Personas: ParsePersonas(filepath.Join(root, "agents.md")),
 		Skills:   listSkills(filepath.Join(root, "skills")),
+		Commands: listMarkdownCommands(filepath.Join(root, "commands"), filepath.Join(root, "workflows")),
 	}
 }
 
@@ -215,6 +217,40 @@ func ParsePersonas(path string) []AgentPersona {
 	return personas
 }
 
+// listMarkdownCommands reads slash-command names from command and workflow folders.
+// A file named daily-read.md is the command /daily-read.
+func listMarkdownCommands(dirs ...string) []string {
+	seen := map[string]struct{}{}
+	var names []string
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if entry.IsDir() || strings.HasPrefix(name, ".") || !strings.HasSuffix(strings.ToLower(name), ".md") {
+				continue
+			}
+			cmd := strings.TrimSuffix(name, filepath.Ext(name))
+			if cmd == "" {
+				continue
+			}
+			key := strings.ToLower(cmd)
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			names = append(names, cmd)
+		}
+	}
+	sort.Strings(names)
+	if names == nil {
+		names = []string{}
+	}
+	return names
+}
+
 func listSkills(dir string) []string {
 	skills := []string{"Auto"}
 	entries, err := os.ReadDir(dir)
@@ -240,9 +276,10 @@ func personaDescription(path, name string) string {
 	return ""
 }
 
-// ComposeAgentPrompt turns the user's text, plus an optional persona and skill,
-// into the prompt handed to the CLI. Quoted passages stay in the user text.
-func ComposeAgentPrompt(workspace, backend, persona, skill, user string) string {
+// AgentInstructions is the workspace guidance for one turn.
+// Grok receives it as --rules and Claude as an appended system prompt, so the
+// text the user typed stays the request and a leading slash command stays a command.
+func AgentInstructions(workspace, backend, persona, skill string) string {
 	id, err := NormalizeBackend(backend)
 	if err != nil {
 		id = "agy"
@@ -252,26 +289,35 @@ func ComposeAgentPrompt(workspace, backend, persona, skill, user string) string 
 	b.WriteString("You are BibleMate Agents, working in the BibleMate workspace. ")
 	b.WriteString("Follow " + folder + "/agents.md and the skills under " + folder + "/skills/. ")
 	b.WriteString("When a passage is quoted below, treat that quotation as the text the user is looking at. ")
-	b.WriteString("Retrieve any other scripture you cite with the local bible skill instead of quoting it from memory.\n")
+	b.WriteString("Retrieve any other scripture you cite with the local bible skill instead of quoting it from memory.")
 	if persona != "" && !strings.EqualFold(persona, "Auto") {
-		b.WriteString("\nAdopt this persona: " + persona + "\n")
+		b.WriteString("\n\nAdopt this persona: " + persona)
 		if desc := personaDescription(filepath.Join(workspace, folder, "agents.md"), persona); desc != "" {
-			b.WriteString(desc)
 			b.WriteString("\n")
+			b.WriteString(desc)
 		}
 	}
 	if skill != "" && !strings.EqualFold(skill, "Auto") {
-		b.WriteString("\nUse the skill `" + skill + "`. Read `" + folder + "/skills/" + skill + "/SKILL.md` and follow it before you answer.\n")
+		b.WriteString("\n\nUse the skill `" + skill + "`. Read `" + folder + "/skills/" + skill + "/SKILL.md` and follow it before you answer.")
 	}
-	b.WriteString("\n")
-	b.WriteString(user)
 	return b.String()
+}
+
+// ComposeAgentPrompt turns the user's text, plus an optional persona and skill,
+// into the prompt handed to a CLI that takes one blob. Quoted passages stay in the user text.
+func ComposeAgentPrompt(workspace, backend, persona, skill, user string) string {
+	instructions := AgentInstructions(workspace, backend, persona, skill)
+	if strings.TrimSpace(user) == "" {
+		return instructions
+	}
+	return instructions + "\n\n" + user
 }
 
 // PlanWorkspaceLaunch builds the CLI arguments used by the web workspace apps.
 // Grok reads the prompt from promptFile. Codex reads it from stdin.
+// rules is appended for Grok (--rules) and Claude (--append-system-prompt).
 // The returned stdin is empty unless the backend is Codex.
-func PlanWorkspaceLaunch(backend, workspace, prompt, session, promptFile string) (args []string, stdin string, err error) {
+func PlanWorkspaceLaunch(backend, workspace, prompt, session, promptFile, rules string) (args []string, stdin string, err error) {
 	id, err := NormalizeBackend(backend)
 	if err != nil {
 		return nil, "", err
@@ -284,6 +330,10 @@ func PlanWorkspaceLaunch(backend, workspace, prompt, session, promptFile string)
 			"--output-format", "stream-json",
 			"--include-partial-messages",
 			"--permission-mode", "bypassPermissions",
+			"--system-prompt-snapshot", "off",
+		}
+		if strings.TrimSpace(rules) != "" {
+			args = append(args, "--append-system-prompt", rules)
 		}
 		if session != "" {
 			args = append(args, "--resume", session)
@@ -293,20 +343,32 @@ func PlanWorkspaceLaunch(backend, workspace, prompt, session, promptFile string)
 		if promptFile == "" {
 			return nil, "", fmt.Errorf("grok prompt file is missing")
 		}
+		// streaming-messages-json is the format that honors partial thoughts.
+		// streaming-json ignores --include-partial-messages on current Grok builds.
 		args = []string{
 			"--prompt-file", promptFile,
 			"--cwd", workspace,
-			"--output-format", "streaming-json",
+			"--output-format", "streaming-messages-json",
 			"--include-partial-messages",
 			"--always-approve",
-			"--no-auto-update",
 			"--no-plan",
+		}
+		if strings.TrimSpace(rules) != "" {
+			args = append(args, "--rules", rules)
 		}
 		if session != "" {
 			args = append(args, "--resume", session)
 		}
 	case "codex":
-		args = []string{"-C", workspace, "-s", "danger-full-access", "-a", "never", "--search"}
+		// show_raw_agent_reasoning puts the monologue in the JSONL. Without it
+		// the CLI stores reasoning as an encrypted blob and the panel stays empty.
+		args = []string{
+			"-C", workspace,
+			"-s", "danger-full-access",
+			"-a", "never",
+			"--search",
+			"-c", "show_raw_agent_reasoning=true",
+		}
 		if session != "" {
 			args = append(args, "exec", "resume", "--skip-git-repo-check", "--trust", "--json", session, "-")
 		} else {
@@ -328,8 +390,20 @@ func PlanWorkspaceLaunch(backend, workspace, prompt, session, promptFile string)
 }
 
 func sessionIDFromEvent(obj map[string]any) string {
-	for _, key := range []string{"session_id", "sessionId", "conversation_id", "conversationId", "thread_id"} {
-		if s, ok := obj[key].(string); ok && s != "" {
+	if id := stringField(obj, "session_id", "sessionId", "conversation_id", "conversationId", "thread_id"); id != "" {
+		return id
+	}
+	if step, ok := obj["step_update"].(map[string]any); ok {
+		if id := stringField(step, "conversation_id", "conversationId"); id != "" {
+			return id
+		}
+	}
+	return ""
+}
+
+func stringField(obj map[string]any, keys ...string) string {
+	for _, key := range keys {
+		if s, ok := obj[key].(string); ok && strings.TrimSpace(s) != "" {
 			return s
 		}
 	}

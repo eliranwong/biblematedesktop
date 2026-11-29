@@ -13,6 +13,11 @@ const cache = new Map<string, string>()
 let hideTimer: any = null
 let showTimer: any = null
 let pinned = false
+let tooltipBible = ''
+
+export function tooltipBibleNow() {
+  return tooltipBible
+}
 
 export function initTooltipListeners() {
   const store = useAppStore()
@@ -20,6 +25,8 @@ export function initTooltipListeners() {
   const showForElement = async (el: HTMLElement) => {
     const word = el.getAttribute('data-word')
     if (!word) return
+    const root = el.closest('[data-bm-bible]') as HTMLElement | null
+    tooltipBible = root?.dataset.bmBible || ''
 
     let html = cache.get(word)
     if (!html) {

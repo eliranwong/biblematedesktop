@@ -3,8 +3,22 @@
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <q-btn v-if="tab.title !== 'API'" flat dense round :icon="showEntries ? 'menu_open' : 'menu'" :title="store.t(showEntries ? 'Hide entries' : 'Show entries')" @click="showEntries = !showEntries" />
       <q-select v-if="tab.title === 'Lexicons'" v-model="selectedLex" :options="store.resources.lexicons" dense outlined style="min-width: 110px" @update:model-value="browseLexicon" />
-      <q-select v-if="tab.title === 'Encyclopedias'" v-model="selectedEnc" :options="Object.keys(store.resources.encyclopedias)" dense outlined style="min-width: 90px" @update:model-value="search" />
-      <q-input v-model="query" dense outlined :placeholder="searchPlaceholder" class="col" @keyup.enter="search" @keyup.up="restoreLast">
+      <q-select
+        v-if="tab.title === 'Encyclopedias'"
+        v-model="selectedEnc"
+        :options="filteredEncs"
+        emit-value
+        map-options
+        use-input
+        input-debounce="0"
+        dense
+        outlined
+        options-dense
+        style="min-width: 180px; max-width: 360px"
+        @filter="filterEncs"
+        @update:model-value="chooseEncyclopedia"
+      />
+      <q-input v-model="query" dense outlined :placeholder="searchPlaceholder" class="col" @keyup.enter="search" @keyup.up="restoreLast" @keydown="onSuggestKey">
         <template #append>
           <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
         </template>
@@ -28,6 +42,21 @@
           </q-list>
         </q-menu>
       </q-btn>
+    </div>
+    <div v-if="suggestions.length" ref="suggestListEl" class="q-px-xs q-pb-xs">
+      <q-list dense bordered class="bm-suggest rounded-borders">
+        <q-item
+          v-for="(item, i) in suggestions"
+          :key="item.key + i"
+          clickable
+          :active="i === suggestIndex"
+          active-class="bg-primary text-white"
+          @mousedown.prevent
+          @click="pickSuggestion(item)"
+        >
+          <q-item-section class="ellipsis">{{ item.label }}</q-item-section>
+        </q-item>
+      </q-list>
     </div>
 
     <q-scroll-area v-if="tab.title === 'API'" class="col q-pa-md">
@@ -81,14 +110,51 @@ interface StudyHit {
   path: string
   title: string
 }
+interface StudySearch {
+  hits?: StudyHit[]
+  similar?: boolean
+}
 
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
 const query = ref(props.tab.query || '')
 const lastQuery = ref('')
-const selectedLex = ref(store.settings.hebrew_lexicon || 'TBESH')
+interface SuggestItem { key: string; label: string; extra?: string }
+const suggestions = ref<SuggestItem[]>([])
+const suggestIndex = ref(0)
+const suggestListEl = ref<HTMLElement | null>(null)
+const suggestTools = new Set(['Lexicons', 'Dictionaries', 'Encyclopedias', 'Topics', 'Characters', 'Locations'])
+let suggestTimer = 0
+let suppressSuggest = false
+const selectedLex = ref(initialLexicon())
 const selectedEnc = ref(store.settings.favorite_encyclopedia || 'ISB')
+const encyclopediaOptions = computed(() => {
+  const names = store.resources.encyclopedias || {}
+  return Object.keys(names).sort().map((code) => {
+    const name = names[code]
+    return { label: name && name !== code ? `${code} — ${name}` : code, value: code }
+  })
+})
+const filteredEncs = ref<{ label: string; value: string }[]>([])
+function filterEncs(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    const q = val.trim().toLowerCase()
+    filteredEncs.value = q
+      ? encyclopediaOptions.value.filter((opt) => opt.label.toLowerCase().includes(q) || opt.value.toLowerCase().includes(q))
+      : encyclopediaOptions.value
+  })
+}
+watch(encyclopediaOptions, (opts) => {
+  filteredEncs.value = opts
+}, { immediate: true })
+function chooseEncyclopedia() {
+  if (selectedEnc.value && store.settings.favorite_encyclopedia !== selectedEnc.value) {
+    store.settings.favorite_encyclopedia = selectedEnc.value
+    store.saveSettings()
+  }
+  void search()
+}
 const items = ref<{ key: string; label: string; extra?: any }[]>([])
 const browseMore = ref(false)
 const lexiconPage = 80
@@ -112,7 +178,10 @@ const searchPlaceholder = computed(() => {
     case 'Parallels': return store.t('Search for parallel passages')
     case 'API': return '.help · verses:::John 3:16'
     case 'Lexicons': return `${store.t('Search')} ${selectedLex.value}`
-    case 'Encyclopedias': return `${store.t('Search')} ${selectedEnc.value}`
+    case 'Encyclopedias': {
+      const name = store.resources.encyclopedias?.[selectedEnc.value]
+      return `${store.t('Search')} ${name && name !== selectedEnc.value ? name : selectedEnc.value}`
+    }
     default: return `${store.t('Search')} ${store.t(props.tab.title)}`
   }
 })
@@ -147,15 +216,46 @@ const verseQuery = computed(() => {
   return indexPrefixes.test(q) ? q : ''
 })
 
-function lexiconModuleFor(q: string) {
-  const available = new Set(store.resources.lexicons || [])
-  const pick = (name: string) => (available.has(name) ? name : '')
-  if (q.startsWith('E')) return pick('Morphology')
-  for (const prefix of ['BDBE', 'BDAG', 'HALOT', 'CHALOT', 'LSJ', 'BDB']) {
-    if (q.startsWith(prefix)) return pick(prefix)
+function installedLexicon(name: string) {
+  return (store.resources.lexicons || []).includes(name) ? name : ''
+}
+
+function initialLexicon() {
+  const fav = store.settings.favorite_lexicon
+  if (fav && installedLexicon(fav)) return fav
+  if (installedLexicon('Morphology')) return 'Morphology'
+  return store.settings.hebrew_lexicon || 'TBESH'
+}
+
+function rememberLexicon(name: string) {
+  if (!name || store.settings.favorite_lexicon === name) return
+  store.settings.favorite_lexicon = name
+  store.saveSettings()
+}
+
+// Opening a Strong's number from the Bible uses the lexicon chosen in Settings.
+function openingLexicon(q: string) {
+  if (q.startsWith('E')) return installedLexicon('Morphology')
+  if (q.startsWith('BDB') && !q.startsWith('BDBE')) return installedLexicon('BDB')
+  for (const prefix of ['BDBE', 'BDAG', 'HALOT', 'CHALOT', 'LSJ']) {
+    if (q.startsWith(prefix)) return installedLexicon(prefix)
   }
-  if (/^H\d/.test(q)) return pick(store.settings.hebrew_lexicon || 'TBESH')
-  if (/^G\d/.test(q)) return pick(store.settings.greek_lexicon || 'TBESG')
+  if (q.startsWith('H')) return installedLexicon(store.settings.hebrew_lexicon || 'Morphology')
+  if (q.startsWith('G')) return installedLexicon(store.settings.greek_lexicon || 'Morphology')
+  return ''
+}
+
+// A search after that stays on the lexicon the user picked, except for the same
+// id rules the web app uses when you press Enter.
+function enterLexicon(q: string, current: string) {
+  const morph = new Set(['Morphology', 'ConcordanceMorphology', 'ConcordanceBook'])
+  if (q.startsWith('E') && !morph.has(current)) return installedLexicon('Morphology')
+  if (q.startsWith('G') && current === 'BDB') return installedLexicon(store.settings.greek_lexicon || 'Morphology')
+  if (q.startsWith('BDB') && !q.startsWith('BDBE')) return installedLexicon('BDB')
+  for (const prefix of ['BDBE', 'BDAG', 'HALOT', 'CHALOT', 'LSJ']) {
+    if (q.startsWith(prefix)) return installedLexicon(prefix)
+  }
+  if (q.startsWith('H') && morph.has(current)) return installedLexicon('BDB')
   return ''
 }
 
@@ -253,23 +353,40 @@ function restoreLast() {
   if (!query.value.trim() && lastQuery.value) query.value = lastQuery.value
 }
 
-async function browseLexicon() {
-  query.value = ''
-  await searchLexicon(false)
+function noteSimilar(similar: boolean) {
+  if (!similar) return
+  $q.notify({
+    message: store.t("We couldn't find an exact match. Please select one of these topics:"),
+    type: 'info',
+  })
 }
 
-async function searchLexicon(honorQuery: boolean) {
+async function browseLexicon(name?: string) {
+  if (name) selectedLex.value = name
+  rememberLexicon(selectedLex.value)
+  query.value = ''
+  const had = (props.tab.query || '').trim()
+  props.tab.query = ''
+  if (!had) await searchLexicon('browse')
+}
+
+async function searchLexicon(mode: 'open' | 'enter' | 'browse') {
   detailHtml.value = ''
   browseMore.value = false
-  const q = query.value.trim()
-  if (honorQuery && q.includes(':::')) {
+  let q = query.value.trim()
+  if (mode !== 'browse' && q.includes(':::')) {
     const [lx, tp] = q.split(':::')
-    selectedLex.value = lx
-    query.value = tp
-  } else if (honorQuery) {
-    const module = lexiconModuleFor(q)
+    if (lx) selectedLex.value = lx
+    query.value = tp || ''
+    q = query.value.trim()
+  } else if (mode === 'open' && q) {
+    const module = openingLexicon(q)
+    if (module) selectedLex.value = module
+  } else if (mode === 'enter' && q) {
+    const module = enterLexicon(q, selectedLex.value)
     if (module) selectedLex.value = module
   }
+  if (mode !== 'browse') rememberLexicon(selectedLex.value)
   if (!query.value.trim()) {
     const list = (await callGo<{ topic: string; label: string }[]>('ListLexiconTopics', selectedLex.value, '', 0, lexiconPage)) || []
     items.value = list.map((x) => ({ key: x.topic, label: x.label || x.topic }))
@@ -281,14 +398,89 @@ async function searchLexicon(honorQuery: boolean) {
   if (list.length > 0) await selectItem(items.value[0])
 }
 
+async function loadSuggestions(raw: string) {
+  if (suppressSuggest || !suggestTools.has(props.tab.title)) {
+    suggestions.value = []
+    return
+  }
+  const term = raw.trim()
+  if (term.length < 2 || term.includes(':::')) {
+    suggestions.value = []
+    return
+  }
+  let rows: SuggestItem[] = []
+  if (props.tab.title === 'Lexicons') {
+    const list = (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, term)) || []
+    rows = list.slice(0, 12).map((x) => ({ key: x.topic, label: x.label || x.topic }))
+  } else if (props.tab.title === 'Dictionaries') {
+    const found = (await callGo<StudySearch>('SearchDictionaryTitles', term)) || {}
+    if (!found.similar) {
+      rows = (found.hits || []).slice(0, 12).map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
+    }
+  } else if (props.tab.title === 'Encyclopedias') {
+    const found = (await callGo<StudySearch>('SearchEncyclopediaTitles', selectedEnc.value, term)) || {}
+    if (!found.similar) {
+      rows = (found.hits || []).slice(0, 12).map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
+    }
+  } else {
+    const tbl = props.tab.title === 'Topics' ? 'exlbt' : props.tab.title === 'Characters' ? 'exlbp' : 'exlbl'
+    const found = (await callGo<StudySearch>('SearchEXLBTitles', tbl, term)) || {}
+    if (!found.similar) {
+      rows = (found.hits || []).slice(0, 12).map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path, extra: tbl }))
+    }
+  }
+  if (query.value.trim() !== term) return
+  suggestions.value = rows
+  suggestIndex.value = 0
+}
+
+function scrollSuggest() {
+  const row = suggestListEl.value?.querySelectorAll('.q-item')[suggestIndex.value] as HTMLElement | undefined
+  row?.scrollIntoView({ block: 'nearest' })
+}
+
+function onSuggestKey(e: KeyboardEvent) {
+  if (!suggestions.value.length) return
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    suggestIndex.value = (suggestIndex.value + 1) % suggestions.value.length
+    scrollSuggest()
+  } else if (e.key === 'ArrowUp' && query.value.trim()) {
+    e.preventDefault()
+    suggestIndex.value = (suggestIndex.value - 1 + suggestions.value.length) % suggestions.value.length
+    scrollSuggest()
+  } else if (e.key === 'Tab') {
+    const item = suggestions.value[suggestIndex.value]
+    if (!item) return
+    e.preventDefault()
+    void pickSuggestion(item)
+  } else if (e.key === 'Escape') {
+    suggestions.value = []
+  }
+}
+
+async function pickSuggestion(item: SuggestItem) {
+  suppressSuggest = true
+  suggestions.value = []
+  window.clearTimeout(suggestTimer)
+  const typed = props.tab.title === 'Lexicons' ? item.key : (item.label.split(' · ')[0] || item.key)
+  query.value = typed
+  if (!items.value.some((row) => row.key === item.key)) items.value.unshift(item)
+  await selectItem(item)
+  window.setTimeout(() => {
+    suppressSuggest = false
+  }, 300)
+}
+
 async function search() {
+  suggestions.value = []
   detailHtml.value = ''
   browseMore.value = false
   const q = query.value.trim()
   if (q) lastQuery.value = q
   switch (props.tab.title) {
     case 'Lexicons': {
-      await searchLexicon(true)
+      await searchLexicon('enter')
       break
     }
     case 'Dictionaries': {
@@ -313,9 +505,11 @@ async function search() {
         activeKey.value = term
         break
       }
-      const hits = (await callGo<StudyHit[]>('SearchDictionaryTitles', term)) || []
+      const found = (await callGo<StudySearch>('SearchDictionaryTitles', term)) || {}
+      const hits = found.hits || []
       items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
-      if (hits.length > 0) {
+      noteSimilar(!!found.similar && hits.length > 0)
+      if (hits.length > 0 && !found.similar) {
         const wanted = prefer.toUpperCase()
         const pick = (wanted && items.value.find((item) => item.key.toUpperCase().startsWith(wanted))) || items.value[0]
         await selectItem(pick)
@@ -345,9 +539,11 @@ async function search() {
         activeKey.value = term
         break
       }
-      const hits = (await callGo<StudyHit[]>('SearchEncyclopediaTitles', table, term)) || []
+      const found = (await callGo<StudySearch>('SearchEncyclopediaTitles', table, term)) || {}
+      const hits = found.hits || []
       items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
-      if (hits.length > 0) await selectItem(items.value[0])
+      noteSimilar(!!found.similar && hits.length > 0)
+      if (hits.length > 0 && !found.similar) await selectItem(items.value[0])
       break
     }
     case 'Topics':
@@ -362,24 +558,30 @@ async function search() {
         break
       }
       const direct = q ? await callGo<string>('GetEXLBEntry', tbl, q) : ''
-      const hits = q ? (await callGo<StudyHit[]>('SearchEXLBTitles', tbl, q)) || [] : []
+      const found = q ? (await callGo<StudySearch>('SearchEXLBTitles', tbl, q)) || {} : {}
+      const hits = found.hits || []
       items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path, extra: tbl }))
       if (direct) {
         if (!items.value.some((i) => i.key === q)) items.value.unshift({ key: q, label: q, extra: tbl })
         await selectItem(items.value.find((i) => i.key === q)!)
-      } else if (hits.length > 0) {
+      } else if (hits.length > 0 && !found.similar) {
         await selectItem(items.value[0])
+      } else {
+        noteSimilar(!!found.similar && hits.length > 0)
       }
       break
     }
     case 'Names': {
       const res = (await callGo<Record<string, string>>('GetBibleNames', q)) || {}
       items.value = Object.keys(res).map((k) => ({ key: k, label: k, extra: res[k] }))
+      let namesSimilar = false
       if (!items.value.length && q) {
         const hits = (await callGo<StudyHit[]>('SearchBibleNames', q)) || []
         items.value = hits.map((h) => ({ key: h.path, label: h.path, extra: h.title }))
+        namesSimilar = items.value.length > 0
+        noteSimilar(namesSimilar)
       }
-      if (items.value.length > 0) await selectItem(items.value[0])
+      if (items.value.length > 0 && !namesSimilar) await selectItem(items.value[0])
       break
     }
     case 'Relationships': {
@@ -395,9 +597,11 @@ async function search() {
     case 'Promises':
     case 'Parallels': {
       const tbl = props.tab.title === 'Promises' ? 'PROMISES' : 'PARALLEL'
-      const list = (await callGo<any[]>('GetCollectionList', tbl, q)) || []
+      const found = (await callGo<{ entries?: any[]; similar?: boolean }>('GetCollectionList', tbl, q)) || {}
+      const list = found.entries || []
       items.value = list.map((e) => ({ key: `${e.tool}.${e.number}`, label: `${e.tool}.${e.number} ${e.topic}`, extra: e.passages }))
-      if (items.value.length > 0) await selectItem(items.value[0])
+      noteSimilar(!!found.similar && list.length > 0)
+      if (items.value.length > 0 && !found.similar) await selectItem(items.value[0])
       break
     }
     case 'API': {
@@ -456,13 +660,45 @@ async function selectItem(item: { key: string; label: string; extra?: any }) {
   }
 }
 
-watch(() => [props.tab.title, props.tab.query], ([, nq]) => {
-  if (nq) query.value = nq
-  search()
+watch(query, (val) => {
+  window.clearTimeout(suggestTimer)
+  suggestTimer = window.setTimeout(() => {
+    void loadSuggestions(val)
+  }, 180)
 })
-onMounted(search)
+watch(() => [props.tab.title, props.tab.query || ''] as const, (next, prev) => {
+  if (prev && next[0] === prev[0] && next[1] === prev[1]) return
+  suggestions.value = []
+  const [title, nq] = next
+  if (title === 'Lexicons') {
+    query.value = nq
+    void searchLexicon(nq ? 'open' : 'browse')
+    return
+  }
+  if (nq) query.value = nq
+  void search()
+})
+onMounted(() => {
+  if (props.tab.title === 'Lexicons') {
+    void searchLexicon(query.value.trim() ? 'open' : 'browse')
+    return
+  }
+  void search()
+})
 onUnmounted(() => {
+  window.clearTimeout(suggestTimer)
   locMap?.remove()
   locMap = null
 })
 </script>
+
+<style scoped>
+.bm-suggest {
+  max-height: 220px;
+  overflow: auto;
+  background: var(--bm-panel, #fff);
+}
+:global(body.body--dark) .bm-suggest {
+  background: #1d1d1d;
+}
+</style>

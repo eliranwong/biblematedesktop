@@ -16,14 +16,23 @@
       </q-input>
       <q-select
         v-model="selectedBibles"
-        :options="bibleOptions"
+        :options="filteredBibles"
         multiple
         use-chips
+        emit-value
+        map-options
+        use-input
+        input-debounce="0"
         dense
         outlined
         options-dense
         style="min-width: 140px; max-width: 280px"
-      />
+        @filter="filterBibles"
+      >
+        <template #selected-item="scope">
+          <q-chip removable dense :tabindex="scope.tabindex" @remove="scope.removeAtIndex(scope.index)">{{ scope.opt }}</q-chip>
+        </template>
+      </q-select>
       <q-select
         v-model="searchMode"
         :options="[
@@ -81,8 +90,10 @@
         ]"
         @update:model-value="onScopePick"
       />
-      <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ visible.length }}</span>
-      <span v-if="limitReached" class="text-caption text-warning">{{ store.t('click any book to load') }}</span>
+      <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ matchTotal }}</span>
+      <span v-if="showLimitNotice" class="text-caption text-warning">
+        {{ store.t('Showing first') }} {{ visible.length }} {{ store.t('of') }} {{ matchTotal }} {{ store.t('matches — click any book in Distribution Analysis to load that book') }}
+      </span>
       <q-select
         v-model="pickedBooks"
         :options="bookChoices"
@@ -113,11 +124,11 @@
         class="row items-center no-wrap q-mb-xs cursor-pointer"
         @click="clickBar(bar)"
       >
-        <div class="text-caption text-right q-pr-sm" style="width: 72px">{{ bar.label }}</div>
+        <div class="text-caption bm-xref-label q-pr-sm">{{ bar.label }}</div>
         <div class="col bm-xref-track">
           <div class="bm-xref-fill" :style="{ width: bar.pct + '%' }" />
         </div>
-        <div class="text-caption q-pl-sm" style="width: 48px">{{ bar.count }}</div>
+        <div class="text-caption bm-xref-count q-pl-sm">{{ bar.count }}</div>
       </div>
     </div>
 
@@ -184,7 +195,7 @@
               </q-menu>
             </q-chip>
             <q-space />
-            <q-btn flat dense round size="sm" icon="close" title="Remove" @click="removeHit(r)" />
+            <q-btn flat dense round size="sm" icon="close" :title="store.t('Remove')" @click="removeHit(r)" />
             </div>
             <div class="q-mt-xs bm-chapter" v-html="displayHtml(r)" />
           </q-card-section>
@@ -203,7 +214,7 @@
           <div v-if="!compareRows.length" class="text-grey">{{ store.t('No verses found.') }}</div>
           <div v-for="(row, idx) in compareRows" :key="row.bible" class="q-pa-sm rounded-borders" style="border: 1px solid rgba(128,128,128,0.35)">
             <q-badge :color="idx === 0 ? 'primary' : 'secondary'">{{ row.bible }}</q-badge>
-            <div class="q-mt-xs" style="line-height: 1.6" v-html="compareHtml(row, idx)" />
+            <div class="q-mt-xs bm-chapter" v-html="compareHtml(row, idx)" />
           </div>
         </q-card-section>
         <q-card-actions align="right">
@@ -219,7 +230,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { originalBibleOrder, readerTitle, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
+import { labeledBibleOptions, originalBibleOrder, readerTitle, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
 import { downloadBarChart } from '../../utils/chartImage'
 import { wordDiff } from '../../utils/wordDiff'
 
@@ -238,6 +249,15 @@ const $q = useQuasar()
 
 const query = ref(props.tab.query || '')
 const bibleOptions = computed(() => (store.resources.bibles || []).filter((b) => !originalBibleOrder.includes(b)))
+const filteredBibles = ref<{ label: string; value: string }[]>([])
+function filterBibles(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    filteredBibles.value = labeledBibleOptions(bibleOptions.value, store.resources.bible_names, val)
+  })
+}
+watch(bibleOptions, (codes) => {
+  filteredBibles.value = labeledBibleOptions(codes, store.resources.bible_names)
+}, { immediate: true })
 const selectedBibles = ref<string[]>([
   searchableBible(
     props.tab.bible || store.settings.primary_bible || 'NET',
@@ -287,16 +307,31 @@ const baseByVerse = computed(() => {
 const hasHits = computed(() => results.value.length > 0 || Object.keys(bookCounts.value).length > 0)
 
 const otCount = computed(() => sumBooks((b) => b < 40))
+const matchTotal = computed(() => otCount.value + ntCount.value)
+const showLimitNotice = computed(() => limitReached.value && matchTotal.value > visible.value.length && bookFilter.value == null && chapterFilter.value == null && !filterText.value.trim())
 const ntCount = computed(() => sumBooks((b) => b >= 40))
 
+function matchesFilter(row: VerseHit, needle: string) {
+  const raw = `${row.ref} ${row.content.replace(/<[^>]+>/g, '')}`
+  const hay = caseSensitive.value ? raw : raw.toLowerCase()
+  const term = caseSensitive.value ? needle : needle.toLowerCase()
+  if (searchMode.value === 2) {
+    try {
+      return new RegExp(term).test(hay)
+    } catch {
+      return hay.includes(term)
+    }
+  }
+  return hay.includes(term)
+}
+
 const visible = computed(() => {
-  const needle = (filterText.value || '').trim().toLowerCase()
+  const needle = (filterText.value || '').trim()
   return shown.value.filter((r) => {
     if (bookFilter.value != null && r.b !== bookFilter.value) return false
     if (chapterFilter.value != null && r.c !== chapterFilter.value) return false
     if (!needle) return true
-    const plain = `${r.ref} ${r.content.replace(/<[^>]+>/g, '')}`.toLowerCase()
-    return plain.includes(needle)
+    return matchesFilter(r, needle)
   })
 })
 
@@ -313,38 +348,69 @@ function showMore() {
   shownCount.value += pageSize
 }
 
+function withPct<T extends { count: number }>(pairs: T[]) {
+  const max = Math.max(1, ...pairs.map((p) => p.count))
+  return pairs.map((p) => ({ ...p, pct: Math.round((p.count / max) * 100) }))
+}
+
 const chartBars = computed(() => {
-  if (bookFilter.value != null) {
-    const prefix = `${bookFilter.value}:`
+  if (filterText.value.trim()) {
+    const rows = visible.value
+    const books = new Set(rows.map((row) => row.b))
+    if ((books.size <= 1 || chapterFilter.value != null) && rows.length) {
+      const book = bookFilter.value ?? rows[0].b
+      const counts = new Map<number, number>()
+      for (const row of rows) {
+        if (row.b !== book) continue
+        if (chapterFilter.value != null && row.c !== chapterFilter.value) continue
+        counts.set(row.c, (counts.get(row.c) || 0) + 1)
+      }
+      return withPct([...counts.entries()].sort((a, b) => a[0] - b[0]).map(([chapter, count]) => ({
+        key: `c${chapter}`,
+        label: `${store.bookName(book)} ${chapter}`,
+        count,
+        book,
+        chapter,
+      })))
+    }
+    const counts = new Map<number, number>()
+    for (const row of rows) counts.set(row.b, (counts.get(row.b) || 0) + 1)
+    return withPct([...counts.entries()].sort((a, b) => a[0] - b[0]).map(([book, count]) => ({
+      key: `b${book}`,
+      label: store.bookName(book),
+      count,
+      book,
+      chapter: undefined as number | undefined,
+    })))
+  }
+  const books = activeBooks()
+  const book = bookFilter.value ?? (books.length === 1 ? books[0] : null)
+  if (book != null) {
+    const prefix = `${book}:`
     const chapters: { chapter: number; count: number }[] = []
     for (const [key, count] of Object.entries(chapterCounts.value)) {
       if (!key.startsWith(prefix) || count <= 0) continue
-      chapters.push({ chapter: Number(key.slice(prefix.length)), count })
+      const chapter = Number(key.slice(prefix.length))
+      if (!Number.isFinite(chapter) || key !== `${book}:${chapter}`) continue
+      if (chapterFilter.value != null && chapter !== chapterFilter.value) continue
+      chapters.push({ chapter, count })
     }
     chapters.sort((a, b) => a.chapter - b.chapter)
-    const max = Math.max(1, ...chapters.map((c) => c.count))
-    return chapters.map((c) => ({
+    return withPct(chapters.map((c) => ({
       key: `c${c.chapter}`,
-      label: `${store.bookName(bookFilter.value || 0)} ${c.chapter}`,
+      label: `${store.bookName(book)} ${c.chapter}`,
       count: c.count,
-      pct: Math.round((c.count / max) * 100),
-      book: bookFilter.value,
+      book,
       chapter: c.chapter,
-    }))
+    })))
   }
-  const books = Object.entries(bookCounts.value)
-    .map(([b, count]) => ({ book: Number(b), count }))
-    .filter((x) => x.count > 0)
-    .sort((a, b) => a.book - b.book)
-  const max = Math.max(1, ...books.map((b) => b.count))
-  return books.map((b) => ({
-    key: `b${b.book}`,
-    label: store.bookName(b.book),
-    count: b.count,
-    pct: Math.round((b.count / max) * 100),
-    book: b.book,
+  return withPct(books.sort((a, b) => a - b).map((b) => ({
+    key: `b${b}`,
+    label: store.bookName(b),
+    count: bookCounts.value[b] || 0,
+    book: b,
     chapter: undefined as number | undefined,
-  }))
+  })))
 })
 
 function plain(html: string) {
@@ -409,8 +475,19 @@ function askAbout(row: VerseHit) {
   })
 }
 
+function activeBooks() {
+  return Object.entries(bookCounts.value).filter(([, count]) => count > 0).map(([b]) => Number(b))
+}
+
 function sumBooks(pred: (book: number) => boolean) {
-  return Object.entries(bookCounts.value).reduce((n, [b, count]) => (pred(Number(b)) ? n + count : n), 0)
+  if (filterText.value.trim()) return visible.value.reduce((n, row) => (pred(row.b) ? n + 1 : n), 0)
+  const books = activeBooks()
+  const book = bookFilter.value ?? (chapterFilter.value != null && books.length === 1 ? books[0] : null)
+  if (book != null && chapterFilter.value != null) {
+    return pred(book) ? Number(chapterCounts.value[`${book}:${chapterFilter.value}`] || 0) : 0
+  }
+  if (bookFilter.value != null) return pred(bookFilter.value) ? (bookCounts.value[bookFilter.value] || 0) : 0
+  return books.reduce((n, b) => (pred(b) ? n + (bookCounts.value[b] || 0) : n), 0)
 }
 
 const searchableBooks = ref<number[]>(Array.from({ length: 66 }, (_, i) => i + 1))
@@ -607,9 +684,30 @@ function clearChartFilter() {
   void loadMorphology()
 }
 
+async function ensureBookLoaded(book: number) {
+  const loaded = (focused.value ?? results.value).filter((row) => row.b === book).length
+  const expected = bookCounts.value[book] || 0
+  if (loaded >= expected) return
+  loading.value = true
+  try {
+    const res = await callGo<any>('SearchBible', query.value, selectedBibles.value, [book], searchMode.value, caseSensitive.value)
+    focused.value = res?.results || []
+  } finally {
+    loading.value = false
+  }
+}
+
 async function clickBar(bar: { book?: number | null; chapter?: number }) {
   if (bar.chapter != null) {
-    chapterFilter.value = chapterFilter.value === bar.chapter ? null : bar.chapter
+    if (chapterFilter.value === bar.chapter && (bookFilter.value == null || bookFilter.value === bar.book)) {
+      clearChartFilter()
+      return
+    }
+    if (bar.book != null) {
+      bookFilter.value = bar.book
+      await ensureBookLoaded(bar.book)
+    }
+    chapterFilter.value = bar.chapter
     void loadMorphology()
     return
   }
@@ -620,19 +718,7 @@ async function clickBar(bar: { book?: number | null; chapter?: number }) {
   }
   bookFilter.value = bar.book
   chapterFilter.value = null
-  const loaded = results.value.filter((r) => r.b === bar.book).length
-  const expected = bookCounts.value[bar.book] || 0
-  if (loaded < expected) {
-    loading.value = true
-    try {
-      const res = await callGo<any>('SearchBible', query.value, selectedBibles.value, [bar.book], searchMode.value, caseSensitive.value)
-      focused.value = res?.results || []
-    } finally {
-      loading.value = false
-    }
-  } else {
-    focused.value = null
-  }
+  await ensureBookLoaded(bar.book)
   void loadMorphology()
 }
 
@@ -752,13 +838,22 @@ watch([searchMode, caseSensitive], () => {
   if (query.value.trim()) runSearch()
 })
 
+function syncSearchBible() {
+  const bible = props.tab.bible
+  if (!bible) return
+  const installed = (store.resources.bibles || []).filter((name) => !originalBibleOrder.includes(name))
+  const next = searchableBible(bible, installed, store.settings.primary_bible || 'NET')
+  if (next) selectedBibles.value = [next]
+}
+
 watch(
-  () => props.tab.query,
-  (q) => {
-    if (q) {
-      applyIncomingQuery(q)
-      runSearch()
-    }
+  () => `${props.tab.bible || ''}\0${props.tab.query || ''}`,
+  () => {
+    const q = props.tab.query
+    if (!q) return
+    syncSearchBible()
+    applyIncomingQuery(q)
+    runSearch()
   }
 )
 watch(() => selectedBibles.value.join(','), () => {

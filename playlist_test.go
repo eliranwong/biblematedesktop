@@ -23,6 +23,42 @@ func TestSplitPlaylistCarriageReturn(t *testing.T) {
 	}
 }
 
+func TestRuthPlaylistTabs(t *testing.T) {
+	raw := "Ruth_0_Overview.mp3\t\t\t\tRuth_3_Ruth_and_Boaz.mp3\nRuth_1_Naomi_and_Ruth.mp3\t\t\tRuth_4_Boaz_Redeems_Ruth.mp3\nRuth_2_Ruth_s_Gleaning_and_Boaz_s_Kindness.mp3\n"
+	lines := splitPlaylist(raw)
+	if len(lines) != 5 {
+		t.Fatalf("expected 5 Ruth tracks, got %d (%v)", len(lines), lines)
+	}
+	got := resolvePlaylistFiles(lines, []string{
+		"08_Ruth.m3u",
+		"Ruth_0_Overview.mp3",
+		"Ruth_1_Naomi_and_Ruth.mp3",
+		"Ruth_2_Ruth_s_Gleaning_and_Boaz_s_Kindness.mp3",
+		"Ruth_3_Ruth_and_Boaz.mp3",
+		"Ruth_4_Boaz_Redeems_Ruth.mp3",
+	})
+	if len(got) != 5 || got[0] != "Ruth_0_Overview.mp3" || got[1] != "Ruth_3_Ruth_and_Boaz.mp3" {
+		t.Fatalf("ruth files = %v", got)
+	}
+}
+
+func TestPlaylistSkipsRevisedDuplicate(t *testing.T) {
+	listed := []string{"Daniel_02-Nebuchadnezzar_s_Dream_and_Daniel_s_Interpretation.mp3"}
+	got := resolvePlaylistFiles(listed, []string{
+		listed[0],
+		"Daniel_02_Nebuchadnezzar_s_Dream_and_Daniel_s_Interpretation_revised.mp3",
+	})
+	if len(got) != 1 || got[0] != listed[0] {
+		t.Fatalf("daniel chapter 2 = %v", got)
+	}
+	missing := resolvePlaylistFiles(listed, []string{
+		"Daniel_02_Nebuchadnezzar_s_Dream_and_Daniel_s_Interpretation_revised.mp3",
+	})
+	if len(missing) != 1 || !strings.Contains(missing[0], "revised") {
+		t.Fatalf("missing playlist file should use the recording on disk: %v", missing)
+	}
+}
+
 func TestDanielHyphenChapter(t *testing.T) {
 	v, title := parsePodcastFile("Daniel_06-Daniel_and_the_Lions_Den.mp3")
 	if v != 6 || title != "Daniel and the Lions Den" {

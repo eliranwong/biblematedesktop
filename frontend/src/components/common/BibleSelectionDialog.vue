@@ -28,8 +28,6 @@
           outlined
           dense
           use-input
-          fill-input
-          hide-selected
           input-debounce="0"
           emit-value
           map-options

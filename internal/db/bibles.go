@@ -48,6 +48,27 @@ func MarkLeadingSources(verses []SearchVerseResult, sources [][3]int) []SearchVe
 	return verses
 }
 
+// XrefChartCounts counts citations after the looked-up verse that starts each group.
+// The verse list still shows that verse. The chart counts the references it points to.
+func XrefChartCounts(groups [][][3]int) (map[int]int, map[string]int) {
+	books := map[int]int{}
+	chapters := map[string]int{}
+	for _, group := range groups {
+		start := 0
+		if len(group) > 0 {
+			start = 1
+		}
+		for _, ref := range group[start:] {
+			if ref[0] <= 0 || ref[1] <= 0 || ref[2] <= 0 {
+				continue
+			}
+			books[ref[0]]++
+			chapters[fmt.Sprintf("%d:%d", ref[0], ref[1])]++
+		}
+	}
+	return books, chapters
+}
+
 type BibleSearchResponse struct {
 	Results       []SearchVerseResult `json:"results"`
 	BookCounts    map[int]int         `json:"book_counts"`
@@ -433,7 +454,7 @@ func SearchBibleContent(
 		if !htmlOut {
 			return parser.StripHTML(txt)
 		}
-		return parser.AddBibleWordTooltips(txt, bible)
+		return parser.PresentVerseHTML(txt, bible)
 	}
 	// A Chinese reference such as 約 3:16 has no ASCII book name, so it is parsed
 	// directly. A plain word search returns no reference and stays a text search.
@@ -663,7 +684,7 @@ func FetchVersesByRef(dbPath, bibleAbb, lang string, refs [][3]int) []SearchVers
 			continue
 		}
 		txt = strings.TrimSpace(txt)
-		txt = parser.AddBibleWordTooltips(txt, bibleAbb)
+		txt = parser.PresentVerseHTML(txt, bibleAbb)
 		ref := parser.VerseRef{Book: r[0], Chapter: r[1], Verse: r[2]}
 		out = append(out, SearchVerseResult{
 			Ref: p.BcvToVerseReference(ref, false), Content: txt, Bible: bibleAbb,

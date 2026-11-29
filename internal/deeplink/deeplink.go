@@ -175,8 +175,11 @@ func ToolTitle(raw string) string {
 		"chronology":      "Chronology",
 		"timelines":       "Timelines",
 		"timeline":        "Timelines",
+		"reading":         "ReadingPlan",
 		"readingplan":     "ReadingPlan",
 		"indexes":         "Indexes",
+		"verseindexes":    "Indexes",
+		"books":           "Books",
 		"summary":         "Summary",
 		"analysis":        "Analysis",
 		"promises":        "Promises",
@@ -197,7 +200,13 @@ func ToolTitle(raw string) string {
 		"workspace":       "Agents",
 		"studio":          "Agents",
 		"bookindex":       "BookIndex",
+		"bookindexes":     "BookIndex",
 		"chapterindex":    "ChapterIndex",
+		"chapterindexes":  "ChapterIndex",
+		"parousiazh":      "Parousia",
+		"chat":            "Agents",
+		"partner":         "Agents",
+		"agent":           "Agents",
 	}
 	if title, ok := known[key]; ok {
 		return title

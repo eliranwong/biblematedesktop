@@ -60,7 +60,9 @@ export function wordDiff(baseHtml: string, otherHtml: string, wrap: (word: strin
   const other = wordTexts(otherTokens)
   if (!other.length) return otherHtml || ''
   const base = wordTexts(tokenize(baseHtml))
-  if (base.length * other.length > 20000) return otherHtml
+  // A long Chinese verse is one token per character. 500 by 500 still finishes
+  // immediately, and a verse does not reach that size.
+  if (base.length * other.length > 250000) return otherHtml
   const flags = changedWords(base, other)
   let word = 0
   let out = ''

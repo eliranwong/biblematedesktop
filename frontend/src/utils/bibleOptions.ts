@@ -86,6 +86,14 @@ export function bibleOptionLabel(code: string, names: Record<string, string> = {
   return name && name !== code ? `${code} — ${name}` : code
 }
 
+export function labeledBibleOptions(codes: string[], names: Record<string, string> = {}, needle = '') {
+  const n = needle.trim().toLowerCase()
+  return [...codes]
+    .sort((a, b) => a.localeCompare(b))
+    .filter((code) => !n || code.toLowerCase().includes(n) || bibleOptionLabel(code, names).toLowerCase().includes(n))
+    .map((code) => ({ label: bibleOptionLabel(code, names), value: code }))
+}
+
 export type BibleSelectOption = {
   label: string
   value?: string

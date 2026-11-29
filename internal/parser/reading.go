@@ -56,10 +56,7 @@ func formatReadingRef(p *VerseParser, r VerseRef, verse int, chapterOnly bool) s
 		return name + " " + itoa(r.Chapter) + ":" + itoa(verse) + "-" + itoa(r.EndVerse)
 	}
 	if r.EndChapter > r.Chapter && r.EndVerse > 0 {
-		return p.BcvToVerseReference(VerseRef{
-			Book: r.Book, Chapter: r.Chapter, Verse: verse,
-			EndChapter: r.EndChapter, EndVerse: r.EndVerse,
-		}, false)
+		return name + " " + itoa(r.Chapter) + ":" + itoa(verse) + "-" + itoa(r.EndChapter) + ":" + itoa(r.EndVerse)
 	}
 	return name + " " + itoa(r.Chapter) + ":" + itoa(verse)
 }

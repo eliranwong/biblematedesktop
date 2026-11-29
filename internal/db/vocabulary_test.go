@@ -1,33 +1,42 @@
 package db
 
 import (
-	"os"
-	"strings"
+	"database/sql"
+	"path/filepath"
 	"testing"
 )
 
-func TestJohnChapterVocabulary(t *testing.T) {
-	home, _ := os.UserHomeDir()
-	morph := home + "/biblemate/data/morphology.sqlite"
-	tagged := home + "/biblemate/data/tagged_translations.sqlite"
-	if _, err := os.Stat(morph); err != nil {
-		t.Skip("morphology database not installed")
+func TestTranslationVocabularyKeepsEveryVerse(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "tagged.sqlite")
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
 	}
-	got := FetchScopeVocabulary(morph, tagged, "NET", "eng", 43, 3)
-	if len(got.Top) == 0 || !strings.Contains(got.Top[0].Entry, "G3588") {
-		t.Fatalf("John 3 top lemma = %+v", got.Top)
+	if _, err := conn.Exec(`CREATE TABLE morphology (
+		WordID INTEGER, Book INTEGER, Chapter INTEGER, Verse INTEGER,
+		LexicalEntry TEXT, Lexeme TEXT, Gloss TEXT, NET TEXT
+	)`); err != nil {
+		t.Fatal(err)
 	}
-	if got.Top[0].Count != 109 {
-		t.Fatalf("John 3 article count = %d", got.Top[0].Count)
+	for v := 1; v <= 15; v++ {
+		if _, err := conn.Exec(`INSERT INTO morphology (WordID, Book, Chapter, Verse, LexicalEntry, Lexeme, Gloss, NET) VALUES (?, 43, 3, ?, 'G26', 'agape', 'love', 'loved')`, v, v); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if got.Version != "NET" || !got.Matched {
-		t.Fatalf("translation version = %q matched=%v", got.Version, got.Matched)
+	if _, err := conn.Exec(`INSERT INTO morphology (WordID, Book, Chapter, Verse, LexicalEntry, Lexeme, Gloss, NET) VALUES (99, 1, 1, 1, 'G26', 'agape', 'love', 'loved')`); err != nil {
+		t.Fatal(err)
 	}
-	if len(got.TranslationTop) == 0 || got.TranslationTop[0].Stopword {
-		t.Fatalf("filtered translation words = %+v", got.TranslationTop)
+	_ = conn.Close()
+
+	_, _, filtered, _, rare := fetchTranslationVocabulary(path, "NET", "eng", 43, 3)
+	if len(filtered) != 1 || filtered[0].Word != "loved" || filtered[0].Count != 15 {
+		t.Fatalf("key words = %+v", filtered)
 	}
-	gotOHGB := FetchScopeVocabulary(morph, tagged, "OHGB", "eng", 43, 3)
-	if gotOHGB.Version != "" || len(gotOHGB.TranslationTop) != 0 {
-		t.Fatalf("original-language bible should skip translation words: %+v", gotOHGB.Version)
+	if len(filtered[0].Verses) != 15 || filtered[0].Verses[0] != "1" || filtered[0].Verses[14] != "15" {
+		t.Fatalf("verses = %v", filtered[0].Verses)
+	}
+	if len(rare) != 0 {
+		t.Fatalf("a word used sixteen times is not rare: %+v", rare)
 	}
 }

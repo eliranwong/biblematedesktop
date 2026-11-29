@@ -1,5 +1,6 @@
 import { callGo } from '../bridge/wails'
 import { useAppStore } from '../stores/appStore'
+import { tooltipBibleNow } from './useTooltip'
 
 export interface VerseClickContext {
   bible: string
@@ -239,7 +240,9 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
       case 'morph': {
         const query = String(args[0] || '')
         const inPane = !!lastClickEl?.closest?.('.bm-multi-panel') || (clickRoot?.tabId || '').includes('__')
-        store.openInArea2('Verses', { query, label: `${store.t('Search')}: ${query}` }, inPane)
+        const fromTip = !!lastClickEl?.closest?.('.tooltip-content')
+        const bible = (fromTip ? tooltipBibleNow() : '') || clickRoot?.bible || store.currentBible
+        store.openInArea2('Verses', { query, bible, label: `${store.t('Search')}: ${query}` }, inPane)
         break
       }
       case 'studyArticle': {
@@ -372,6 +375,9 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
           store.openInArea2('Encyclopedias', { query: `${table}:::${title}`, label: title || 'Encyclopedia' }, true)
         } else if (topics.includes(module)) {
           store.openInArea2('Topics', { query: title, label: title || 'Topic' }, true)
+        } else if (module === 'EXLBL' || module === 'EXLBP' || module === 'EXLBT') {
+          const tool = module === 'EXLBL' ? 'Locations' : module === 'EXLBP' ? 'Characters' : 'Topics'
+          store.openInArea2(tool, { query: title, label: title || store.t(tool) }, true)
         } else if (title) {
           store.openInArea2('Dictionaries', { query: title, label: title }, true)
         }

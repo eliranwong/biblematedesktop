@@ -19,8 +19,34 @@
         <q-btn flat dense round icon="download" size="sm" :title="store.t('Export DOCX')" @click="exportChat" />
       </div>
       <div class="row items-center q-gutter-xs q-mt-xs">
-        <q-select v-model="persona" :options="personaOptions" emit-value map-options dense outlined :label="store.t('Persona')" style="min-width: 190px" :disable="streaming" />
-        <q-select v-model="skill" :options="skillOptions" emit-value map-options dense outlined :label="store.t('Skill')" style="min-width: 160px" :disable="streaming" />
+        <q-select
+          v-model="persona"
+          :options="filteredPersonas"
+          emit-value
+          map-options
+          use-input
+          input-debounce="0"
+          dense
+          outlined
+          :label="store.t('Persona')"
+          style="min-width: 190px"
+          :disable="streaming"
+          @filter="filterPersonas"
+        />
+        <q-select
+          v-model="skill"
+          :options="filteredSkills"
+          emit-value
+          map-options
+          use-input
+          input-debounce="0"
+          dense
+          outlined
+          :label="store.t('Skill')"
+          style="min-width: 160px; max-width: 280px"
+          :disable="streaming"
+          @filter="filterSkills"
+        />
       </div>
     </div>
 
@@ -120,6 +146,21 @@
       <q-btn flat dense no-caps icon="format_quote" :label="store.t('Quote highlight')" :disable="streaming" @click="quoteHighlight" />
       <q-btn flat dense no-caps icon="menu_book" :label="store.t('Quote this verse')" :disable="streaming" @click="quoteVerse" />
     </div>
+    <div v-if="slashVisible" class="q-px-sm q-pt-xs">
+      <q-list ref="slashListEl" dense bordered class="bm-slash rounded-borders">
+        <q-item
+          v-for="(cmd, i) in slashMatches"
+          :key="cmd"
+          clickable
+          :active="i === slashIndex"
+          active-class="bg-primary text-white"
+          @mousedown.prevent
+          @click="applySlash(cmd)"
+        >
+          <q-item-section class="text-mono">{{ cmd }}</q-item-section>
+        </q-item>
+      </q-list>
+    </div>
     <div class="row items-end q-gutter-xs q-pa-sm" style="border-top: 1px solid rgba(128,128,128,0.2)">
       <q-input
         v-model="input"
@@ -130,20 +171,13 @@
         class="col"
         :placeholder="store.t('Ask, or /bible NET John 3:16…  Ctrl+S or ⌘/Ctrl+Enter to send')"
         :disable="streaming"
+        @keydown="onSlashKey"
         @keydown.ctrl.enter.prevent="send"
         @keydown.meta.enter.prevent="send"
         @keydown.ctrl.s.prevent="send"
         @keydown.meta.s.prevent="send"
-        @keydown.escape="slashOpen = false"
-      >
-        <q-menu v-model="slashOpen" no-focus no-refocus anchor="top left" self="bottom left">
-          <q-list dense style="min-width: 220px">
-            <q-item v-for="cmd in slashMatches" :key="cmd" clickable v-close-popup @mousedown.prevent @click="applySlash(cmd)">
-              <q-item-section class="text-mono">{{ cmd }}</q-item-section>
-            </q-item>
-          </q-list>
-        </q-menu>
-      </q-input>
+        @keydown.escape="slashDismissed = true"
+      />
       <q-btn v-if="!streaming" color="primary" icon="send" round :disable="sendDisabled" @click="send" />
       <q-btn v-else color="negative" icon="stop" round @click="stop" />
     </div>
@@ -183,20 +217,29 @@ const persona = ref(localStorage.getItem('bm-agent-persona') || 'Auto')
 const skill = ref(localStorage.getItem('bm-agent-skill') || 'Auto')
 const personas = ref<string[]>(['Auto'])
 const skills = ref<string[]>(['Auto'])
+const workspaceCommands = ref<string[]>([])
 const input = ref('')
-const slashOpen = ref(false)
-const slashBuiltins = ['/bible', '/commentary', '/xrefs', '/lexicon', '/morphology', '/interlinear', '/original']
+const slashDismissed = ref(false)
+const slashIndex = ref(0)
+const slashBuiltins = [
+  '/bible', '/commentary', '/xrefs', '/lexicon', '/morphology', '/interlinear', '/original',
+  '/search', '/summary', '/chapter-summary', '/analysis', '/book-analysis', '/testimony',
+]
 const slashMatches = computed(() => {
   const value = input.value
   if (!value.startsWith('/') || value.includes(' ') || value.includes('\n')) return []
-  const commands = [...slashBuiltins, ...skills.value.filter((name) => name !== 'Auto').map((name) => '/' + name)]
+  const commands = [
+    ...slashBuiltins,
+    ...skills.value.filter((name) => name !== 'Auto').map((name) => '/' + name),
+    ...workspaceCommands.value.map((name) => '/' + name),
+  ]
   const seen = new Set<string>()
   return commands.filter((cmd) => {
     const key = cmd.toLowerCase()
     if (seen.has(key) || !key.startsWith(value.toLowerCase())) return false
     seen.add(key)
     return true
-  }).slice(0, 12)
+  })
 })
 const quotes = ref<{ label: string; text: string }[]>([])
 const messages = ref<ChatMsg[]>([])
@@ -218,6 +261,27 @@ function catalogOption(name: string) {
 }
 const personaOptions = computed(() => personas.value.map(catalogOption))
 const skillOptions = computed(() => skills.value.map(catalogOption))
+const filteredPersonas = ref<{ label: string; value: string }[]>([])
+const filteredSkills = ref<{ label: string; value: string }[]>([])
+function filterCatalog(all: { label: string; value: string }[], val: string) {
+  const q = val.trim().toLowerCase()
+  return q ? all.filter((opt) => opt.label.toLowerCase().includes(q) || opt.value.toLowerCase().includes(q)) : all
+}
+function filterPersonas(val: string, update: (fn: () => void) => void) {
+  update(() => { filteredPersonas.value = filterCatalog(personaOptions.value, val) })
+}
+function filterSkills(val: string, update: (fn: () => void) => void) {
+  update(() => { filteredSkills.value = filterCatalog(skillOptions.value, val) })
+}
+watch(personaOptions, (opts) => { filteredPersonas.value = opts }, { immediate: true })
+watch(skillOptions, (opts) => { filteredSkills.value = opts }, { immediate: true })
+const slashListEl = ref<{ $el?: HTMLElement } | null>(null)
+function scrollSlashItem() {
+  nextTick(() => {
+    slashListEl.value?.$el?.querySelector('.q-item--active')?.scrollIntoView({ block: 'nearest' })
+  })
+}
+watch(slashIndex, scrollSlashItem)
 const backendReady = computed(() => backends.value.some((b) => b.id === backend.value && b.available))
 const agentName = computed(() => backends.value.find((b) => b.id === backend.value)?.label || 'Agents')
 const missing = computed(() => backends.value.filter((b) => !b.available).map((b) => b.label))
@@ -370,9 +434,10 @@ async function exportChat() {
 }
 
 async function loadCatalog() {
-  const catalog = await callGo<{ personas?: { name: string }[]; skills?: string[] }>('GetAgentCatalog', backend.value)
+  const catalog = await callGo<{ personas?: { name: string }[]; skills?: string[]; commands?: string[] }>('GetAgentCatalog', backend.value)
   personas.value = (catalog?.personas || []).map((p) => p.name)
   skills.value = catalog?.skills?.length ? catalog.skills : ['Auto']
+  workspaceCommands.value = catalog?.commands || []
   if (!personas.value.length) personas.value = ['Auto']
   if (!personas.value.includes(persona.value)) persona.value = 'Auto'
   if (!skills.value.includes(skill.value)) skill.value = 'Auto'
@@ -449,13 +514,35 @@ watch(backend, async (id) => {
 })
 watch(persona, (v) => localStorage.setItem('bm-agent-persona', v))
 watch(skill, (v) => localStorage.setItem('bm-agent-skill', v))
-watch(slashMatches, (list) => {
-  slashOpen.value = list.length > 0
+const slashVisible = computed(() => !slashDismissed.value && slashMatches.value.length > 0)
+watch(input, () => {
+  slashDismissed.value = false
 })
+watch(slashMatches, () => {
+  slashIndex.value = 0
+})
+
+function onSlashKey(e: KeyboardEvent) {
+  if (!slashVisible.value) return
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    slashIndex.value = (slashIndex.value + 1) % slashMatches.value.length
+    return
+  }
+  if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    slashIndex.value = (slashIndex.value - 1 + slashMatches.value.length) % slashMatches.value.length
+    return
+  }
+  if (e.key === 'Tab' || (e.key === 'Enter' && !e.ctrlKey && !e.metaKey)) {
+    e.preventDefault()
+    applySlash(slashMatches.value[slashIndex.value] || slashMatches.value[0])
+  }
+}
 
 function applySlash(cmd: string) {
   input.value = cmd + ' '
-  slashOpen.value = false
+  slashDismissed.value = true
 }
 
 watch(() => store.agentInbox, () => takeInbox())
@@ -473,6 +560,10 @@ watch(() => store.agentInbox, () => takeInbox())
 .bm-agent-panel {
   border: 1px solid rgba(128, 128, 128, 0.35);
   border-radius: 8px;
+}
+.bm-slash {
+  max-height: 220px;
+  overflow: auto;
 }
 .bm-agent-body :deep(h1) { font-size: 1.2rem; margin: 0.4em 0 0.2em; }
 .bm-agent-body :deep(h2) { font-size: 1.08rem; margin: 0.4em 0 0.2em; }

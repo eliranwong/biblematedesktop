@@ -65,6 +65,9 @@
           v-else
           v-model="splitterModel"
           :horizontal="isPortrait"
+          :limits="[15, 85]"
+          :disable="layout !== 2"
+          :separator-class="layout === 2 ? '' : 'hidden'"
           class="full-height"
           style="height: 100%"
         >
@@ -223,13 +226,23 @@ const shareQR = ref('')
 const isPortrait = ref(window.innerWidth < window.innerHeight)
 
 const layout = computed(() => store.settings.layout || 2)
+const splitRatio = ref(readSplit())
+function readSplit() {
+  const n = Number(localStorage.getItem('bm-split'))
+  return n >= 15 && n <= 85 ? n : 50
+}
 const splitterModel = computed({
   get() {
     if (layout.value === 1) return 100
     if (layout.value === 3) return 0
-    return 50
+    return splitRatio.value
   },
-  set() {},
+  set(value: number) {
+    if (layout.value !== 2) return
+    const next = Math.min(85, Math.max(15, value))
+    splitRatio.value = next
+    localStorage.setItem('bm-split', String(next))
+  },
 })
 
 function passageLink() {
@@ -255,7 +268,7 @@ function passageLink() {
     Maps: 'maps',
     Chronology: 'chronology',
     Timelines: 'timelines',
-    ReadingPlan: 'readingplan',
+    ReadingPlan: 'reading',
     Indexes: 'indexes',
     Summary: 'summary',
     Analysis: 'analysis',
@@ -273,8 +286,8 @@ function passageLink() {
     MultiTool: 'multitool',
     Parousia: 'parousia',
     Agents: 'agents',
-    BookIndex: 'bookindex',
-    ChapterIndex: 'chapterindex',
+    BookIndex: 'bookindexes',
+    ChapterIndex: 'chapterindexes',
   }
   const params = new URLSearchParams()
   params.set('bbt', bible.bible || store.currentBible)
