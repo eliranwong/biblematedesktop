@@ -43,7 +43,7 @@
         @update:model-value="onBibles"
       >
         <template #selected-item="scope">
-          <q-chip removable dense :tabindex="scope.tabindex" @remove="scope.removeAtIndex(scope.index)">{{ scope.opt }}</q-chip>
+          <q-chip removable dense :tabindex="scope.tabindex" @remove="scope.removeAtIndex(scope.index)">{{ optionCode(scope.opt) }}</q-chip>
         </template>
       </q-select>
       <q-toggle v-model="verseByVerse" dense :label="store.t('Verse-by-Verse')" @update:model-value="onMode" />
@@ -99,7 +99,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { chapterComparisonBibles, labeledBibleOptions, originalBibleOrder } from '../../utils/bibleOptions'
+import { chapterComparisonBibles, labeledBibleOptions, optionCode, originalBibleOrder } from '../../utils/bibleOptions'
 import { wordDiff } from '../../utils/wordDiff'
 
 const props = defineProps<{ tab: TabItem }>()
@@ -442,6 +442,7 @@ onMounted(() => {
 .bm-compare th {
   position: sticky;
   top: 0;
+  color: #111827;
   background: #f3f4f6;
   z-index: 2;
   font-weight: 600;
@@ -457,6 +458,7 @@ onMounted(() => {
   font-weight: 600;
   position: sticky;
   left: 0;
+  color: #111827;
   background: #f3f4f6;
   cursor: pointer;
   z-index: 1;
@@ -467,14 +469,16 @@ onMounted(() => {
 .bm-compare tbody tr.verse-row:hover td.version {
   background: rgba(25, 118, 210, 0.06);
 }
-:global(.body--dark) .bm-compare th,
-:global(.body--dark) .bm-compare .num {
+:global(body.body--dark) .bm-compare th,
+:global(body.body--dark) .bm-compare .num {
+  color: #f9fafb;
   background: #1f2937;
 }
-:global(.body--dark) .bm-compare td.version {
+:global(body.body--dark) .bm-compare td.version {
+  color: #f9fafb;
   background: #111827;
 }
-:global(.body--dark) .bm-compare tbody tr.verse-row:hover td.version {
+:global(body.body--dark) .bm-compare tbody tr.verse-row:hover td.version {
   background: rgba(255, 255, 255, 0.04);
 }
 .bm-compare :deep(.bm-diff) {

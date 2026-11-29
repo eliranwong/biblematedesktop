@@ -1614,6 +1614,34 @@ func (a *App) ImportNotesArchive() (int, error) {
 	return a.notes.ImportFile(filepath.Base(path), raw)
 }
 
+func (a *App) ExportTimeline(name string) (string, error) {
+	src, err := timelineImagePath(a.cfg.DataDir, name)
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return "", err
+	}
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		DefaultFilename: filepath.Base(src),
+		Filters:         []runtime.FileFilter{{DisplayName: "Image", Pattern: "*.png;*.jpg;*.jpeg"}},
+	})
+	if err != nil || path == "" {
+		return "", err
+	}
+	return path, os.WriteFile(path, data, 0o644)
+}
+
+func timelineImagePath(dataDir, name string) (string, error) {
+	name = strings.TrimSpace(name)
+	base := filepath.Base(name)
+	if name == "" || base != name || base == "." || strings.Contains(name, "..") {
+		return "", fmt.Errorf("unknown timeline")
+	}
+	return filepath.Join(dataDir, "books", "Timelines", base), nil
+}
+
 func (a *App) ExportTXT(defaultName, content string) (string, error) {
 	if !strings.HasSuffix(defaultName, ".txt") {
 		defaultName += ".txt"

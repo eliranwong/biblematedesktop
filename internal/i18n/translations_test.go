@@ -98,6 +98,11 @@ func TestDrawerLabels(t *testing.T) {
 		"Remove":                                {"移除", "移除"},
 		"Google did not return a sign-in code.": {"Google 沒有傳回登入代碼。", "Google 没有返回登录代码。"},
 		"Google did not return an access token": {"Google 沒有傳回存取憑證", "Google 没有返回访问凭证"},
+		"Default new tool":                      {"預設新工具", "默认新工具"},
+		"Saved studies":                         {"已儲存的研讀", "已保存的研读"},
+		"Persona and skill":                     {"角色與技能", "角色与技能"},
+		"No files yet":                          {"還沒有檔案", "还没有文件"},
+		"Use Export to save this Word file.":    {"使用匯出以儲存這份 Word 檔。", "使用导出以保存这份 Word 文件。"},
 	}
 	for key, pair := range settings {
 		if got := Get("tc", key); got != pair[0] {

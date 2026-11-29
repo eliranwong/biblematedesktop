@@ -80,6 +80,28 @@ export function readerTitle(bible: string) {
   return originalBibleOrder.includes(bible) ? bible : 'Bible'
 }
 
+const readerCodes = new Set([...originalBibleOrder, 'BHS5', 'OGNT'])
+
+// activeTranslation is the Bible a study link should open. An original-language
+// reader is not a searchable translation, so those links use the primary Bible.
+export function activeTranslation(bible: string, primary = 'NET', installed: string[] = []) {
+  const usable = (name: string) => {
+    if (!name || readerCodes.has(name)) return false
+    return installed.length === 0 || installed.includes(name)
+  }
+  if (usable(bible)) return bible
+  if (usable(primary)) return primary
+  return installed.find((name) => usable(name)) || primary || 'NET'
+}
+
+export function optionCode(opt: unknown) {
+  if (opt && typeof opt === 'object' && 'value' in opt) {
+    const value = (opt as { value?: unknown }).value
+    if (value != null && String(value) !== '') return String(value)
+  }
+  return opt == null ? '' : String(opt)
+}
+
 export function bibleOptionLabel(code: string, names: Record<string, string> = {}) {
   if (originalBibleLabels[code]) return `${code} — ${originalBibleLabels[code]}`
   const name = names[code]

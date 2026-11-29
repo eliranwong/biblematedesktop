@@ -112,7 +112,31 @@
                     <q-btn v-if="store.area2Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(2, t.id)" />
                   </q-tab>
                 </q-tabs>
-                <q-btn flat dense round icon="add" size="sm" @click="addArea2Tab" :title="store.t('Add Tool Tab')" />
+                <q-btn flat dense round icon="add" size="sm" :title="store.t('Add Tool Tab')">
+                  <q-menu>
+                    <q-list dense class="scroll" style="min-width: 240px; max-height: 420px">
+                      <q-item clickable v-close-popup @click="addArea2Tab()">
+                        <q-item-section avatar><q-icon name="star" size="xs" color="secondary" /></q-item-section>
+                        <q-item-section>{{ store.t(toolLabel[defaultToolId()] || defaultToolId()) }}</q-item-section>
+                      </q-item>
+                      <q-separator />
+                      <q-item v-for="id in toolOptions" :key="id" clickable v-close-popup @click="addArea2Tab(id)">
+                        <q-item-section>{{ store.t(toolLabel[id] || id) }}</q-item-section>
+                        <q-item-section side>
+                          <q-btn
+                            flat
+                            dense
+                            round
+                            size="sm"
+                            :icon="id === defaultToolId() ? 'star' : 'star_border'"
+                            :title="store.t('Default new tool')"
+                            @click.stop="setDefaultTool(id)"
+                          />
+                        </q-item-section>
+                      </q-item>
+                    </q-list>
+                  </q-menu>
+                </q-btn>
                 <q-btn flat dense round icon="more_vert" size="sm" :title="store.t('Tools')">
                   <q-menu>
                     <q-list dense style="min-width: 180px">
@@ -215,6 +239,7 @@ import ParousiaView from './components/teachings/ParousiaView.vue'
 import CollectionTool from './components/tools/CollectionTool.vue'
 import NamesTool from './components/tools/NamesTool.vue'
 import AiChatView from './components/ai/AiChatView.vue'
+import { toolLabel, toolOptions } from './utils/toolMenu'
 
 const store = useAppStore()
 const $q = useQuasar()
@@ -355,13 +380,24 @@ function openBiblePicker(area: 1 | 2) {
   store.bibleSelectDialogOpen = true
 }
 
-function addArea1Tab() {
-  const bcv = store.currentBCV
-  store.openInArea1(store.currentBible, bcv.b, bcv.c, bcv.v, true)
+function defaultToolId() {
+  const id = String(store.settings.default_tool || 'Agents')
+  return toolOptions.includes(id) ? id : 'Agents'
 }
 
-function addArea2Tab() {
-  store.openInArea2('Commentary', {}, true)
+function addArea1Tab() {
+  const bcv = store.currentBCV
+  store.openInArea1(store.settings.primary_bible || 'NET', bcv.b, bcv.c, bcv.v, true)
+}
+
+function addArea2Tab(title?: string) {
+  const tool = title || defaultToolId()
+  store.openInArea2(tool, { label: store.t(toolLabel[tool] || tool) }, true)
+}
+
+function setDefaultTool(id: string) {
+  store.settings.default_tool = id
+  store.saveSettings()
 }
 
 let offDeepLink: (() => void) | null = null

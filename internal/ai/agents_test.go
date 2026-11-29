@@ -151,6 +151,9 @@ func TestComposeAgentPromptIncludesSkill(t *testing.T) {
 	if !strings.Contains(got, ".claude/skills/bible/SKILL.md") || !strings.Contains(got, "> John 3:16") {
 		t.Fatalf("prompt = %s", got)
 	}
+	if !strings.Contains(got, "biblemate/2026-06-21-22-09-00_hope_theological_study.md") {
+		t.Fatal("workspace file rules were missing")
+	}
 	if strings.Contains(got, "Adopt this persona") {
 		t.Fatal("Auto should not force a persona")
 	}

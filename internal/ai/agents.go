@@ -296,9 +296,25 @@ func AgentInstructions(workspace, backend, persona, skill string) string {
 			b.WriteString("\n")
 			b.WriteString(desc)
 		}
+	} else {
+		b.WriteString(" You have access to the personas listed in " + folder + "/agents.md. Rotate them as the study moves from one question to the next.")
 	}
 	if skill != "" && !strings.EqualFold(skill, "Auto") {
 		b.WriteString("\n\nUse the skill `" + skill + "`. Read `" + folder + "/skills/" + skill + "/SKILL.md` and follow it before you answer.")
+		b.WriteString(" Do not answer scripture from memory. Retrieve verses with `python3 " + folder + "/skills/bible/bible_retriever.py`.")
+	}
+	b.WriteString("\n\nThe working directory is the workspace root. Save files with relative paths only. ")
+	b.WriteString("Save study output under biblemate/, with a timestamp prefix from `python3 -c \"import datetime; print(datetime.datetime.now().strftime('%Y-%m-%d-%H-%M-%S'))\"` and a short name ending in .md. ")
+	b.WriteString("Example: biblemate/2026-06-21-22-09-00_hope_theological_study.md. ")
+	b.WriteString("Do not say a file was saved unless you wrote it in this session, and do not write outside this workspace. ")
+	switch id {
+	case "grok", "codex":
+		b.WriteString("Save generated images with `" + folder + "/skills/image/image_placer.py` into images/. ")
+		b.WriteString("Do not call the other BibleMate CLIs.")
+	case "claude":
+		b.WriteString("Do not call the other BibleMate CLIs.")
+	default:
+		b.WriteString("Save generated images under images/.")
 	}
 	return b.String()
 }

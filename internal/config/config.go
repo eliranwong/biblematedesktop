@@ -189,6 +189,7 @@ type UserSettings struct {
 	EnableLocalHTTPAPI         bool              `json:"enable_local_http_api"`
 	HTTPPort                   int               `json:"http_port"`
 	VersesLimit                int               `json:"verses_limit"`
+	DefaultTool                string            `json:"default_tool"`
 	GoogleClientID             string            `json:"google_client_id"`
 	GoogleClientSecret         string            `json:"google_client_secret"`
 	TabsState                  map[string]any    `json:"tabs_state"`
@@ -252,6 +253,7 @@ func DefaultUserSettings() UserSettings {
 		EnableLocalHTTPAPI:      false,
 		HTTPPort:                33355,
 		VersesLimit:             2000,
+		DefaultTool:             "Agents",
 		TabsState:               map[string]any{},
 	}
 }

@@ -106,6 +106,18 @@
             <q-select v-model="store.settings.secondary_bible" :options="store.resources.bibles" outlined dense :label="store.t('Secondary Bible')" />
           </div>
           <div class="col-12">
+            <q-select
+              :model-value="store.settings.default_tool || 'Agents'"
+              :options="newToolChoices"
+              emit-value
+              map-options
+              outlined
+              dense
+              :label="store.t('Default new tool')"
+              @update:model-value="store.settings.default_tool = $event"
+            />
+          </div>
+          <div class="col-12">
             <div class="text-caption q-mb-xs">{{ store.t('Verse Comparison') }}</div>
             <q-option-group
               v-model="store.settings.verse_comparison_mode"
@@ -252,6 +264,7 @@ import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { useAppStore } from '../../stores/appStore'
+import { toolLabel, toolOptions } from '../../utils/toolMenu'
 
 const store = useAppStore()
 const $q = useQuasar()
@@ -261,6 +274,7 @@ let saving = false
 
 const originalModes = new Set(['ORB', 'OIB', 'OPB', 'ODB', 'OLB'])
 const translationBibles = computed(() => (store.resources.bibles || []).filter((name) => !originalModes.has(name)))
+const newToolChoices = computed(() => toolOptions.map((id) => ({ label: store.t(toolLabel[id] || id), value: id })))
 const commentaryOptions = computed(() => (store.resources.commentaries || []).map((code) => {
   const name = store.resources.commentary_names?.[code]
   return { label: name && name !== code ? `${code} — ${name}` : code, value: code }

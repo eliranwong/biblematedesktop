@@ -96,6 +96,7 @@
 import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { TabItem, useAppStore } from '../../stores/appStore'
+import { toolLabel, toolOptions } from '../../utils/toolMenu'
 import CommentaryTool from './CommentaryTool.vue'
 import MorphologyTool from './MorphologyTool.vue'
 import CrossReferencesTool from './CrossReferencesTool.vue'
@@ -130,45 +131,6 @@ const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
 
-const toolOptions = [
-  'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'Summary', 'Indexes', 'ChapterIndex', 'BookIndex',
-  'CompareChapter', 'Audio', 'Podcast', 'Analysis', 'Timelines', 'Chronology', 'Books', 'ReadingPlan',
-  'Notes', 'Notepad', 'Verses', 'Lexicons', 'Dictionaries', 'Encyclopedias', 'Topics', 'Characters',
-  'Locations', 'Maps', 'Names', 'Relationships', 'Promises', 'Parallels', 'Agents',
-]
-const toolLabel: Record<string, string> = {
-  Commentary: 'Commentary',
-  Morphology: 'Morphology',
-  Xrefs: 'Cross-references',
-  Treasury: 'Treasury',
-  Summary: 'Chapter Summary',
-  Indexes: 'Verse Indexes',
-  ChapterIndex: 'Chapter Indexes',
-  BookIndex: 'Book Indexes',
-  CompareChapter: 'Chapter Comparison',
-  Audio: 'Bible Audio',
-  Podcast: 'Bible Podcast',
-  Analysis: 'Book Analysis',
-  Timelines: 'Bible Timelines',
-  Chronology: 'Bible Chronology',
-  Books: 'Books',
-  ReadingPlan: 'Bible Reading Plan',
-  Notes: 'Notes',
-  Notepad: 'Notepad',
-  Verses: 'Verses',
-  Lexicons: 'Lexicons',
-  Dictionaries: 'Dictionaries',
-  Encyclopedias: 'Encyclopedia',
-  Topics: 'Topics',
-  Characters: 'Characters',
-  Locations: 'Locations',
-  Maps: 'Maps',
-  Names: 'Names',
-  Relationships: 'Relationships',
-  Promises: 'Promises',
-  Parallels: 'Parallels',
-  Agents: 'BibleMate Agents',
-}
 const toolChoices = computed(() => toolOptions.map((id) => ({ label: store.t(toolLabel[id] || id), value: id })))
 function presetLabel(name: string) {
   if (name === 'Chapter Study') return store.t('Chapter Study (Multi-Tool)')

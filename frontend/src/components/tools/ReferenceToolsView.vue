@@ -320,7 +320,7 @@ import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { labeledBibleOptions, verseComparisonBibles } from '../../utils/bibleOptions'
+import { activeTranslation, labeledBibleOptions, verseComparisonBibles } from '../../utils/bibleOptions'
 
 interface AudioTrack {
   verse: number
@@ -1128,21 +1128,20 @@ function chronText(ev: Record<string, unknown>, key: string) {
 }
 
 function openRef(refText: string) {
-  store.openInArea2('Verses', { query: refText, label: refText }, true)
+  const bible = activeTranslation(
+    store.currentBible,
+    store.settings.primary_bible || 'NET',
+    store.resources.bibles || [],
+  )
+  store.openInArea2('Verses', { query: refText, label: refText, bible }, true)
 }
 
 async function exportTimeline() {
   const period = currentPeriod.value
   if (!period?.file) return
   try {
-    const res = await fetch(`${store.mediaBaseURL}/timelines/${period.file}`)
-    const blob = await res.blob()
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = period.file
-    link.click()
-    URL.revokeObjectURL(url)
+    const saved = await callGo<string>('ExportTimeline', period.file)
+    if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
   } catch {
     $q.notify({ message: store.t('Could not export the timeline'), type: 'warning' })
   }

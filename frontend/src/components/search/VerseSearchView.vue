@@ -30,7 +30,7 @@
         @filter="filterBibles"
       >
         <template #selected-item="scope">
-          <q-chip removable dense :tabindex="scope.tabindex" @remove="scope.removeAtIndex(scope.index)">{{ scope.opt }}</q-chip>
+          <q-chip removable dense :tabindex="scope.tabindex" @remove="scope.removeAtIndex(scope.index)">{{ optionCode(scope.opt) }}</q-chip>
         </template>
       </q-select>
       <q-select
@@ -230,7 +230,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { labeledBibleOptions, originalBibleOrder, readerTitle, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
+import { labeledBibleOptions, optionCode, originalBibleOrder, readerTitle, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
 import { downloadBarChart } from '../../utils/chartImage'
 import { wordDiff } from '../../utils/wordDiff'
 
@@ -871,7 +871,8 @@ onMounted(() => {
 
 <style scoped>
 :deep(.bm-hit) {
-  background: rgba(245, 158, 11, 0.45);
+  background: #f9a8d4;
+  color: #1f2937;
   border-radius: 3px;
 }
 </style>

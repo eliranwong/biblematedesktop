@@ -14,11 +14,13 @@
           :disable="streaming"
         />
         <q-space />
+        <q-btn flat dense round icon="tune" size="sm" :title="store.t('Persona and skill')" @click="showOptions = !showOptions" />
+        <q-btn flat dense round icon="folder" size="sm" :title="store.t('Saved studies')" @click="toggleFiles" />
         <q-btn flat dense round icon="add_comment" size="sm" :title="store.t('New conversation')" @click="newConversation" />
         <q-btn flat dense round icon="delete_sweep" size="sm" :title="store.t('Clear')" @click="clearChat" />
         <q-btn flat dense round icon="download" size="sm" :title="store.t('Export DOCX')" @click="exportChat" />
       </div>
-      <div class="row items-center q-gutter-xs q-mt-xs">
+      <div v-if="showOptions" class="row items-center q-gutter-xs q-mt-xs">
         <q-select
           v-model="persona"
           :options="filteredPersonas"
@@ -50,7 +52,52 @@
       </div>
     </div>
 
-    <q-scroll-area ref="scrollArea" class="col q-pa-md">
+    <div v-if="filesOpen" class="bm-file-tree column no-wrap">
+      <div class="row items-center q-px-sm q-py-xs">
+        <div class="text-caption text-weight-bold col">{{ store.t('Saved studies') }}</div>
+        <q-btn flat dense round icon="refresh" size="sm" @click="loadFiles" />
+        <q-btn flat dense round icon="close" size="sm" @click="filesOpen = false" />
+      </div>
+      <q-scroll-area class="col">
+        <q-tree
+          :nodes="fileNodes"
+          node-key="id"
+          dense
+          no-connectors
+          :selected="selectedFileId"
+          @update:selected="onSelectFile"
+        />
+        <div v-if="!fileNodes.length" class="text-caption text-grey q-pa-sm">{{ store.t('No files yet') }}</div>
+      </q-scroll-area>
+    </div>
+
+    <div v-if="doc" class="col column no-wrap q-pa-sm">
+      <div class="row items-center q-gutter-xs q-mb-xs">
+        <q-btn flat dense no-caps icon="arrow_back" :label="store.t('Back')" @click="closeDoc" />
+        <div class="col text-subtitle2 ellipsis">{{ doc.name }}</div>
+        <q-btn
+          v-if="doc.kind === 'md' && doc.editable"
+          flat
+          dense
+          no-caps
+          :icon="editing ? 'visibility' : 'edit'"
+          :label="store.t(editing ? 'Read' : 'Edit')"
+          @click="editing = !editing"
+        />
+        <q-btn v-if="editing" flat dense no-caps icon="save" :label="store.t('Save')" @click="saveDoc" />
+        <q-btn v-if="doc.kind === 'docx'" flat dense no-caps icon="download" :label="store.t('Export')" @click="exportDoc" />
+      </div>
+      <q-scroll-area v-if="doc.kind === 'md' && !editing" class="col">
+        <div class="bm-agent-body q-pr-sm" v-html="renderMarkdown(doc.text)" />
+      </q-scroll-area>
+      <textarea v-else-if="doc.kind === 'md'" v-model="doc.text" class="col bm-file-edit" />
+      <q-scroll-area v-else-if="doc.kind === 'image'" class="col">
+        <img :src="doc.image" :alt="doc.name" style="max-width: 100%; height: auto" />
+      </q-scroll-area>
+      <div v-else class="text-grey q-pa-md">{{ store.t('Use Export to save this Word file.') }}</div>
+    </div>
+
+    <q-scroll-area v-else ref="scrollArea" class="col q-pa-md">
       <div v-if="messages.length === 0" class="text-center text-grey q-pa-lg">
         <q-icon name="smart_toy" size="48px" color="secondary" />
         <div class="text-h6 q-mt-sm">{{ store.t('BibleMate Agents') }}</div>
@@ -80,9 +127,10 @@
               dense
               icon="psychology"
               :label="store.t('Agent Thinking Monologue')"
-              :default-opened="streaming && idx === messages.length - 1"
+              :model-value="panelShown(idx, 'think')"
               header-class="text-caption text-secondary"
               class="bm-agent-panel q-mb-xs"
+              @update:model-value="setPanel(idx, 'think', $event)"
             >
               <div class="q-pa-sm bm-agent-log" v-html="renderMarkdown(m.thinking)" />
             </q-expansion-item>
@@ -91,9 +139,10 @@
               dense
               icon="construction"
               :label="store.t('Currently Executed Tool/Skill')"
-              :default-opened="streaming && idx === messages.length - 1"
+              :model-value="panelShown(idx, 'tool')"
               header-class="text-caption text-secondary"
               class="bm-agent-panel q-mb-xs"
+              @update:model-value="setPanel(idx, 'tool', $event)"
             >
               <div v-if="m.toolStatus" class="q-pa-sm text-caption">{{ m.toolStatus }}</div>
               <pre v-if="m.toolOutput" class="bm-agent-log q-ma-sm">{{ m.toolOutput }}</pre>
@@ -103,9 +152,10 @@
               dense
               icon="terminal"
               :label="store.t('System Logs (Stdout/Logger)')"
-              :default-opened="streaming && idx === messages.length - 1"
+              :model-value="panelShown(idx, 'logs')"
               header-class="text-caption text-secondary"
               class="bm-agent-panel q-mb-sm"
+              @update:model-value="setPanel(idx, 'logs', $event)"
             >
               <pre class="bm-agent-log q-ma-sm">{{ m.logs }}</pre>
             </q-expansion-item>
@@ -115,6 +165,7 @@
       </div>
     </q-scroll-area>
 
+    <template v-if="!doc">
     <div v-if="quotes.length" class="row q-gutter-xs q-px-sm q-pt-xs">
       <q-chip
         v-for="(q, i) in quotes"
@@ -181,6 +232,7 @@
       <q-btn v-if="!streaming" color="primary" icon="send" round :disable="sendDisabled" @click="send" />
       <q-btn v-else color="negative" icon="stop" round @click="stop" />
     </div>
+    </template>
   </div>
 </template>
 
@@ -244,6 +296,29 @@ const slashMatches = computed(() => {
 const quotes = ref<{ label: string; text: string }[]>([])
 const messages = ref<ChatMsg[]>([])
 const streaming = ref(false)
+const showOptions = ref(localStorage.getItem('bm-agent-options') === '1')
+const panelOpen = ref<Record<string, boolean>>({})
+const filesOpen = ref(false)
+const fileNodes = ref<WorkspaceNode[]>([])
+const selectedFileId = ref('')
+const doc = ref<WorkspaceDoc | null>(null)
+const editing = ref(false)
+
+interface WorkspaceNode {
+  id: string
+  label: string
+  dir?: boolean
+  children?: WorkspaceNode[]
+}
+
+interface WorkspaceDoc {
+  kind: string
+  name: string
+  text: string
+  image: string
+  path: string
+  editable: boolean
+}
 const scrollArea = ref<any>(null)
 let currentStreamId = ''
 let offWorkspace: (() => void) | null = null
@@ -514,6 +589,102 @@ watch(backend, async (id) => {
 })
 watch(persona, (v) => localStorage.setItem('bm-agent-persona', v))
 watch(skill, (v) => localStorage.setItem('bm-agent-skill', v))
+watch(showOptions, (v) => localStorage.setItem('bm-agent-options', v ? '1' : '0'))
+watch(streaming, (on, was) => {
+  if (was && !on) {
+    const idx = messages.value.length - 1
+    const next = { ...panelOpen.value }
+    for (const kind of ['think', 'tool', 'logs']) next[panelKey(idx, kind)] = false
+    panelOpen.value = next
+  }
+})
+
+function panelKey(idx: number, kind: string) {
+  return `${idx}:${kind}`
+}
+
+function panelShown(idx: number, kind: string) {
+  const key = panelKey(idx, kind)
+  if (key in panelOpen.value) return panelOpen.value[key]
+  return streaming.value && idx === messages.value.length - 1
+}
+
+function setPanel(idx: number, kind: string, open: boolean) {
+  panelOpen.value = { ...panelOpen.value, [panelKey(idx, kind)]: open }
+}
+
+function toggleFiles() {
+  filesOpen.value = !filesOpen.value
+  if (filesOpen.value) void loadFiles()
+}
+
+async function loadFiles() {
+  fileNodes.value = (await callGo<WorkspaceNode[]>('ListWorkspaceFiles')) || []
+}
+
+function findNode(nodes: WorkspaceNode[], id: string): WorkspaceNode | null {
+  for (const node of nodes) {
+    if (node.id === id) return node
+    if (node.children) {
+      const hit = findNode(node.children, id)
+      if (hit) return hit
+    }
+  }
+  return null
+}
+
+function canEditFile(id: string) {
+  const lower = id.toLowerCase()
+  if (!lower.endsWith('.md')) return false
+  if (lower === 'readme.md' || lower.endsWith('/readme.md')) return false
+  if (lower === 'docs' || lower.startsWith('docs/')) return false
+  if (lower === 'images/timelines' || lower.startsWith('images/timelines/')) return false
+  return true
+}
+
+async function onSelectFile(id: string) {
+  if (!id) return
+  const node = findNode(fileNodes.value, id)
+  if (!node || node.dir) return
+  selectedFileId.value = id
+  try {
+    const got = await callGo<{ kind: string; name: string; text: string; image: string }>('ReadWorkspaceFile', id)
+    if (!got) return
+    doc.value = { ...got, path: id, editable: canEditFile(id) }
+    editing.value = false
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'warning' })
+  }
+}
+
+function closeDoc() {
+  doc.value = null
+  editing.value = false
+  selectedFileId.value = ''
+}
+
+async function saveDoc() {
+  const current = doc.value
+  if (!current) return
+  try {
+    await callGo('SaveWorkspaceFile', current.path, current.text)
+    editing.value = false
+    $q.notify({ message: store.t('Saved!'), type: 'positive' })
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'warning' })
+  }
+}
+
+async function exportDoc() {
+  const current = doc.value
+  if (!current) return
+  try {
+    const saved = await callGo<string>('ExportWorkspaceFile', current.path)
+    if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'warning' })
+  }
+}
 const slashVisible = computed(() => !slashDismissed.value && slashMatches.value.length > 0)
 watch(input, () => {
   slashDismissed.value = false
@@ -549,6 +720,45 @@ watch(() => store.agentInbox, () => takeInbox())
 </script>
 
 <style scoped>
+.bm-agents {
+  position: relative;
+}
+.bm-file-tree {
+  position: absolute;
+  z-index: 4;
+  top: 42px;
+  bottom: 0;
+  left: 0;
+  width: 280px;
+  background: #fff;
+  border-right: 1px solid rgba(128, 128, 128, 0.35);
+}
+:global(body.body--dark) .bm-file-tree {
+  background: #1f2937;
+  color: #f9fafb;
+}
+.bm-file-edit {
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+  font-size: 1.05rem;
+  line-height: 1.55;
+  background: transparent;
+  color: inherit;
+}
+.bm-agent-body :deep(a),
+.bm-agent-log :deep(a) {
+  color: #9d174d;
+  text-decoration: underline;
+}
+:global(body.body--dark) .bm-agent-body :deep(a),
+:global(body.body--dark) .bm-agent-log :deep(a) {
+  color: #f9a8d4;
+}
 .bm-agents :deep(.q-message-name) {
   font-size: 0.75rem;
   font-weight: 600;
