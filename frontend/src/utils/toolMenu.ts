@@ -1,9 +1,16 @@
+// Same sequence as the left menu: study tools, then search, then BibleMate Agents.
 export const toolOptions = [
-  'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'Summary', 'Indexes', 'ChapterIndex', 'BookIndex',
-  'CompareChapter', 'Audio', 'Podcast', 'Analysis', 'Timelines', 'Chronology', 'Books', 'ReadingPlan',
-  'Notes', 'Notepad', 'Verses', 'Lexicons', 'Dictionaries', 'Encyclopedias', 'Topics', 'Characters',
-  'Locations', 'Maps', 'Names', 'Relationships', 'Promises', 'Parallels', 'Agents',
+  'BookIndex', 'ChapterIndex', 'Indexes', 'Analysis', 'Summary',
+  'Xrefs', 'Treasury', 'Commentary', 'Morphology', 'CompareChapter',
+  'VerseComparison', 'Timelines', 'Chronology', 'Audio', 'Podcast',
+  'ReadingPlan', 'Books', 'Notes', 'Notepad', 'MultiTool',
+  'Verses', 'Parallels', 'Promises', 'Topics', 'Relationships',
+  'Characters', 'Names', 'Maps', 'Locations', 'Dictionaries',
+  'Encyclopedias', 'Lexicons', 'Agents',
 ]
+
+// A pane cannot contain the workspace that holds the panes.
+export const paneToolOptions = toolOptions.filter((id) => id !== 'MultiTool')
 
 export const toolLabel: Record<string, string> = {
   Commentary: 'Commentary',
@@ -15,6 +22,7 @@ export const toolLabel: Record<string, string> = {
   ChapterIndex: 'Chapter Indexes',
   BookIndex: 'Book Indexes',
   CompareChapter: 'Chapter Comparison',
+  VerseComparison: 'Verse Comparison',
   Audio: 'Bible Audio',
   Podcast: 'Bible Podcast',
   Analysis: 'Book Analysis',
@@ -24,6 +32,7 @@ export const toolLabel: Record<string, string> = {
   ReadingPlan: 'Bible Reading Plan',
   Notes: 'Notes',
   Notepad: 'Notepad',
+  MultiTool: 'Multi-Tool Workspace',
   Verses: 'Verses',
   Lexicons: 'Lexicons',
   Dictionaries: 'Dictionaries',

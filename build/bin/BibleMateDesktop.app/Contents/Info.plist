@@ -6,7 +6,7 @@
         <key>CFBundleName</key>
         <string>BibleMateDesktop</string>
         <key>CFBundleExecutable</key>
-        <string>BibleMateDesktop</string>
+        <string>BibleMateAI</string>
         <key>CFBundleIdentifier</key>
         <string>com.wails.biblematedesktop</string>
         <key>CFBundleVersion</key>

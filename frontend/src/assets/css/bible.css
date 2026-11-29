@@ -824,8 +824,25 @@ body.body--dark .bm-compare tbody tr.verse-row:hover td.version {
   background: rgba(255, 255, 255, 0.04);
 }
 body.body--dark .bm-file-tree {
-  background: #1f2937;
-  color: #f9fafb;
+  background: #1d1d1d;
+  color: #f3f4f6;
+  border-right-color: rgba(255, 255, 255, 0.12);
+}
+body.body--dark .bm-file-tree .q-tree__node-header-content {
+  color: #f3f4f6;
+}
+body.body--dark .bm-file-tree .q-tree__node--selected {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+}
+body.body--dark .bm-file-tree .q-tree__node--selected .q-tree__node-header-content {
+  color: #fff;
+}
+body.body--dark .bm-file-tree .q-focus-helper,
+body.body--dark .bm-file-tree .q-focus-helper:before,
+body.body--dark .bm-file-tree .q-focus-helper:after {
+  background: transparent;
+  opacity: 0;
 }
 body.body--dark .bm-agent-body a,
 body.body--dark .bm-agent-log a {

@@ -75,7 +75,7 @@
               <CompareChapterTool v-else-if="pane.tool === 'CompareChapter'" :tab="pane.view" />
               <ScopeIndexTool v-else-if="pane.tool === 'BookIndex' || pane.tool === 'ChapterIndex'" :tab="pane.view" />
               <NotesTool v-else-if="pane.tool === 'Notes' || pane.tool === 'Notepad'" :tab="pane.view" />
-              <VerseSearchView v-else-if="pane.tool === 'Verses'" :tab="pane.view" />
+              <VerseSearchView v-else-if="pane.tool === 'Verses' || pane.tool === 'VerseComparison'" :tab="pane.view" />
               <ReadingPlanTool v-else-if="pane.tool === 'ReadingPlan'" :tab="pane.view" />
               <MapTool v-else-if="pane.tool === 'Maps'" :tab="pane.view" />
               <FamilyTool v-else-if="pane.tool === 'Relationships'" :tab="pane.view" />
@@ -96,7 +96,8 @@
 import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { toolLabel, toolOptions } from '../../utils/toolMenu'
+import { toolLabel, paneToolOptions } from '../../utils/toolMenu'
+import { verseComparisonBibles } from '../../utils/bibleOptions'
 import CommentaryTool from './CommentaryTool.vue'
 import MorphologyTool from './MorphologyTool.vue'
 import CrossReferencesTool from './CrossReferencesTool.vue'
@@ -131,7 +132,7 @@ const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
 
-const toolChoices = computed(() => toolOptions.map((id) => ({ label: store.t(toolLabel[id] || id), value: id })))
+const toolChoices = computed(() => paneToolOptions.map((id) => ({ label: store.t(toolLabel[id] || id), value: id })))
 function presetLabel(name: string) {
   if (name === 'Chapter Study') return store.t('Chapter Study (Multi-Tool)')
   if (name === 'Verse Deep Dive') return store.t('Verse Deep Dive (Multi-Tool)')
@@ -150,12 +151,25 @@ function nextId() {
   return `p${paneSeq}`
 }
 
-function createPane(tool: string, src?: Partial<Pane> & { b?: number; c?: number; v?: number }): Pane {
+function comparisonQuery(b: number, c: number, v: number) {
+  const versions = verseComparisonBibles({
+    bibles: store.resources.bibles || [],
+    mode: store.settings.verse_comparison_mode,
+    custom: store.settings.verse_comparison_bibles || [],
+    active: store.currentBible,
+    primary: store.settings.primary_bible,
+  })
+  const ref = `${store.bookName(b, true)} ${c}:${v}`
+  return versions.length ? `${versions.join(',')}:::${ref}` : ref
+}
+
+function createPane(tool: string, src?: Partial<Pane> & { b?: number; c?: number; v?: number; query?: string }): Pane {
   const sync = typeof src?.sync === 'boolean' ? src.sync : followsBible.has(tool)
   const b = sync ? props.tab.b : Number(src?.b) || props.tab.b
   const c = sync ? props.tab.c : Number(src?.c) || props.tab.c
   const v = sync ? props.tab.v : Number(src?.v) || props.tab.v
   const id = src?.id || nextId()
+  const comparison = tool === 'VerseComparison'
   return {
     id,
     tool,
@@ -164,12 +178,13 @@ function createPane(tool: string, src?: Partial<Pane> & { b?: number; c?: number
     sync,
     view: {
       id: `${props.tab.id}__${id}`,
-      label: tool,
-      title: tool,
+      label: comparison ? store.t('Verse Comparison') : tool,
+      title: comparison ? 'Verses' : tool,
       bible: props.tab.bible,
       b,
       c,
       v,
+      query: comparison ? (src?.query || comparisonQuery(b, c, v)) : src?.query,
     },
   }
 }
@@ -185,7 +200,7 @@ function toPanes(raw: unknown): Pane[] {
   const out: Pane[] = []
   for (const item of raw) {
     const tool = typeof item === 'string' ? item : String((item as Pane)?.tool || '')
-    if (!toolOptions.includes(tool)) continue
+    if (!paneToolOptions.includes(tool)) continue
     const src = typeof item === 'string' ? undefined : (item as Pane & { b?: number; c?: number; v?: number })
     out.push(createPane(tool, src))
   }
@@ -230,18 +245,15 @@ function syncFromBible() {
 }
 
 function addPane(tool: string) {
-  if (!toolOptions.includes(tool)) return
+  if (!paneToolOptions.includes(tool)) return
   panes.value = [...panes.value, createPane(tool)]
 }
 
 function setTool(idx: number, tool: string) {
   const pane = panes.value[idx]
-  if (!pane || pane.tool === tool || !toolOptions.includes(tool)) return
-  pane.tool = tool
-  pane.view.title = tool
-  pane.view.label = tool
-  pane.sync = followsBible.has(tool)
-  if (pane.sync) copyPassage(pane)
+  if (!pane || pane.tool === tool || !paneToolOptions.includes(tool)) return
+  const next = createPane(tool, { id: pane.id, collapsed: pane.collapsed, maximized: pane.maximized, b: pane.view.b, c: pane.view.c, v: pane.view.v })
+  panes.value.splice(idx, 1, next)
 }
 
 function toggleSync(idx: number) {

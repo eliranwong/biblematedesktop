@@ -31,11 +31,12 @@
           input-debounce="0"
           emit-value
           map-options
+          :display-value="selectedBible"
           @filter="filterBibles"
         >
           <template #option="scope">
             <q-item v-if="scope.opt.header" dense class="text-caption text-weight-bold text-primary">
-              <q-item-section>{{ scope.opt.label }}</q-item-section>
+              <q-item-section>{{ store.t(scope.opt.label) }}</q-item-section>
             </q-item>
             <q-item v-else v-bind="scope.itemProps">
               <q-item-section>{{ scope.opt.label }}</q-item-section>

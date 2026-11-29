@@ -66,7 +66,8 @@
         dense
         outlined
         options-dense
-        style="min-width: 160px; max-width: 280px"
+        :display-value="selectedAudio"
+        style="min-width: 96px"
         @filter="filterAudio"
       />
       <q-space />

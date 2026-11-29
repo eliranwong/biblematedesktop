@@ -24,7 +24,7 @@
           @click="toggleNotes"
           class="q-mr-xs"
         />
-        <q-btn flat dense round icon="smart_toy" :title="store.t('BibleMate Agents')" class="q-mr-xs" @click="store.focusAgents()" />
+        <q-btn flat dense round icon="smart_toy" :title="store.t('BibleMate Agents')" class="q-mr-xs" @click.stop="store.focusAgents()" />
         <q-btn
           flat
           dense
@@ -79,7 +79,18 @@
                     <q-btn v-if="store.area1Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(1, t.id)" />
                   </q-tab>
                 </q-tabs>
-                <q-btn flat dense round icon="add" size="sm" @click="addArea1Tab" :title="store.t('Add Bible Tab')" />
+                <q-btn flat dense round icon="add" size="sm" :title="store.t('Add Bible Tab')">
+                  <q-menu>
+                    <q-list dense class="scroll" style="min-width: 260px; max-height: 420px">
+                      <template v-for="opt in bibleTabOptions" :key="(opt.value || opt.label) + (opt.header ? '-h' : '')">
+                        <q-item-label v-if="opt.header" header class="text-weight-bold text-primary">{{ store.t(opt.label) }}</q-item-label>
+                        <q-item v-else clickable v-close-popup @click="addArea1Tab(opt.value || '')">
+                          <q-item-section>{{ opt.label }}</q-item-section>
+                        </q-item>
+                      </template>
+                    </q-list>
+                  </q-menu>
+                </q-btn>
                 <q-btn flat dense round icon="more_vert" size="sm" :title="store.t('Bibles')">
                   <q-menu>
                     <q-list dense style="min-width: 180px">
@@ -112,6 +123,18 @@
                     <q-btn v-if="store.area2Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(2, t.id)" />
                   </q-tab>
                 </q-tabs>
+                <q-btn flat dense round icon="add" size="sm" :title="store.t('Add Parallel Tab')">
+                  <q-menu>
+                    <q-list dense class="scroll" style="min-width: 260px; max-height: 420px">
+                      <template v-for="opt in bibleTabOptions" :key="'p-' + (opt.value || opt.label) + (opt.header ? '-h' : '')">
+                        <q-item-label v-if="opt.header" header class="text-weight-bold text-primary">{{ store.t(opt.label) }}</q-item-label>
+                        <q-item v-else clickable v-close-popup @click="addArea2Bible(opt.value || '')">
+                          <q-item-section>{{ opt.label }}</q-item-section>
+                        </q-item>
+                      </template>
+                    </q-list>
+                  </q-menu>
+                </q-btn>
                 <q-btn flat dense round icon="add" size="sm" :title="store.t('Add Tool Tab')">
                   <q-menu>
                     <q-list dense class="scroll" style="min-width: 240px; max-height: 420px">
@@ -137,8 +160,8 @@
                   </q-menu>
                 </q-btn>
               </div>
-              <q-tab-panels v-model="store.activeArea2Tab" animated class="col">
-                <q-tab-panel v-for="t in store.area2Tabs" :key="t.id" :name="t.id" class="q-pa-none full-height">
+              <q-tab-panels v-model="store.activeArea2Tab" class="col">
+                <q-tab-panel v-for="t in store.area2Tabs" :key="t.id + ':' + t.title" :name="t.id" class="q-pa-none full-height">
                   <BibleReaderView v-if="['Bible', 'ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(t.title)" :tab="t" :area="2" />
                   <CommentaryTool v-else-if="t.title === 'Commentary'" :tab="t" />
                   <MorphologyTool v-else-if="t.title === 'Morphology'" :tab="t" />
@@ -224,6 +247,7 @@ import CollectionTool from './components/tools/CollectionTool.vue'
 import NamesTool from './components/tools/NamesTool.vue'
 import AiChatView from './components/ai/AiChatView.vue'
 import { toolLabel, toolOptions } from './utils/toolMenu'
+import { groupedBibleOptions, verseComparisonBibles } from './utils/bibleOptions'
 
 const store = useAppStore()
 const $q = useQuasar()
@@ -364,12 +388,48 @@ function openBiblePicker(area: 1 | 2) {
   store.bibleSelectDialogOpen = true
 }
 
-function addArea1Tab() {
+const bibleTabOptions = computed(() => groupedBibleOptions(store.resources.bibles || [], store.resources.bible_names || {}))
+
+function addArea1Tab(bible: string) {
+  if (!bible) return
   const bcv = store.currentBCV
-  store.openInArea1(store.settings.primary_bible || 'NET', bcv.b, bcv.c, bcv.v, true)
+  store.openInArea1(bible, bcv.b, bcv.c, bcv.v, true)
+}
+
+function addArea2Bible(bible: string) {
+  if (!bible) return
+  const bcv = store.currentBCV
+  const readers = ['ORB', 'OIB', 'OPB', 'ODB', 'OLB']
+  const title = readers.includes(bible) ? bible : 'Bible'
+  store.openInArea2(title, {
+    bible,
+    b: bcv.b,
+    c: bcv.c,
+    v: bcv.v,
+    label: `${bible} ${store.bookName(bcv.b)} ${bcv.c}`,
+  }, true, false)
 }
 
 function addArea2Tab(title: string) {
+  if (title === 'VerseComparison') {
+    const bcv = store.currentBCV
+    const versions = verseComparisonBibles({
+      bibles: store.resources.bibles || [],
+      mode: store.settings.verse_comparison_mode,
+      custom: store.settings.verse_comparison_bibles || [],
+      active: store.currentBible,
+      primary: store.settings.primary_bible,
+    })
+    const ref = `${store.bookName(bcv.b, true)} ${bcv.c}:${bcv.v}`
+    store.openInArea2('Verses', {
+      b: bcv.b,
+      c: bcv.c,
+      v: bcv.v,
+      query: versions.length ? `${versions.join(',')}:::${ref}` : ref,
+      label: store.t('Verse Comparison'),
+    }, true)
+    return
+  }
   store.openInArea2(title, { label: store.t(toolLabel[title] || title) }, true)
 }
 

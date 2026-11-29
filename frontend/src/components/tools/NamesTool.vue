@@ -63,6 +63,12 @@ const destinations = computed(() => [
   { title: 'Encyclopedias', label: store.t('Encyclopedias') },
 ])
 
+function nameLocale() {
+  if (store.settings.ui_language === 'sc') return 'zh-Hans'
+  if (store.settings.ui_language === 'tc') return 'zh-Hant'
+  return 'en'
+}
+
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return names.value
@@ -73,7 +79,11 @@ const showingSimilar = ref(false)
 const shown = computed(() => (showingSimilar.value ? similar.value : filtered.value))
 
 async function load() {
-  names.value = (await callGo<BibleName[]>('ListBibleNames')) || []
+  const res = (await callGo<Record<string, string>>('GetBibleNames', '')) || {}
+  const locale = nameLocale()
+  names.value = Object.keys(res)
+    .map((name) => ({ name, meaning: res[name] || '' }))
+    .sort((a, b) => a.name.localeCompare(b.name, locale))
 }
 
 async function remember() {
@@ -122,6 +132,9 @@ watch(query, () => {
 })
 watch(() => props.tab.query, (q) => {
   if (q) query.value = q
+})
+watch(() => store.settings.ui_language, () => {
+  void load()
 })
 onMounted(load)
 </script>
