@@ -3,6 +3,7 @@
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <div class="text-subtitle2 q-px-xs">{{ store.t(toolTitles[tab.title] || tab.title) }}</div>
       <q-input v-if="tab.title === 'Chronology'" v-model="filter" dense outlined class="col" style="max-width: 280px" :placeholder="store.t('Filter year, event, or reference')" @update:model-value="load" @keyup.enter="load" />
+      <q-btn v-if="tab.title === 'Chronology'" flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copyChronology" />
       <q-btn v-if="tab.title === 'Chronology'" flat dense no-caps icon="table_chart" label="XLSX" @click="exportChronology('xlsx')" />
       <q-btn v-if="tab.title === 'Chronology'" flat dense no-caps icon="download" label="TXT" @click="exportChronology('txt')" />
       <template v-if="tab.title === 'Timelines' && currentPeriod">
@@ -19,14 +20,28 @@
         />
         <q-btn flat dense round icon="chevron_right" :disable="timelineIndex >= timelinePeriods.length - 1" @click="timelineIndex++" />
         <q-toggle v-model="fitTimeline" dense :label="store.t('Fit width')" />
+        <q-btn flat dense no-caps icon="image" :label="store.t('Export image')" @click="exportTimeline" />
       </template>
       <template v-if="tab.title === 'Books'">
-        <q-select v-model="selectedBook" :options="store.resources.books" dense outlined style="min-width: 180px" @update:model-value="loadBookChapters()" />
+        <q-select
+          v-model="selectedBook"
+          :options="filteredBookTitles"
+          dense
+          outlined
+          use-input
+          fill-input
+          hide-selected
+          input-debounce="0"
+          style="min-width: 220px"
+          @filter="filterBookTitles"
+          @update:model-value="loadBookChapters()"
+        />
         <q-btn flat dense round icon="chevron_left" :disable="bookChapterIndex <= 0" @click="stepBook(-1)" />
         <q-select v-if="bookChapters.length" v-model="selectedChapter" :options="bookChapters.map((c) => ({ label: c.title, value: c.id }))" emit-value map-options dense outlined style="min-width: 180px" @update:model-value="loadBookContent" />
         <q-btn flat dense round icon="chevron_right" :disable="bookChapterIndex < 0 || bookChapterIndex >= bookChapters.length - 1" @click="stepBook(1)" />
         <q-input v-model="bookQuery" dense outlined style="min-width: 160px" :placeholder="store.t('Search this book')" @keyup.enter="searchBook" />
         <q-btn dense color="primary" icon="search" @click="searchBook" />
+        <q-btn flat dense round icon="content_copy" :title="store.t('Copy')" @click="copyBook" />
       </template>
       <q-select v-if="tab.title === 'Audio'" v-model="selectedAudio" :options="audioVersions" dense outlined style="min-width: 120px" />
       <q-space />
@@ -70,6 +85,7 @@
         <q-input v-model="passage" dense outlined style="min-width: 200px" placeholder="John 3:16" @keyup.enter="jumpStudy" />
         <q-btn dense color="primary" icon="search" @click="jumpStudy" />
         <q-btn flat dense round icon="chevron_right" @click="stepStudy(1)" />
+        <q-btn v-if="tab.title === 'Summary'" flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copySummary" />
         <q-btn v-if="tab.title === 'Summary'" flat dense no-caps icon="description" label="DOCX" @click="exportSummary('docx')" />
         <q-btn v-if="tab.title === 'Summary'" flat dense no-caps icon="download" label="TXT" @click="exportSummary('txt')" />
       </template>
@@ -87,6 +103,7 @@
           @filter="filterBibleBooks"
           @update:model-value="chooseAnalysisBook"
         />
+        <q-btn flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copyAnalysis" />
         <q-btn flat dense no-caps icon="description" label="DOCX" @click="exportAnalysis('docx')" />
         <q-btn flat dense no-caps icon="download" label="TXT" @click="exportAnalysis('txt')" />
       </template>
@@ -113,17 +130,18 @@
 
     <q-scroll-area class="col q-pa-md">
       <!-- Chronology -->
-      <div v-if="tab.title === 'Chronology'">
-        <q-timeline v-if="chronology.length" color="primary">
+      <div v-if="tab.title === 'Chronology'" class="bm-chronology">
+        <q-timeline v-if="chronology.length" color="primary" side="right">
           <q-timeline-entry
             v-for="(ev, idx) in chronology"
             :key="idx"
-            :title="ev.event"
-            :subtitle="ev.year"
+            :title="chronText(ev, 'event')"
+            :subtitle="chronText(ev, 'year')"
             icon="menu_book"
           >
-            <ref v-if="ev.linked" @click="openRef(ev.reference)">{{ ev.reference }}</ref>
-            <span v-else>{{ ev.reference }}</span>
+            <button v-if="chronText(ev, 'reference')" type="button" class="bm-chron-ref" @click="openRef(chronText(ev, 'reference'))">
+              {{ chronText(ev, 'reference') }}
+            </button>
           </q-timeline-entry>
         </q-timeline>
         <div v-else class="text-grey">{{ store.t('No events match that filter.') }}</div>
@@ -229,12 +247,12 @@
               <q-btn flat round dense color="primary" :icon="currentTrackIndex === idx && isPlaying ? 'volume_up' : 'volume_off'" />
             </q-item-section>
             <q-item-section>
-              <div v-if="tab.title === 'Podcast'" class="text-body1">
+              <div v-if="tab.title === 'Podcast'" class="bm-chapter">
                 <vid>{{ passageTitle }}<template v-if="trk.verse"> {{ trk.verse }}</template></vid>
                 {{ trk.text || trk.label }}
               </div>
-              <div v-else-if="trk.text" v-html="`<vid>${trk.verse}</vid> ${trk.text}`" />
-              <div v-else><vid>{{ trk.verse }}</vid> {{ trk.label }}</div>
+              <div v-else-if="trk.text" class="bm-chapter" v-html="`<vid>${trk.verse}</vid> ${trk.text}`" />
+              <div v-else class="bm-chapter"><vid>{{ trk.verse }}</vid> {{ trk.label }}</div>
               <div v-if="trk.clips && trk.clips.length > 1" class="text-caption text-grey">{{ trk.clips.length }} {{ store.t('words') }}</div>
             </q-item-section>
           </q-item>
@@ -294,6 +312,15 @@ const bookTimeline: Record<number, number> = {
 const bookHost = ref<HTMLElement | null>(null)
 const studyHost = ref<HTMLElement | null>(null)
 const selectedBook = ref('')
+const filteredBookTitles = ref<string[]>([])
+
+function filterBookTitles(val: string, update: (fn: () => void) => void) {
+  update(() => {
+    const books = store.resources.books || []
+    const q = val.trim().toLowerCase()
+    filteredBookTitles.value = q ? books.filter((name) => name.toLowerCase().includes(q)) : books
+  })
+}
 const bookChapters = ref<{ id: number; title: string }[]>([])
 const selectedChapter = ref<number | null>(null)
 const bookQuery = ref('')
@@ -445,6 +472,29 @@ function analysisMarkdown() {
     .filter((part) => part.trim())
     .join('\n\n')
   return body ? `# ${title}\n\n${body}` : ''
+}
+
+async function copyText(text: string) {
+  const body = text.trim()
+  if (!body) {
+    $q.notify({ message: store.t('Nothing to export'), type: 'warning' })
+    return
+  }
+  await navigator.clipboard.writeText(body)
+  $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
+}
+
+function copyAnalysis() {
+  void copyText(analysisMarkdown())
+}
+
+function copySummary() {
+  void copyText(summarySource.value)
+}
+
+function copyChronology() {
+  const rows = chronology.value.map((ev) => [chronText(ev, 'year'), chronText(ev, 'event'), chronText(ev, 'reference')])
+  void copyText(rows.map((r) => `${r[0]} — ${r[1]} (${r[2]})`).join('\n'))
 }
 
 async function exportAnalysis(fmt: 'txt' | 'docx') {
@@ -632,7 +682,9 @@ function inPane() {
 }
 
 function placeMedia(title: string, opts: Partial<TabItem>) {
-  if (inPane() && title === props.tab.title) {
+  // Keep the move on this Audio or Podcast tab. The active tool tab may be
+  // something else while a chapter is still playing.
+  if (title === props.tab.title) {
     if (opts.b != null) props.tab.b = opts.b
     if (opts.c != null) props.tab.c = opts.c
     if (opts.v != null) props.tab.v = opts.v
@@ -938,8 +990,37 @@ function openComparison() {
   openVerseTool('Verses', { query: versions.length ? `${versions.join(',')}:::${ref}` : ref, label: ref })
 }
 
+function chronText(ev: Record<string, unknown>, key: string) {
+  const value = ev[key] ?? ev[key.charAt(0).toUpperCase() + key.slice(1)]
+  return typeof value === 'string' ? value : ''
+}
+
 function openRef(refText: string) {
   store.openInArea2('Verses', { query: refText, label: refText }, true)
+}
+
+async function exportTimeline() {
+  const period = currentPeriod.value
+  if (!period?.file) return
+  try {
+    const res = await fetch(`${store.mediaBaseURL}/timelines/${period.file}`)
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = period.file
+    link.click()
+    URL.revokeObjectURL(url)
+  } catch {
+    $q.notify({ message: store.t('Could not export the timeline'), type: 'warning' })
+  }
+}
+
+async function copyBook() {
+  const text = bookHost.value?.innerText?.trim() || ''
+  if (!text) return
+  await navigator.clipboard.writeText(text)
+  $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
 }
 
 async function exportChronology(fmt: 'txt' | 'xlsx') {
@@ -990,3 +1071,19 @@ onMounted(() => {
   load()
 })
 </script>
+
+<style scoped>
+.bm-chronology {
+  padding: 12px 8px 12px 36px;
+}
+.bm-chron-ref {
+  border: 0;
+  background: transparent;
+  color: var(--q-primary);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+}
+</style>

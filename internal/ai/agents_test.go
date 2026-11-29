@@ -23,6 +23,37 @@ func TestParsePersonas(t *testing.T) {
 	}
 }
 
+func TestStreamEventsFromEachCLI(t *testing.T) {
+	var kinds []string
+	on := func(kind, content string) {
+		if content == "" {
+			t.Fatalf("empty %s", kind)
+		}
+		kinds = append(kinds, kind+":"+content)
+	}
+	parseStreamJSONEvent(map[string]any{"type": "thought", "data": "weighing the verse"}, on)
+	parseStreamJSONEvent(map[string]any{"type": "text", "data": "The verse says"}, on)
+	parseStreamJSONEvent(map[string]any{"type": "tool_call", "toolName": "bash", "rawInput": map[string]any{"command": "rg love"}}, on)
+	parseStreamJSONEvent(map[string]any{
+		"event": "step_update",
+		"step_update": map[string]any{
+			"step_type":      "agent_response",
+			"text_delta":     "In the beginning",
+			"thinking_delta": "opening line",
+		},
+	}, on)
+	parseStreamJSONEvent(map[string]any{
+		"type": "item.completed",
+		"item": map[string]any{"type": "reasoning", "text": []any{map[string]any{"text": "the author is Paul"}}},
+	}, on)
+	joined := strings.Join(kinds, "\n")
+	for _, want := range []string{"thinking:weighing the verse", "text:The verse says", "tool:Executing: bash", "text:In the beginning", "thinking:opening line", "thinking:the author is Paul"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %s in %s", want, joined)
+		}
+	}
+}
+
 func TestPlanWorkspaceLaunch(t *testing.T) {
 	args, stdin, err := PlanWorkspaceLaunch("codex", "/ws", "hello", "", "")
 	if err != nil || stdin != "hello" || !containsArg(args, "exec") || containsArg(args, "resume") {

@@ -14,6 +14,10 @@
       <q-badge v-else color="primary">{{ store.t('Notepad') }}</q-badge>
       <div class="text-subtitle2">{{ isNotepad ? '~/biblemate/notes/notepad.md' : noteKind }}</div>
       <q-space />
+      <q-btn flat dense round :icon="reading ? 'edit' : 'visibility'" :title="store.t(reading ? 'Edit' : 'Read')" @click="reading = !reading" />
+      <q-btn v-if="!isNotepad" flat dense round icon="cloud" :title="driveMessage" @click="driveAction">
+        <q-tooltip>{{ driveMessage }}</q-tooltip>
+      </q-btn>
       <q-btn color="primary" dense icon="save" :label="store.t('Save')" @click="save" />
       <q-btn v-if="!isNotepad" flat dense icon="delete" @click="remove" :title="store.t('Delete this note')" />
       <q-btn flat dense icon="download" :title="store.t('Download')">
@@ -43,8 +47,21 @@
       <input ref="fileInput" type="file" accept=".md,.txt,text/markdown,text/plain" style="display: none" @change="onImport" />
     </div>
 
-    <div class="row col no-wrap" style="min-height: 0">
-      <div v-if="showIndex && !isNotepad" class="column q-pr-sm" style="width: 240px; min-height: 0">
+    <div class="col relative-position" style="min-height: 0">
+      <q-input
+        v-if="!reading"
+        v-model="content"
+        type="textarea"
+        outlined
+        class="full-height"
+        input-class="bm-note-input"
+        input-style="height: 100%; min-height: 100%; font-family: inherit; font-size: 1.05rem; line-height: 1.55;"
+        :placeholder="store.t('Start typing your notes here...')"
+      />
+      <q-scroll-area v-else class="full-height bordered rounded-borders q-pa-md">
+        <div class="bm-study-html" v-html="rendered" />
+      </q-scroll-area>
+      <div v-if="showIndex && !isNotepad" class="bm-note-index column">
         <q-input v-model="filter" dense outlined :placeholder="store.t('Find a note')" class="q-mb-xs" />
         <q-scroll-area class="col">
           <q-list dense>
@@ -67,32 +84,15 @@
           </q-list>
         </q-scroll-area>
       </div>
-    <q-splitter v-model="split" class="col" style="min-height: 0">
-      <template #before>
-        <q-input
-          v-model="content"
-          type="textarea"
-          outlined
-          class="full-height q-pr-xs"
-          input-style="height: 100%; font-family: monospace;"
-          :placeholder="store.t('Start typing your notes here...')"
-        />
-      </template>
-      <template #after>
-        <q-scroll-area class="full-height q-pl-sm bordered rounded-borders q-pa-sm">
-          <div class="bm-study-html" v-html="rendered" />
-        </q-scroll-area>
-      </template>
-    </q-splitter>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { marked } from 'marked'
-import { callGo } from '../../bridge/wails'
+import { callGo, onGoEvent } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
 
 const props = defineProps<{ tab: TabItem }>()
@@ -106,10 +106,13 @@ const noteLabel = computed(() => {
   return `${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v}`
 })
 const content = ref('')
+const loaded = ref('')
+const driveConnected = ref(false)
+const driveMessage = ref(store.t('Google Drive'))
 const passage = ref('')
 const filter = ref('')
-const showIndex = ref(true)
-const split = ref(50)
+const showIndex = ref(false)
+const reading = ref(false)
 interface NoteItem {
   key: string
   b: number
@@ -215,6 +218,29 @@ async function load() {
   } else {
     content.value = await callGo<string>('GetNote', props.tab.b, props.tab.c, props.tab.v)
   }
+  loaded.value = content.value
+}
+
+async function refreshDrive() {
+  const st = await callGo<{ connected: boolean; message: string }>('NotesSyncStatus')
+  driveConnected.value = !!st?.connected
+  driveMessage.value = st?.message || store.t('Google Drive')
+}
+
+async function driveAction() {
+  if (driveConnected.value) {
+    const report = await callGo<{ error?: string; uploaded: number; downloaded: number; conflicts: number }>('SyncNotesNow')
+    if (report?.error) $q.notify({ message: report.error, type: 'warning' })
+    else $q.notify({ message: store.t('Notes synced'), type: 'positive', timeout: 1200 })
+  } else {
+    $q.notify({ message: store.t('Opening Google sign-in'), type: 'info', timeout: 1500 })
+    const st = await callGo<{ message: string; connected: boolean }>('ConnectGoogleDrive')
+    driveConnected.value = !!st?.connected
+    driveMessage.value = st?.message || driveMessage.value
+    $q.notify({ message: driveMessage.value, type: st?.connected ? 'positive' : 'warning' })
+  }
+  if (content.value === loaded.value) await load()
+  await loadIndex()
 }
 
 async function jump() {
@@ -337,8 +363,42 @@ async function exportDocx() {
 
 watch(content, schedulePreview)
 watch(() => [props.tab.title, props.tab.b, props.tab.c, props.tab.v], load)
+const stopSync = onGoEvent('notes-sync', async () => {
+  if (content.value === loaded.value) await load()
+  if (!isNotepad.value) await loadIndex()
+  await refreshDrive()
+})
 onMounted(async () => {
   await load()
-  if (!isNotepad.value) await loadIndex()
+  if (!isNotepad.value) {
+    await loadIndex()
+    await refreshDrive()
+  }
 })
+onUnmounted(stopSync)
 </script>
+
+<style scoped>
+.bm-note-index {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(320px, 80%);
+  padding: 8px;
+  background: var(--bm-panel, #fff);
+  border-right: 1px solid rgba(128, 128, 128, 0.35);
+  box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);
+}
+:global(body.body--dark) .bm-note-index {
+  background: #1d1d1d;
+}
+:deep(.q-field),
+:deep(.q-field__inner),
+:deep(.q-field__control),
+:deep(.q-field__control-container),
+:deep(.bm-note-input) {
+  height: 100%;
+}
+</style>

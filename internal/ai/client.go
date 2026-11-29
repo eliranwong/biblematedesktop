@@ -446,13 +446,14 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 		return err
 	}
 
+	onEvent("log", "starting "+id+"\n")
 	if stderr != nil {
 		go func() {
 			sc := bufio.NewScanner(stderr)
 			for sc.Scan() {
 				line := strings.TrimSpace(sc.Text())
 				if line != "" {
-					onEvent("thinking", line+"\n")
+					onEvent("log", line+"\n")
 				}
 			}
 		}()
@@ -482,7 +483,169 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 	return cmd.Wait()
 }
 
+func eventText(v any) string {
+	switch t := v.(type) {
+	case string:
+		return t
+	case []any:
+		var b strings.Builder
+		for _, part := range t {
+			if s, ok := part.(string); ok {
+				b.WriteString(s)
+				continue
+			}
+			m, ok := part.(map[string]any)
+			if !ok {
+				continue
+			}
+			if s, ok := m["text"].(string); ok {
+				b.WriteString(s)
+			}
+		}
+		return b.String()
+	default:
+		return ""
+	}
+}
+
+func toolDetail(v any) string {
+	if s, ok := v.(string); ok {
+		return strings.TrimSpace(s)
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return ""
+	}
+	for _, key := range []string{"command", "cmd", "CommandLine", "query", "Query", "path", "Path", "file_path", "target_file", "pattern", "description", "toolSummary", "prompt", "Prompt"} {
+		if s, ok := m[key].(string); ok && strings.TrimSpace(s) != "" {
+			return strings.TrimSpace(s)
+		}
+	}
+	return ""
+}
+
 func parseStreamJSONEvent(obj map[string]any, onEvent func(kind, content string)) {
+	evType, _ := obj["type"].(string)
+	if evType == "" {
+		evType, _ = obj["event"].(string)
+	}
+
+	// Grok streaming-json: text and thought live in data, not in a text field.
+	switch evType {
+	case "text":
+		if data, ok := obj["data"].(string); ok && data != "" {
+			onEvent("text", data)
+			return
+		}
+	case "thought":
+		if data, ok := obj["data"].(string); ok && data != "" {
+			onEvent("thinking", data)
+			return
+		}
+	case "tool_call":
+		name, _ := obj["toolName"].(string)
+		if name == "" {
+			name, _ = obj["title"].(string)
+		}
+		if name == "" {
+			name = "tool"
+		}
+		detail := toolDetail(obj["rawInput"])
+		line := "Executing: " + name
+		if detail != "" {
+			line += " — " + detail
+		}
+		onEvent("tool", line)
+		onEvent("log", line+"\n")
+		return
+	case "tool_call_update":
+		out := eventText(obj["rawOutput"])
+		if out == "" {
+			out = eventText(obj["content"])
+		}
+		if out != "" {
+			onEvent("tool_output", out)
+		}
+		return
+	case "error":
+		msg, _ := obj["message"].(string)
+		if msg == "" {
+			msg = eventText(obj["error"])
+		}
+		if msg != "" {
+			onEvent("log", "error: "+msg+"\n")
+			onEvent("error", msg)
+		}
+		return
+	case "end", "turn.completed", "thread.started", "turn.started":
+		onEvent("log", evType+"\n")
+		return
+	}
+
+	// Antigravity stream-json wraps each step.
+	if evType == "step_update" {
+		step, _ := obj["step_update"].(map[string]any)
+		if step == nil {
+			return
+		}
+		stepType, _ := step["step_type"].(string)
+		switch stepType {
+		case "agent_response":
+			if d, _ := step["text_delta"].(string); d != "" {
+				onEvent("text", d)
+			}
+			if d, _ := step["thinking_delta"].(string); d != "" {
+				onEvent("thinking", d)
+			} else if t := eventText(step["thinking"]); t != "" {
+				onEvent("thinking", t+"\n\n")
+			} else if t := eventText(step["thought"]); t != "" {
+				onEvent("thinking", t+"\n\n")
+			}
+		case "tool":
+			name, _ := step["tool_name"].(string)
+			if name == "" {
+				name = "tool"
+			}
+			info, _ := step["tool_info"].(map[string]any)
+			var detail string
+			if info != nil {
+				detail = toolDetail(info["parameters"])
+			}
+			state, _ := step["state"].(string)
+			line := name
+			if state != "" {
+				line += " (" + state + ")"
+			}
+			if detail != "" {
+				line += " — " + detail
+			}
+			onEvent("tool", line)
+			onEvent("log", "tool "+line+"\n")
+			if info != nil {
+				if out := eventText(info["output"]); out != "" {
+					onEvent("tool_output", out)
+				}
+			}
+		}
+		return
+	}
+	if evType == "result" {
+		if res, ok := obj["result"].(map[string]any); ok {
+			if resp, _ := res["response"].(string); resp != "" {
+				onEvent("replace_text", resp)
+			}
+			if status, _ := res["status"].(string); status != "" && status != "SUCCESS" {
+				errText, _ := res["error"].(string)
+				if errText == "" {
+					errText = status
+				}
+				onEvent("error", errText)
+			}
+			onEvent("log", "antigravity finished\n")
+			return
+		}
+	}
+
 	// Direct thinking / thought fields
 	if th, ok := obj["thinking"].(string); ok && th != "" {
 		onEvent("thinking", th+"\n\n")
@@ -491,8 +654,10 @@ func parseStreamJSONEvent(obj map[string]any, onEvent func(kind, content string)
 		onEvent("thinking", th+"\n\n")
 	}
 
-	// Claude / Agy stream-json assistant or delta messages
-	evType, _ := obj["type"].(string)
+	// Claude stream-json assistant or delta messages
+	if evType == "" {
+		evType, _ = obj["type"].(string)
+	}
 	if evType == "assistant" {
 		if msg, ok := obj["message"].(map[string]any); ok {
 			if parts, ok := msg["content"].([]any); ok {
@@ -543,19 +708,58 @@ func parseStreamJSONEvent(obj map[string]any, onEvent func(kind, content string)
 		}
 	}
 
-	// Codex JSON events
+	// Codex JSONL wraps each item in item.started, item.updated, or item.completed.
 	if item, ok := obj["item"].(map[string]any); ok {
 		it, _ := item["type"].(string)
-		if it == "reasoning" {
-			if t, _ := item["text"].(string); t != "" {
-				onEvent("thinking", t+"\n\n")
+		text := eventText(item["text"])
+		if text == "" {
+			text = eventText(item["content"])
+		}
+		if text == "" {
+			text = eventText(item["summary"])
+		}
+		phase, _ := item["phase"].(string)
+		switch it {
+		case "reasoning", "agent_reasoning":
+			if text != "" {
+				onEvent("thinking", text+"\n\n")
 			}
 			return
-		}
-		if it == "agent_message" {
-			if t, _ := item["text"].(string); t != "" {
-				onEvent("text", t+"\n")
+		case "agent_message":
+			if text == "" {
+				return
 			}
+			if phase == "final_answer" || phase == "final" {
+				onEvent("replace_text", text)
+				return
+			}
+			onEvent("text", text+"\n")
+			return
+		}
+		switch it {
+		case "command_execution", "exec_command", "tool_call", "function_call", "mcp_tool_call", "web_search", "file_change", "collab_tool_call":
+			detail := eventText(item["command"])
+			if detail == "" {
+				detail = eventText(item["query"])
+			}
+			if detail == "" {
+				detail = toolDetail(item["arguments"])
+			}
+			if detail == "" {
+				detail = toolDetail(item["input"])
+			}
+			if detail == "" {
+				detail = it
+			}
+			onEvent("tool", it+": "+detail)
+			out := eventText(item["aggregated_output"])
+			if out == "" {
+				out = eventText(item["output"])
+			}
+			if out != "" {
+				onEvent("tool_output", out)
+			}
+			onEvent("log", it+" "+detail+"\n")
 			return
 		}
 	}

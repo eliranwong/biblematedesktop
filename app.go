@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"BibleMateDesktop/internal/ai"
 	"BibleMateDesktop/internal/ai/mcp_tools"
@@ -45,6 +46,9 @@ type App struct {
 	cfg           *config.Manager
 	apiEngine     *api.Engine
 	notes         *notes.Store
+	drive         *notes.Syncer
+	syncMu        sync.Mutex
+	syncTimer     *time.Timer
 	aiClient      *ai.Client
 	linkMu        sync.Mutex
 	pendingLink   *deeplink.Link
@@ -54,17 +58,20 @@ type App struct {
 
 func NewApp() *App {
 	cfg := config.NewManager()
-	return &App{
+	app := &App{
 		cfg:       cfg,
 		apiEngine: api.NewEngine(cfg),
 		notes:     notes.NewStore(cfg.NotesDir),
 		aiClient:  ai.NewClient(),
 	}
+	app.drive = notes.NewSyncer(app.notes)
+	return app
 }
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	a.AcceptDeepLinkArgs(os.Args)
+	go a.watchNoteSync()
 }
 
 // AcceptDeepLink opens a biblemate:// link in this window.
@@ -341,6 +348,15 @@ func (a *App) GetMorphologyBreakdown(query string, books []int, chapter int) []d
 }
 
 func (a *App) SearchBible(query string, bibles []string, bookFilter []int, mode int, caseSensitive bool) db.BibleSearchResponse {
+	return a.searchBible(query, bibles, bookFilter, mode, caseSensitive, a.cfg.GetSettings().VersesLimit)
+}
+
+// SearchBibleAll returns every match, for an export that ignores the verse display limit.
+func (a *App) SearchBibleAll(query string, bibles []string, bookFilter []int, mode int, caseSensitive bool) db.BibleSearchResponse {
+	return a.searchBible(query, bibles, bookFilter, mode, caseSensitive, -1)
+}
+
+func (a *App) searchBible(query string, bibles []string, bookFilter []int, mode int, caseSensitive bool, limit int) db.BibleSearchResponse {
 	s := a.cfg.GetSettings()
 	custom := a.cfg.IsCustomAuthorized()
 	var paths []string
@@ -356,36 +372,48 @@ func (a *App) SearchBible(query string, bibles []string, bookFilter []int, mode 
 	}
 	if db.IsMorphologyQuery(query) {
 		morphDB := a.cfg.ResolveDB("morphology.sqlite", custom)
-		refs, limited := db.MorphologyRefs(morphDB, query, bookFilter, 0, s.VersesLimit)
-		return versesFromRefs(paths, refs, s.UiLanguage, limited)
+		refs, _ := db.MorphologyRefs(morphDB, query, bookFilter, 0, 0)
+		return versesFromAllRefs(paths, refs, s.UiLanguage, limit)
 	}
-	if refs, ok, limited := db.IndexEntryRefs(filepath.Join(a.cfg.DataDir, "data", "biblePeople.data"), filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), query, s.UiLanguage, s.VersesLimit); ok {
-		return versesFromRefs(paths, refs, s.UiLanguage, limited)
+	if refs, ok, _ := db.IndexEntryRefs(filepath.Join(a.cfg.DataDir, "data", "biblePeople.data"), filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), query, s.UiLanguage, 0); ok {
+		return versesFromAllRefs(paths, refs, s.UiLanguage, limit)
 	}
 	var queryVector []float32
 	if mode == 3 {
 		queryVector, _ = db.EmbedQuery(query)
 	}
-	res := db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, s.VersesLimit, s.UiLanguage, true, filepath.Join(a.cfg.DataDir, "vectors", "bible.db"), queryVector)
+	res := db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, limit, s.UiLanguage, true, filepath.Join(a.cfg.DataDir, "vectors", "bible.db"), queryVector)
 	for i := range res.Results {
 		res.Results[i].Content = parser.AddBibleWordTooltips(res.Results[i].Content, res.Results[i].Bible)
 	}
 	return res
 }
 
-func versesFromRefs(paths []string, refs [][3]int, lang string, limited bool) db.BibleSearchResponse {
+// versesFromAllRefs loads verse text up to the display limit and counts every match.
+// The chart uses the full counts. The verse list stops at the limit.
+func versesFromAllRefs(paths []string, refs [][3]int, lang string, limit int) db.BibleSearchResponse {
 	resp := db.BibleSearchResponse{
 		Results:       []db.SearchVerseResult{},
 		BookCounts:    map[int]int{},
 		ChapterCounts: map[string]int{},
-		LimitReached:  limited,
+	}
+	n := len(paths)
+	if n < 1 {
+		n = 1
+	}
+	for _, r := range refs {
+		resp.BookCounts[r[0]] += n
+		resp.ChapterCounts[fmt.Sprintf("%d:%d", r[0], r[1])] += n
+	}
+	show := refs
+	if limit > 0 && len(refs) > limit {
+		show = refs[:limit]
+		resp.LimitReached = true
 	}
 	for _, path := range paths {
 		abb := strings.TrimSuffix(filepath.Base(path), ".bible")
-		for _, verse := range db.FetchVersesByRef(path, abb, lang, refs) {
+		for _, verse := range db.FetchVersesByRef(path, abb, lang, show) {
 			resp.Results = append(resp.Results, verse)
-			resp.BookCounts[verse.Book]++
-			resp.ChapterCounts[fmt.Sprintf("%d:%d", verse.Book, verse.Chapter)]++
 		}
 	}
 	return resp
@@ -457,6 +485,14 @@ func (a *App) GetMorphology(b, c, v int) []db.MorphWord {
 }
 
 func (a *App) GetXrefs(bible string, b, c, v int, query string) map[string]any {
+	return a.xrefQuery(bible, b, c, v, query, false)
+}
+
+func (a *App) GetXrefsAll(bible string, b, c, v int, query string) map[string]any {
+	return a.xrefQuery(bible, b, c, v, query, true)
+}
+
+func (a *App) xrefQuery(bible string, b, c, v int, query string, all bool) map[string]any {
 	s := a.cfg.GetSettings()
 	lang := s.UiLanguage
 	p := parser.NewVerseParser(lang)
@@ -484,19 +520,29 @@ func (a *App) GetXrefs(bible string, b, c, v int, query string) map[string]any {
 	}
 	joined := strings.Join(pieces, "; ")
 	expanded := p.ExtractExhaustiveReferences(joined)
+	bookCounts := map[int]int{}
+	chapterCounts := map[string]int{}
+	for _, r := range expanded {
+		bookCounts[r[0]]++
+		chapterCounts[fmt.Sprintf("%d:%d", r[0], r[1])]++
+	}
 	limit := s.VersesLimit
 	if limit <= 0 {
 		limit = 2000
 	}
+	show := expanded
 	limited := false
-	if len(expanded) > limit {
-		expanded = expanded[:limit]
+	if !all && len(expanded) > limit {
+		show = expanded[:limit]
 		limited = true
 	}
 	dbPath := a.cfg.GetBiblePath(bible, custom)
 	abb := strings.TrimSuffix(filepath.Base(dbPath), ".bible")
-	verses := db.MarkLeadingSources(db.FetchVersesByRef(dbPath, abb, lang, expanded), inputRefs)
-	return map[string]any{"raw": joined, "query": query, "verses": verses, "limit_reached": limited}
+	verses := db.MarkLeadingSources(db.FetchVersesByRef(dbPath, abb, lang, show), inputRefs)
+	return map[string]any{
+		"raw": joined, "query": query, "verses": verses, "limit_reached": limited,
+		"book_counts": bookCounts, "chapter_counts": chapterCounts,
+	}
 }
 
 func (a *App) GetCRBooks() map[string]int {
@@ -610,6 +656,15 @@ func (a *App) ListCollectionTopics(table, query string) []db.CollectionTopic {
 }
 
 func (a *App) GetCollectionVerses(table, key, bible string) map[string]any {
+	return a.collectionVerses(table, key, bible, false)
+}
+
+// GetCollectionVersesAll returns every verse in the article, past the display limit.
+func (a *App) GetCollectionVersesAll(table, key, bible string) map[string]any {
+	return a.collectionVerses(table, key, bible, true)
+}
+
+func (a *App) collectionVerses(table, key, bible string, all bool) map[string]any {
 	s := a.cfg.GetSettings()
 	if bible == "" {
 		bible = s.PrimaryBible
@@ -617,10 +672,17 @@ func (a *App) GetCollectionVerses(table, key, bible string) map[string]any {
 	coll := filepath.Join(a.cfg.DataDir, "collections3.sqlite")
 	topic, passages := db.FetchCollectionEntry(coll, table, key)
 	p := parser.NewVerseParser(s.UiLanguage)
-	refs := p.ExpandRefs(p.ExtractAllReferences(passages, true))
+	allRefs := p.ExpandRefs(p.ExtractAllReferences(passages, true))
+	bookCounts := map[int]int{}
+	chapterCounts := map[string]int{}
+	for _, r := range allRefs {
+		bookCounts[r[0]]++
+		chapterCounts[fmt.Sprintf("%d:%d", r[0], r[1])]++
+	}
+	refs := allRefs
 	limit := s.VersesLimit
 	limited := false
-	if limit > 0 && len(refs) > limit {
+	if !all && limit > 0 && len(refs) > limit {
 		refs = refs[:limit]
 		limited = true
 	}
@@ -629,10 +691,12 @@ func (a *App) GetCollectionVerses(table, key, bible string) map[string]any {
 		verses = []db.SearchVerseResult{}
 	}
 	return map[string]any{
-		"topic":         db.PlainStudyText(topic),
-		"key":           key,
-		"verses":        verses,
-		"limit_reached": limited,
+		"topic":          db.PlainStudyText(topic),
+		"key":            key,
+		"verses":         verses,
+		"limit_reached":  limited,
+		"book_counts":    bookCounts,
+		"chapter_counts": chapterCounts,
 	}
 }
 
@@ -1293,7 +1357,89 @@ func (a *App) GetNote(b, c, v int) string {
 }
 
 func (a *App) SaveNote(b, c, v int, content string) error {
-	return a.notes.SaveNote(b, c, v, content)
+	err := a.notes.SaveNote(b, c, v, content)
+	if err == nil {
+		a.scheduleNoteSync()
+	}
+	return err
+}
+
+// NotesSyncStatus reports whether notes can copy to the user's Google Drive.
+func (a *App) NotesSyncStatus() notes.SyncStatus {
+	return a.drive.Status()
+}
+
+// ConnectGoogleDrive opens the browser so the user can sign in, then syncs.
+func (a *App) ConnectGoogleDrive() notes.SyncStatus {
+	authURL, err := a.drive.BeginLogin()
+	if err != nil {
+		st := a.drive.Status()
+		st.Message = err.Error()
+		return st
+	}
+	if a.ctx != nil {
+		runtime.BrowserOpenURL(a.ctx, authURL)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	if err := a.drive.FinishLogin(ctx); err != nil {
+		st := a.drive.Status()
+		st.Message = err.Error()
+		return st
+	}
+	report := a.drive.Sync(context.Background())
+	a.emitNoteSync(report)
+	st := a.drive.Status()
+	if report.Error != "" {
+		st.Message = report.Error
+	}
+	return st
+}
+
+// SyncNotesNow copies local notes with Google Drive.
+func (a *App) SyncNotesNow() notes.SyncReport {
+	report := a.drive.Sync(context.Background())
+	a.emitNoteSync(report)
+	return report
+}
+
+func (a *App) scheduleNoteSync() {
+	if a.drive == nil || !a.drive.Connected() {
+		return
+	}
+	a.syncMu.Lock()
+	defer a.syncMu.Unlock()
+	if a.syncTimer != nil {
+		a.syncTimer.Stop()
+	}
+	a.syncTimer = time.AfterFunc(2*time.Second, func() {
+		report := a.drive.Sync(context.Background())
+		a.emitNoteSync(report)
+	})
+}
+
+func (a *App) watchNoteSync() {
+	time.Sleep(3 * time.Second)
+	if a.drive != nil && a.drive.Connected() {
+		a.emitNoteSync(a.drive.Sync(context.Background()))
+	}
+	tick := time.NewTicker(time.Minute)
+	defer tick.Stop()
+	for range tick.C {
+		if a.drive != nil && a.drive.Connected() {
+			a.emitNoteSync(a.drive.Sync(context.Background()))
+		}
+	}
+}
+
+func (a *App) emitNoteSync(report notes.SyncReport) {
+	if a.ctx == nil {
+		return
+	}
+	if report.Uploaded == 0 && report.Downloaded == 0 && report.Removed == 0 && report.Conflicts == 0 && report.Error == "" {
+		return
+	}
+	runtime.EventsEmit(a.ctx, "notes-sync", report)
 }
 
 func (a *App) GetChapterNotesVerses(b, c int) []string {

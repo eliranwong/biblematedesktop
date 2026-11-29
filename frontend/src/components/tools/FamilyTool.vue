@@ -20,11 +20,11 @@
       <q-btn flat dense round icon="person" :title="store.t('Bible Characters')" @click="openCharacter" />
       <q-btn flat dense no-caps icon="auto_stories" :label="store.t('Show All Verses')" @click="openVerses" />
     </div>
-    <q-scroll-area class="col q-pa-md">
+    <q-scroll-area class="col q-pa-md bm-family">
       <div v-if="loading" class="text-center q-pa-lg"><q-spinner color="primary" /></div>
       <div v-else-if="graph.name" class="column q-gutter-md" style="max-width: 720px; margin: 0 auto">
         <div v-if="graph.parents.length">
-          <div class="text-caption text-weight-bold text-grey-7">{{ store.t('Parents') }}</div>
+          <div class="text-caption text-weight-bold bm-rel-label">{{ store.t('Parents') }}</div>
           <div class="row q-gutter-xs q-mt-xs">
             <q-btn v-for="p in graph.parents" :key="p.id" outline dense no-caps :color="sexColor(p.sex)" :icon="sexIcon(p.sex)" :label="p.name" @click="select(p.id)" />
           </div>
@@ -39,7 +39,7 @@
           </div>
         </q-card>
         <div v-if="graph.children.length">
-          <div class="text-caption text-weight-bold text-grey-7">{{ store.t('Children') }}</div>
+          <div class="text-caption text-weight-bold bm-rel-label">{{ store.t('Children') }}</div>
           <div class="row q-gutter-xs q-mt-xs">
             <q-btn v-for="p in graph.children" :key="p.id" outline dense no-caps :color="sexColor(p.sex)" :icon="sexIcon(p.sex)" :label="p.name" @click="select(p.id)" />
           </div>
@@ -129,6 +129,7 @@ const familyLinks = computed<RelLink[]>(() => {
 })
 
 function sexColor(sex: string) {
+  if (store.settings.dark_mode) return sex === 'F' ? 'pink-3' : 'light-blue-4'
   return sex === 'F' ? 'pink' : 'primary'
 }
 function sexIcon(sex: string) {
@@ -204,8 +205,18 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.bm-person.is-m { background: rgba(59, 130, 246, 0.16); color: #1d4ed8; }
-.bm-person.is-f { background: rgba(236, 72, 153, 0.16); color: #9d174d; }
-:global(body.body--dark) .bm-person.is-m { color: #93c5fd; }
-:global(body.body--dark) .bm-person.is-f { color: #f9a8d4; }
+.bm-rel-label { color: #6b7280; letter-spacing: 0.04em; text-transform: uppercase; }
+.bm-person.is-m { background: #dbeafe; color: #1e40af; }
+.bm-person.is-f { background: #fce7f3; color: #9d174d; }
+:global(body.body--dark) .bm-rel-label { color: #9ca3af; }
+:global(body.body--dark) .bm-person.is-m {
+  background: #1f2937;
+  color: #22d3ee;
+  border-color: #06b6d4;
+}
+:global(body.body--dark) .bm-person.is-f {
+  background: #1f2937;
+  color: #e879f9;
+  border-color: #d946ef;
+}
 </style>

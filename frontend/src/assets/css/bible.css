@@ -263,6 +263,16 @@ ind {
   display: block;
   margin: 0.35em 0 0.35em 1.25em;
 }
+.bm-study-html p.bm-ok-2 {
+  margin: 0.75em 0 0.2em;
+}
+.bm-study-html p.bm-ok-3 {
+  margin: 0.3em 0 0.15em 1.4em;
+}
+.bm-study-html p.bm-section {
+  font-weight: 700;
+  margin: 0.7em 0 0.25em;
+}
 p ind {
   display: inline;
   margin: 0;

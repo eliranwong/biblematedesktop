@@ -18,9 +18,23 @@
         </template>
       </q-input>
       <q-btn color="primary" dense icon="search" :loading="searching" @click="applyQuery" />
-      <q-btn flat dense no-caps icon="table_chart" label="XLSX" :disable="!visible.length" @click="exportAs('xlsx')" />
-      <q-btn flat dense no-caps icon="description" label="DOCX" :disable="!visible.length" @click="exportAs('docx')" />
-      <q-btn flat dense no-caps icon="download" label="TXT" :disable="!visible.length" @click="exportAs('txt')" />
+      <q-btn flat dense round :icon="showEntries ? 'menu_open' : 'menu'" :title="store.t(showEntries ? 'Hide entries' : 'Show entries')" @click="showEntries = !showEntries" />
+      <q-btn flat dense no-caps icon="content_copy" :label="store.t('Copy')" :disable="!visible.length" @click="copyVisible" />
+      <q-btn flat dense no-caps icon="download" :label="store.t('Export')" :disable="!visible.length && !activeKey">
+        <q-menu>
+          <q-list dense>
+            <q-item-label header>{{ store.t('Displayed verses') }}</q-item-label>
+            <q-item clickable v-close-popup @click="exportAs('txt', false)"><q-item-section>TXT</q-item-section></q-item>
+            <q-item clickable v-close-popup @click="exportAs('docx', false)"><q-item-section>DOCX</q-item-section></q-item>
+            <q-item clickable v-close-popup @click="exportAs('xlsx', false)"><q-item-section>XLSX</q-item-section></q-item>
+            <q-separator />
+            <q-item-label header>{{ store.t('All matches') }}</q-item-label>
+            <q-item clickable v-close-popup @click="exportAs('txt', true)"><q-item-section>TXT</q-item-section></q-item>
+            <q-item clickable v-close-popup @click="exportAs('docx', true)"><q-item-section>DOCX</q-item-section></q-item>
+            <q-item clickable v-close-popup @click="exportAs('xlsx', true)"><q-item-section>XLSX</q-item-section></q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
     </div>
     <q-scroll-area v-if="view === 'outline'" class="col q-pa-sm">
       <q-expansion-item
@@ -36,10 +50,10 @@
       </q-expansion-item>
       <div v-if="!outline.length" class="text-grey text-center q-pa-lg">{{ store.t('No outline for this collection.') }}</div>
     </q-scroll-area>
-    <q-splitter v-else v-model="split" class="col" style="min-height: 0">
-      <template #before>
+    <div v-else class="row col no-wrap" style="min-height: 0">
+      <div v-show="showEntries" class="column" style="width: 280px; min-width: 200px; min-height: 0; border-right: 1px solid rgba(128,128,128,0.25)">
         <div v-if="meaningHits" class="text-caption text-secondary q-px-sm q-pt-xs">{{ store.t('Similar articles') }}</div>
-        <q-virtual-scroll class="fit" :items="filteredTopics" :virtual-scroll-item-size="42" v-slot="{ item }">
+        <q-virtual-scroll class="col" :items="filteredTopics" :virtual-scroll-item-size="42" v-slot="{ item }">
           <q-item clickable dense :active="item.key === activeKey" active-class="bg-primary text-white" @click="openTopic(item)">
             <q-item-section>
               <q-item-label>{{ item.topic }}</q-item-label>
@@ -47,14 +61,25 @@
             </q-item-section>
           </q-item>
         </q-virtual-scroll>
-      </template>
-      <template #after>
-        <div class="column full-height no-wrap">
+      </div>
+      <div class="column col full-height no-wrap" style="min-width: 0">
           <div class="row items-center q-px-sm q-pt-sm q-gutter-sm">
-            <div class="text-h6 col ellipsis">{{ topicTitle || store.t('Select an entry to view details.') }}</div>
+            <div class="text-subtitle1 col ellipsis">{{ topicTitle || store.t('Select an entry to view details.') }}</div>
             <q-input v-if="verses.length" v-model="filter" dense outlined class="col-4" :placeholder="store.t('Filter verses')" />
           </div>
-          <div v-if="verses.length" class="q-px-sm text-caption text-grey">{{ visible.length }} {{ store.t('verses') }}</div>
+          <div v-if="verses.length" class="row items-center q-px-sm q-gutter-xs">
+            <q-btn flat dense no-caps icon="bar_chart" :label="showChart ? store.t('Hide distribution') : store.t('Distribution Analysis')" @click="showChart = !showChart" />
+            <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" :title="store.t('Export image')" @click="exportChart" />
+            <span class="text-caption text-secondary">{{ visible.length }}<template v-if="limited"> / {{ matchCount }}</template> {{ store.t('verses') }}</span>
+            <q-btn v-if="bookFilter != null" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
+          </div>
+          <div v-if="showChart && chartBars.length" class="q-px-md q-pb-sm" style="max-height: 180px; overflow: auto">
+            <div v-for="bar in chartBars" :key="bar.key" class="row items-center no-wrap q-mb-xs cursor-pointer" @click="clickBar(bar)">
+              <div class="text-caption text-right q-pr-sm ellipsis" style="width: 88px">{{ bar.label }}</div>
+              <div class="col bm-xref-track"><div class="bm-xref-fill" :style="{ width: bar.pct + '%' }" /></div>
+              <div class="text-caption q-pl-sm" style="width: 36px">{{ bar.count }}</div>
+            </div>
+          </div>
           <q-scroll-area class="col q-pa-sm">
             <q-card v-for="v in visible" :key="`${v.b}-${v.c}-${v.v}`" flat bordered class="q-mb-sm">
               <q-card-section class="q-py-xs">
@@ -81,15 +106,14 @@
                   <q-space />
                   <q-btn flat dense round size="sm" icon="close" @click="removeVerse(v)" />
                 </div>
-                <div class="q-mt-xs bm-study-html" v-html="v.content" />
+                <div class="q-mt-xs bm-chapter" v-html="v.content" />
               </q-card-section>
             </q-card>
             <div v-if="!loading && !verses.length" class="text-grey text-center q-pa-lg">{{ store.t('Select an entry to view details.') }}</div>
             <div v-else-if="!loading && !visible.length" class="text-grey text-center q-pa-lg">{{ store.t('No verses match this filter.') }}</div>
           </q-scroll-area>
-        </div>
-      </template>
-    </q-splitter>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -97,6 +121,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
+import { downloadBarChart } from '../../utils/chartImage'
 import { TabItem, useAppStore } from '../../stores/appStore'
 
 interface Topic { tool: number; number: number; topic: string; key: string }
@@ -115,7 +140,13 @@ const topicTitle = ref('')
 const verses = ref<Verse[]>([])
 const filter = ref('')
 const loading = ref(false)
-const split = ref(34)
+const showEntries = ref(true)
+const showChart = ref(false)
+const limited = ref(false)
+const bookFilter = ref<number | null>(null)
+const chapterFilter = ref<number | null>(null)
+const fullBookCounts = ref<Record<string, number>>({})
+const fullChapterCounts = ref<Record<string, number>>({})
 const view = ref(props.tab.query ? 'topics' : 'outline')
 interface OutlineChapter { id: number; title: string; html?: string }
 const outline = ref<OutlineChapter[]>([])
@@ -130,8 +161,34 @@ function titleMatches(q: string) {
 const filteredTopics = computed(() => meaningHits.value || titleMatches(query.value))
 const visible = computed(() => {
   const q = filter.value.trim().toLowerCase()
-  if (!q) return verses.value
-  return verses.value.filter((v) => v.ref.toLowerCase().includes(q) || plain(v.content).toLowerCase().includes(q))
+  return verses.value.filter((v) => {
+    if (bookFilter.value != null && v.b !== bookFilter.value) return false
+    if (chapterFilter.value != null && v.c !== chapterFilter.value) return false
+    if (!q) return true
+    return v.ref.toLowerCase().includes(q) || plain(v.content).toLowerCase().includes(q)
+  })
+})
+const matchCount = computed(() => Object.values(fullBookCounts.value).reduce((sum, n) => sum + (Number(n) || 0), 0))
+const chartBars = computed(() => {
+  const pairs: { key: string; label: string; count: number; book?: number; chapter?: number }[] = []
+  if (bookFilter.value != null) {
+    const prefix = `${bookFilter.value}:`
+    for (const [key, count] of Object.entries(fullChapterCounts.value)) {
+      if (!key.startsWith(prefix) || !count) continue
+      const chapter = Number(key.slice(prefix.length))
+      pairs.push({ key, label: `${store.bookName(bookFilter.value)} ${chapter}`, count: Number(count), book: bookFilter.value, chapter })
+    }
+    pairs.sort((a, b) => (a.chapter || 0) - (b.chapter || 0))
+  } else {
+    for (const [key, count] of Object.entries(fullBookCounts.value)) {
+      const book = Number(key)
+      if (!book || !count) continue
+      pairs.push({ key: `b${book}`, label: store.bookName(book), count: Number(count), book })
+    }
+    pairs.sort((a, b) => (a.book || 0) - (b.book || 0))
+  }
+  const max = Math.max(1, ...pairs.map((p) => p.count))
+  return pairs.map((p) => ({ ...p, pct: Math.round((p.count / max) * 100) }))
 })
 
 async function loadTopics() {
@@ -146,9 +203,14 @@ async function openTopic(item: Topic) {
   loading.value = true
   filter.value = ''
   try {
-    const res = await callGo<{ topic: string; verses: Verse[] }>('GetCollectionVerses', table.value, item.key, store.currentBible)
+    const res = await callGo<{ topic: string; verses: Verse[]; limit_reached?: boolean; book_counts?: Record<string, number>; chapter_counts?: Record<string, number> }>('GetCollectionVerses', table.value, item.key, store.currentBible)
     topicTitle.value = res?.topic || item.topic
     verses.value = res?.verses || []
+    limited.value = !!res?.limit_reached
+    fullBookCounts.value = res?.book_counts || {}
+    fullChapterCounts.value = res?.chapter_counts || {}
+    bookFilter.value = null
+    chapterFilter.value = null
   } finally {
     loading.value = false
   }
@@ -213,8 +275,55 @@ function plain(html: string) {
   return tmp.innerText
 }
 
-async function exportAs(fmt: 'txt' | 'docx' | 'xlsx') {
+async function copyVisible() {
   const rows = visible.value
+  if (!rows.length) return
+  const body = `# ${topicTitle.value}\n\n` + rows.map((v) => `${v.ref}\n${plain(v.content)}`).join('\n\n')
+  await navigator.clipboard.writeText(body)
+  $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
+}
+
+function exportChart() {
+  downloadBarChart({
+    title: `${topicTitle.value} (${matchCount.value})`,
+    bars: chartBars.value.map((bar) => ({ label: bar.label, count: bar.count })),
+    filename: `${props.tab.title}_${(activeKey.value || 'topic').replace(/[^\w\-]+/g, '_')}`,
+    dark: !!store.settings.dark_mode,
+  })
+}
+
+function clearChartFilter() {
+  bookFilter.value = null
+  chapterFilter.value = null
+}
+
+async function clickBar(bar: { book?: number; chapter?: number }) {
+  if (limited.value && activeKey.value) {
+    const res = await callGo<{ verses: Verse[] }>('GetCollectionVersesAll', table.value, activeKey.value, store.currentBible)
+    verses.value = res?.verses || verses.value
+    limited.value = false
+  }
+  if (bar.chapter != null) {
+    if (chapterFilter.value === bar.chapter) clearChartFilter()
+    else {
+      bookFilter.value = bar.book ?? null
+      chapterFilter.value = bar.chapter
+    }
+    return
+  }
+  if (bookFilter.value === bar.book && chapterFilter.value == null) clearChartFilter()
+  else {
+    bookFilter.value = bar.book ?? null
+    chapterFilter.value = null
+  }
+}
+
+async function exportAs(fmt: 'txt' | 'docx' | 'xlsx', allMatches = false) {
+  let rows = visible.value
+  if (allMatches && activeKey.value) {
+    const res = await callGo<{ verses: Verse[] }>('GetCollectionVersesAll', table.value, activeKey.value, store.currentBible)
+    rows = res?.verses || []
+  }
   if (!rows.length) return
   const name = `${props.tab.title}_${(activeKey.value || 'topic').replace(/[^\w\-]+/g, '_')}`
   if (fmt === 'xlsx') {

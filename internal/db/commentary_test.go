@@ -7,6 +7,156 @@ import (
 	"testing"
 )
 
+func TestSectionTitleStandsApart(t *testing.T) {
+	got := finishCommentaryLinks(`不再見幽暗。<h>未來的君王</h>從前神使西布倫地`)
+	if strings.Contains(got, "<h>") || !strings.Contains(got, `<p class="bm-section">未來的君王</p>`) || !strings.Contains(got, "不再見幽暗。") {
+		t.Fatalf("heading = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/commentaries/c新標點和合本串珠.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 6, 12, 0, "eng")
+	if strings.Contains(live, "<h>") || !strings.Contains(live, `<p class="bm-section">未來的君王</p>`) {
+		t.Fatal("Joshua 12 still keeps the section title inside the verse")
+	}
+}
+
+func TestStoredCitationOpensTheVerse(t *testing.T) {
+	isaiah := finishCommentaryLinks(`<a href='B:B:290 55:6'>賽 55:6</a>`)
+	if strings.Contains(isaiah, "B:B:") || !strings.Contains(isaiah, `emitEvent('bcv', [23,55,6])`) || !strings.Contains(isaiah, ">賽 55:6</ref>") {
+		t.Fatalf("isaiah = %s", isaiah)
+	}
+	corinth := finishCommentaryLinks(`<a href='530 15:32'>15:32</a>`)
+	if !strings.Contains(corinth, `emitEvent('bcv', [46,15,32])`) {
+		t.Fatalf("corinth = %s", corinth)
+	}
+	folded := finishCommentaryLinks(`<ref onclick="bcv(5,30,6)">Deu 30:6; <a href='ref://5.30.16;'>Deu 30:16</ref>`)
+	if !strings.Contains(folded, `emitEvent('bcv', [5,30,6])`) || !strings.Contains(folded, `emitEvent('bcv', [5,30,16])`) || strings.Contains(folded, "ref://") {
+		t.Fatalf("folded = %s", folded)
+	}
+	shifted := finishCommentaryLinks(`<ref onclick="bcv(42,9,51)">Luk 9:18; <a href='ref://42.9.29;'>Luk 9:29</ref>`)
+	if !strings.Contains(shifted, `emitEvent('bcv', [42,9,18])`) || !strings.Contains(shifted, `emitEvent('bcv', [42,9,29])`) {
+		t.Fatalf("shifted = %s", shifted)
+	}
+	home, _ := os.UserHomeDir()
+	chain := home + "/biblemate/data_custom/commentaries/c新標點和合本串珠.commentary"
+	if _, err := os.Stat(chain); err == nil {
+		live := FetchCommentary(chain, 40, 5, 0, "eng")
+		if strings.Contains(live, "B:B:") || !strings.Contains(live, `emitEvent('bcv', [23,55,6])`) {
+			t.Fatal("Matthew 5 still leaves 賽 55:6 closed")
+		}
+	}
+	greek := home + "/biblemate/data/commentaries/cCGrk.commentary"
+	if _, err := os.Stat(greek); err == nil {
+		live := FetchCommentary(greek, 41, 12, 0, "eng")
+		if strings.Contains(live, "ref://") || !strings.Contains(live, `emitEvent('bcv', [5,30,16])`) {
+			t.Fatal("Mark 12 still folds Deuteronomy 30:16 into 30:6")
+		}
+		live = FetchCommentary(greek, 41, 4, 0, "eng")
+		if !strings.Contains(live, `emitEvent('bcv', [42,9,18])`) || !strings.Contains(live, `emitEvent('bcv', [42,9,29])`) {
+			t.Fatal("Mark 4 still opens Luke 9:18 at 9:51")
+		}
+		live = FetchCommentary(greek, 45, 9, 0, "eng")
+		if strings.Contains(live, "href='520") || !strings.Contains(live, `emitEvent('bcv', [45,2,3])`) {
+			t.Fatal("Romans 9 still leaves Romans 2:3 closed")
+		}
+	}
+}
+
+func TestJpegPictureUsesTheStandardType(t *testing.T) {
+	got := finishCommentaryLinks(`<img src="data:image/jpg;base64,abc" alt="Twin Themes">`)
+	if strings.Contains(strings.ToLower(got), "image/jpg") || !strings.Contains(got, `data:image/jpeg;base64,abc`) {
+		t.Fatalf("note = %s", got)
+	}
+	book := PrepareBookHTML(`<img src="data:image/JPG;base64,xyz" alt="map">`, false)
+	if strings.Contains(strings.ToLower(book), "image/jpg") || !strings.Contains(book, "data:image/jpeg;base64,xyz") {
+		t.Fatalf("book = %s", book)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/commentaries/cNNIBC.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 1, 1, 0, "eng")
+	if strings.Contains(strings.ToLower(live), "data:image/jpg") || !strings.Contains(live, "data:image/jpeg") || !strings.Contains(live, "Twin Themes in the Bible") {
+		t.Fatal("Genesis 1 still stores the picture as image/jpg")
+	}
+}
+
+func TestStudyBibleEnglishIsBodyType(t *testing.T) {
+	got := finishCommentaryLinks(`<p><grk>Matthew, Mark and Luke are usually known as the Synoptic Gospels.</p> Talitha <heb>)</span>`)
+	if strings.Contains(strings.ToLower(got), "<grk") || strings.Contains(strings.ToLower(got), "<heb") || !strings.Contains(got, "Synoptic Gospels") || !strings.Contains(got, "Talitha") {
+		t.Fatalf("english = %s", got)
+	}
+	kept := finishCommentaryLinks(`say, <grk>&tau;</span> and <heb>&#1514;</span>`)
+	if !strings.Contains(kept, `<grk>&tau;`) || !strings.Contains(kept, `<heb>&#1514;`) {
+		t.Fatalf("script = %s", kept)
+	}
+	paired := finishCommentaryLinks(`<grk>λόγος</grk> remains`)
+	if !strings.Contains(paired, `<grk>λόγος</grk>`) {
+		t.Fatalf("paired = %s", paired)
+	}
+	gnomon := prepareVerseCommentary("", `<p><grk>&Beta;&iota;&beta;&lambda;&omicron;&sigmaf;</span> the Book, or Roll</p>`, "eng", 40, 1)
+	if !strings.Contains(gnomon, `<grk>&Beta;&iota;&beta;&lambda;&omicron;&sigmaf;</grk>`) || strings.Contains(gnomon, "</span>") || !strings.Contains(gnomon, "the Book, or Roll") {
+		t.Fatalf("gnomon = %s", gnomon)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/commentaries/cDSB.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	homeG, _ := os.UserHomeDir()
+	gpath := homeG + "/biblemate/data_custom/commentaries/cGnomon.commentary"
+	if _, err := os.Stat(gpath); err == nil {
+		matthew := FetchCommentary(gpath, 40, 1, 1, "eng")
+		if !strings.Contains(matthew, `&sigmaf;</grk>`) || strings.Contains(matthew, `&sigmaf;</span>`) || !strings.Contains(matthew, "the Book, or Roll, of the Generation") {
+			t.Fatal("Gnomon Matthew 1:1 left the Greek word open")
+		}
+	}
+	live := FetchCommentary(path, 40, 0, 0, "eng")
+	if strings.Contains(strings.ToLower(live), "<grk") || strings.Contains(strings.ToLower(live), "<heb") || !strings.Contains(live, "Synoptic Gospels") {
+		t.Fatal("the Synoptic Gospels introduction is still in the Greek type")
+	}
+}
+
+func TestWrappedStrongNumberOpensTheLexicon(t *testing.T) {
+	got := finishCommentaryLinks(`biblos - <sup><ref onclick='lex("<num>G976")'><num>G976</ref></num></sup> Talitha <sup><num><num><num>G5008</num></num></num></sup>`)
+	if strings.Contains(got, "<num>") || !strings.Contains(got, `emitEvent("lex", ["G976"])`) || !strings.Contains(got, ">G976</ref>") || !strings.Contains(got, `emitEvent("lex", ["G5008"])`) {
+		t.Fatalf("strong = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/commentaries/cDSB.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 40, 1, 0, "eng")
+	if strings.Contains(live, "<num>") || !strings.Contains(live, `emitEvent("lex", ["G976"])`) || !strings.Contains(live, "biblos") {
+		t.Fatal("Matthew 1 did not open G976")
+	}
+	mark := FetchCommentary(path, 41, 5, 0, "eng")
+	if !strings.Contains(mark, `emitEvent("lex", ["G5008"])`) || !strings.Contains(mark, "Talitha") || strings.Contains(mark, "<num>") {
+		t.Fatal("Mark 5 did not open G5008")
+	}
+}
+
+func TestOutlineLevelIndentsThePoint(t *testing.T) {
+	got := finishCommentaryLinks(`<OK2.10.1.1.1.1><font color='1'><p><b>A. The Proclamation</b></p><OK3.10.1.1.1.1><font color='4'><p><b>1. The Moment</b></p>`)
+	if strings.Contains(got, "<OK") || !strings.Contains(got, `<p class="bm-ok-2"><b>A. The Proclamation</b>`) || !strings.Contains(got, `<p class="bm-ok-3"><b>1. The Moment</b>`) {
+		t.Fatalf("outline = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/commentaries/cBABE.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 1, 1, 0, "eng")
+	if strings.Contains(live, "<OK") || !strings.Contains(live, `class="bm-ok-2"`) || !strings.Contains(live, `class="bm-ok-3"`) || !strings.Contains(live, "The Proclamation") {
+		t.Fatalf("babe = %.400s", live)
+	}
+}
+
 func TestCalvinItalicClosesOnTheWord(t *testing.T) {
 	got := finishCommentaryLinks(`he has not used the term <hu>יצר</hu>, (<i>yatsar,<i>) which signifies to frame`)
 	if strings.Contains(got, "yatsar,<i>") || !strings.Contains(got, "<i>yatsar,</i>") || !strings.Contains(got, ") which signifies") {
@@ -350,6 +500,19 @@ func TestCommentaryTransliterationCloses(t *testing.T) {
 	if !strings.Contains(got, `<lat>beli</lat>`) {
 		t.Fatalf("closed lat = %s", got)
 	}
+	syriac := prepareVerseCommentary("", `(Syr. <lat>wa</span>-<lat>(<sup>e</sup>kad ke)set[a4wa4)</span>) <i>in porticu quatuor cubitis</i>`, "eng", 11, 7)
+	if !strings.Contains(syriac, `<lat>wa</lat>`) || !strings.Contains(syriac, `<lat>(<sup>e</sup>kad ke)set[a4wa4)</lat>`) || strings.Contains(syriac, "</span>") || !strings.Contains(syriac, "in porticu quatuor cubitis") {
+		t.Fatalf("syriac = %s", syriac)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cKD.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 11, 7, 0, "eng")
+	if !strings.Contains(live, `<lat>(<sup>e</sup>kad ke)set[a4wa4)</lat>`) || strings.Contains(live, `<lat>(<sup>e</sup>kad ke)set[a4wa4)</span>`) || !strings.Contains(live, "in porticu quatuor cubitis") {
+		t.Fatal("Keil left the Syriac word open")
+	}
 }
 
 func TestLangeUnderscoreRefsOpen(t *testing.T) {
@@ -633,7 +796,7 @@ func TestSplitBibleLinksOpenTheNamedBook(t *testing.T) {
 		t.Fatalf("adjacent range: %s", pair)
 	}
 	enochVerse := finishCommentaryLinks(`<ref onclick="bcv(18,25,5)">Job 25:5</ref> See also Enoch <ref onclick="bcv(59,1,41)">41</ref>:8`)
-	if strings.Contains(enochVerse, "[18,41,8]") || !strings.Contains(enochVerse, "[59,1,41]") {
+	if strings.Contains(enochVerse, "[18,41,8]") || strings.Contains(enochVerse, "[59,1,41]") || !strings.Contains(enochVerse, "Enoch 41:8") {
 		t.Fatalf("enoch stayed a bible verse: %s", enochVerse)
 	}
 	chapterTail := finishCommentaryLinks(`see <ref onclick="bcv(40,9,1)">ch. 9</ref>:36 and <ref onclick="bcv(42,18,1)">chap. 18</ref>:34`)
@@ -641,7 +804,7 @@ func TestSplitBibleLinksOpenTheNamedBook(t *testing.T) {
 		t.Fatalf("chapter tail: %s", chapterTail)
 	}
 	missingChapter := finishCommentaryLinks(`<ref onclick="bcv(43,25,1)">ch. 25</ref>:6`)
-	if strings.Contains(missingChapter, "[43,25,6]") || !strings.Contains(missingChapter, ">ch. 25</ref>:6") {
+	if strings.Contains(missingChapter, "[43,25") || strings.Contains(missingChapter, "bcv(43,25") || !strings.Contains(missingChapter, "ch. 25:6") {
 		t.Fatalf("missing chapter: %s", missingChapter)
 	}
 	crossChapter := finishCommentaryLinks(`<ref onclick="bcv(41,2,23)">Mk 2:23-3</ref>:6`)

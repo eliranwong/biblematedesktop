@@ -86,7 +86,16 @@ export function bibleOptionLabel(code: string, names: Record<string, string> = {
   return name && name !== code ? `${code} — ${name}` : code
 }
 
-export function groupedBibleOptions(bibles: string[], names: Record<string, string> = {}, needle = '') {
+export type BibleSelectOption = {
+  label: string
+  value?: string
+  header?: boolean
+  disable?: boolean
+}
+
+// A flat list with heading rows. Quasar option groups showed only the two
+// headings and would not select a version.
+export function groupedBibleOptions(bibles: string[], names: Record<string, string> = {}, needle = ''): BibleSelectOption[] {
   const n = needle.trim().toLowerCase()
   const match = (code: string) => {
     if (!n) return true
@@ -94,18 +103,14 @@ export function groupedBibleOptions(bibles: string[], names: Record<string, stri
   }
   const originals = originalBibleOrder.filter((c) => bibles.includes(c) && match(c))
   const translations = bibles.filter((c) => !originalBibleOrder.includes(c) && match(c)).sort()
-  const groups: { label: string; options: { label: string; value: string }[] }[] = []
+  const out: BibleSelectOption[] = []
   if (originals.length) {
-    groups.push({
-      label: 'Original languages',
-      options: originals.map((c) => ({ label: bibleOptionLabel(c, names), value: c })),
-    })
+    out.push({ label: 'Original languages', header: true, disable: true })
+    for (const c of originals) out.push({ label: bibleOptionLabel(c, names), value: c })
   }
   if (translations.length) {
-    groups.push({
-      label: 'Translations',
-      options: translations.map((c) => ({ label: bibleOptionLabel(c, names), value: c })),
-    })
+    out.push({ label: 'Translations', header: true, disable: true })
+    for (const c of translations) out.push({ label: bibleOptionLabel(c, names), value: c })
   }
-  return groups
+  return out
 }

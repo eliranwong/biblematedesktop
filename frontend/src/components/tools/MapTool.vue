@@ -228,14 +228,7 @@ function draw() {
   for (const p of places.value) {
     const marker = L.marker([p.lat, p.lng], { icon })
     marker.bindTooltip(p.name)
-    marker.bindPopup(`<b>${escapeHtml(p.name)}</b><br><a href="#">${escapeHtml(p.id)}</a>`)
-    marker.on('popupopen', () => {
-      marker.getPopup()?.getElement()?.querySelector('a')?.addEventListener('click', (ev) => {
-        ev.preventDefault()
-        openArticle(p.id)
-      })
-    })
-    marker.on('click', () => focus(p))
+    marker.on('click', () => openArticle(p.id))
     marker.addTo(layer)
   }
   const from = places.value.find((p) => p.id === fromId.value)
@@ -268,10 +261,6 @@ function focus(p: Place) {
 
 function openArticle(id: string) {
   store.openInArea2('Locations', { query: id, label: id }, true)
-}
-
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c))
 }
 
 onMounted(async () => {

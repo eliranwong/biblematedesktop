@@ -223,7 +223,12 @@ async function load() {
   for (const group of groups) {
     const raw = (await callGo<string>('GetCommentarySpan', selectedComm.value, group.b, group.c, group.verses)) || ''
     if (!raw.trim()) continue
-    const body = aiModules.has(selectedComm.value) ? (marked.parse(raw) as string) : raw
+    const body = aiModules.has(selectedComm.value)
+      ? raw
+          .split(/<hr\s*\/?>/i)
+          .map((part) => marked.parse(part.trim()) as string)
+          .join('<hr>')
+      : raw
     const verses = group.verses.filter((v) => v > 0)
     const label = verses.length
       ? `${store.bookName(group.b, true)} ${group.c}:${verses.join(',')}`

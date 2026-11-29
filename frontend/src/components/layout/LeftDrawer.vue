@@ -62,6 +62,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useAppStore } from '../../stores/appStore'
+import { verseComparisonBibles } from '../../utils/bibleOptions'
 
 const store = useAppStore()
 const bibleTargetArea = ref<1 | 2>(1)
@@ -76,42 +77,41 @@ const bibleModes = [
 ]
 
 const studyTools = [
-  { id: 'Commentary', label: 'Commentary', icon: 'comment' },
-  { id: 'Morphology', label: 'Morphology', icon: 'spellcheck' },
-  { id: 'Xrefs', label: 'Cross-references', icon: 'link' },
-  { id: 'Treasury', label: 'Treasury', icon: 'library_books' },
-  { id: 'CompareChapter', label: 'Compare Chapter', icon: 'compare' },
-  { id: 'MultiTool', label: 'Multi-Tool Workspace', icon: 'dashboard' },
-  { id: 'Notes', label: 'Notes', icon: 'edit_note' },
-  { id: 'Notepad', label: 'Notepad', icon: 'note_alt' },
-  { id: 'Indexes', label: 'Indexes', icon: 'list_alt' },
   { id: 'BookIndex', label: 'Book Indexes', icon: 'library_books' },
   { id: 'ChapterIndex', label: 'Chapter Indexes', icon: 'format_list_numbered' },
-  { id: 'Parousia', label: 'Parousia', icon: 'auto_awesome' },
-  { id: 'Summary', label: 'Chapter Summary', icon: 'summarize' },
+  { id: 'Indexes', label: 'Verse Indexes', icon: 'list_alt' },
   { id: 'Analysis', label: 'Book Analysis', icon: 'analytics' },
-  { id: 'Books', label: 'Books', icon: 'book' },
+  { id: 'Summary', label: 'Chapter Summary', icon: 'summarize' },
+  { id: 'Xrefs', label: 'Cross-references', icon: 'link' },
+  { id: 'Treasury', label: 'Treasury', icon: 'menu_book' },
+  { id: 'Commentary', label: 'Commentary', icon: 'comment' },
+  { id: 'Morphology', label: 'Morphology', icon: 'spellcheck' },
+  { id: 'CompareChapter', label: 'Chapter Comparison', icon: 'compare' },
+  { id: 'VerseComparison', label: 'Verse Comparison', icon: 'difference' },
+  { id: 'Timelines', label: 'Bible Timelines', icon: 'timeline' },
   { id: 'Chronology', label: 'Bible Chronology', icon: 'history' },
-  { id: 'Timelines', label: 'Timelines', icon: 'timeline' },
-  { id: 'ReadingPlan', label: 'Bible Reading Plan', icon: 'event_available' },
   { id: 'Audio', label: 'Bible Audio', icon: 'headphones' },
   { id: 'Podcast', label: 'Bible Podcast', icon: 'podcasts' },
+  { id: 'ReadingPlan', label: 'Bible Reading Plan', icon: 'event_available' },
+  { id: 'Books', label: 'Books', icon: 'book' },
+  { id: 'Notes', label: 'Notes', icon: 'edit_note' },
+  { id: 'Notepad', label: 'Notepad', icon: 'note_alt' },
+  { id: 'MultiTool', label: 'Multi-Tool Workspace', icon: 'dashboard' },
 ]
 
 const searchTools = [
-  { id: 'Verses', label: 'Verse Search', icon: 'search' },
-  { id: 'Lexicons', label: 'Lexicons', icon: 'translate' },
-  { id: 'Dictionaries', label: 'Dictionaries', icon: 'dictionary' },
-  { id: 'Encyclopedias', label: 'Encyclopedias', icon: 'school' },
-  { id: 'Topics', label: 'Topics', icon: 'topic' },
-  { id: 'Characters', label: 'Characters', icon: 'person' },
-  { id: 'Locations', label: 'Locations', icon: 'place' },
-  { id: 'Maps', label: 'Maps', icon: 'map' },
-  { id: 'Names', label: 'Names', icon: 'badge' },
-  { id: 'Relationships', label: 'Relationships', icon: 'hub' },
-  { id: 'Promises', label: 'Promises', icon: 'verified' },
+  { id: 'Verses', label: 'Verses', icon: 'search' },
   { id: 'Parallels', label: 'Parallels', icon: 'compare_arrows' },
-  { id: 'API', label: 'API Query Console', icon: 'terminal' },
+  { id: 'Promises', label: 'Promises', icon: 'verified' },
+  { id: 'Topics', label: 'Topics', icon: 'topic' },
+  { id: 'Relationships', label: 'Relationships', icon: 'hub' },
+  { id: 'Characters', label: 'Characters', icon: 'person' },
+  { id: 'Names', label: 'Names', icon: 'badge' },
+  { id: 'Maps', label: 'Maps', icon: 'map' },
+  { id: 'Locations', label: 'Locations', icon: 'place' },
+  { id: 'Dictionaries', label: 'Dictionaries', icon: 'menu_book' },
+  { id: 'Encyclopedias', label: 'Encyclopedia', icon: 'school' },
+  { id: 'Lexicons', label: 'Lexicons', icon: 'translate' },
 ]
 
 function openBibleMode(mode: string) {
@@ -131,7 +131,30 @@ function openBibleMode(mode: string) {
   }
 }
 
+function openVerseComparison() {
+  const bcv = store.currentBCV
+  const versions = verseComparisonBibles({
+    bibles: store.resources.bibles || [],
+    mode: store.settings.verse_comparison_mode,
+    custom: store.settings.verse_comparison_bibles || [],
+    active: store.currentBible,
+    primary: store.settings.primary_bible,
+  })
+  const ref = `${store.bookName(bcv.b, true)} ${bcv.c}:${bcv.v}`
+  store.openInArea2('Verses', {
+    b: bcv.b,
+    c: bcv.c,
+    v: bcv.v,
+    query: versions.length ? `${versions.join(',')}:::${ref}` : ref,
+    label: store.t('Verse Comparison'),
+  }, false)
+}
+
 function openTool(id: string) {
+  if (id === 'VerseComparison') {
+    openVerseComparison()
+    return
+  }
   store.openInArea2(id, {}, false)
 }
 </script>

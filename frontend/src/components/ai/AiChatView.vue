@@ -1,5 +1,5 @@
 <template>
-  <div class="column full-height no-wrap">
+  <div class="column full-height no-wrap bm-agents">
     <div class="q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <div class="row items-center q-gutter-xs">
         <div class="text-subtitle2 text-weight-bold q-pl-xs">{{ store.t('BibleMate Agents') }}</div>
@@ -45,21 +45,45 @@
         >
           <div v-if="m.role === 'user'" style="white-space: pre-wrap">{{ m.content }}</div>
           <div v-else>
+            <div v-if="streaming && idx === messages.length - 1" class="row items-center q-mb-xs text-caption text-secondary text-weight-bold">
+              <q-spinner-dots size="16px" class="q-mr-xs" />
+              {{ store.t('Live execution') }}
+            </div>
             <q-expansion-item
               v-if="m.thinking"
               dense
               icon="psychology"
-              :label="store.t('Reasoning')"
-              header-class="text-caption text-secondary text-weight-bold"
-              class="q-mb-sm"
-              style="border: 1px solid rgba(199,194,121,0.35); border-radius: 6px;"
+              :label="store.t('Agent Thinking Monologue')"
+              :default-opened="streaming && idx === messages.length - 1"
+              header-class="text-caption text-secondary"
+              class="bm-agent-panel q-mb-xs"
             >
-              <div class="q-pa-sm text-caption" style="opacity: 0.9" v-html="renderMarkdown(m.thinking)" />
+              <div class="q-pa-sm bm-agent-log" v-html="renderMarkdown(m.thinking)" />
             </q-expansion-item>
-            <div v-if="m.toolStatus && streaming && idx === messages.length - 1" class="text-caption text-amber-4 q-mb-xs">
-              <q-spinner-dots size="14px" class="q-mr-xs" /> {{ m.toolStatus }}
-            </div>
-            <div v-html="renderMarkdown(m.content)" />
+            <q-expansion-item
+              v-if="m.toolStatus || m.toolOutput"
+              dense
+              icon="construction"
+              :label="store.t('Currently Executed Tool/Skill')"
+              :default-opened="streaming && idx === messages.length - 1"
+              header-class="text-caption text-secondary"
+              class="bm-agent-panel q-mb-xs"
+            >
+              <div v-if="m.toolStatus" class="q-pa-sm text-caption">{{ m.toolStatus }}</div>
+              <pre v-if="m.toolOutput" class="bm-agent-log q-ma-sm">{{ m.toolOutput }}</pre>
+            </q-expansion-item>
+            <q-expansion-item
+              v-if="m.logs"
+              dense
+              icon="terminal"
+              :label="store.t('System Logs (Stdout/Logger)')"
+              :default-opened="streaming && idx === messages.length - 1"
+              header-class="text-caption text-secondary"
+              class="bm-agent-panel q-mb-sm"
+            >
+              <pre class="bm-agent-log q-ma-sm">{{ m.logs }}</pre>
+            </q-expansion-item>
+            <div class="bm-agent-body" v-html="renderMarkdown(m.content)" />
           </div>
         </q-chat-message>
       </div>
@@ -104,11 +128,22 @@
         outlined
         dense
         class="col"
-        :placeholder="store.t('Ask, or /bible NET John 3:16…  ⌘/Ctrl+Enter to send')"
+        :placeholder="store.t('Ask, or /bible NET John 3:16…  Ctrl+S or ⌘/Ctrl+Enter to send')"
         :disable="streaming"
         @keydown.ctrl.enter.prevent="send"
         @keydown.meta.enter.prevent="send"
-      />
+        @keydown.ctrl.s.prevent="send"
+        @keydown.meta.s.prevent="send"
+        @keydown.escape="slashOpen = false"
+      >
+        <q-menu v-model="slashOpen" no-focus no-refocus anchor="top left" self="bottom left">
+          <q-list dense style="min-width: 220px">
+            <q-item v-for="cmd in slashMatches" :key="cmd" clickable v-close-popup @mousedown.prevent @click="applySlash(cmd)">
+              <q-item-section class="text-mono">{{ cmd }}</q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-input>
       <q-btn v-if="!streaming" color="primary" icon="send" round :disable="sendDisabled" @click="send" />
       <q-btn v-else color="negative" icon="stop" round @click="stop" />
     </div>
@@ -128,6 +163,8 @@ interface ChatMsg {
   content: string
   thinking?: string
   toolStatus?: string
+  toolOutput?: string
+  logs?: string
 }
 
 interface BackendRow {
@@ -147,6 +184,20 @@ const skill = ref(localStorage.getItem('bm-agent-skill') || 'Auto')
 const personas = ref<string[]>(['Auto'])
 const skills = ref<string[]>(['Auto'])
 const input = ref('')
+const slashOpen = ref(false)
+const slashBuiltins = ['/bible', '/commentary', '/xrefs', '/lexicon', '/morphology', '/interlinear', '/original']
+const slashMatches = computed(() => {
+  const value = input.value
+  if (!value.startsWith('/') || value.includes(' ') || value.includes('\n')) return []
+  const commands = [...slashBuiltins, ...skills.value.filter((name) => name !== 'Auto').map((name) => '/' + name)]
+  const seen = new Set<string>()
+  return commands.filter((cmd) => {
+    const key = cmd.toLowerCase()
+    if (seen.has(key) || !key.startsWith(value.toLowerCase())) return false
+    seen.add(key)
+    return true
+  }).slice(0, 12)
+})
 const quotes = ref<{ label: string; text: string }[]>([])
 const messages = ref<ChatMsg[]>([])
 const streaming = ref(false)
@@ -359,6 +410,15 @@ onMounted(async () => {
       case 'tool':
         last.toolStatus = data.content || ''
         break
+      case 'tool_output':
+        last.toolOutput = data.content || ''
+        break
+      case 'log':
+        last.logs = (last.logs || '') + (data.content || '')
+        break
+      case 'error':
+        last.logs = (last.logs || '') + (data.content || '') + '\n'
+        break
       case 'text':
         last.content += data.content || ''
         break
@@ -386,5 +446,43 @@ watch(backend, async (id) => {
 })
 watch(persona, (v) => localStorage.setItem('bm-agent-persona', v))
 watch(skill, (v) => localStorage.setItem('bm-agent-skill', v))
+watch(slashMatches, (list) => {
+  slashOpen.value = list.length > 0
+})
+
+function applySlash(cmd: string) {
+  input.value = cmd + ' '
+  slashOpen.value = false
+}
+
 watch(() => store.agentInbox, () => takeInbox())
 </script>
+
+<style scoped>
+.bm-agents :deep(.q-message-name) {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.bm-agent-body {
+  font-size: 1.12rem;
+  line-height: 1.6;
+}
+.bm-agent-panel {
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 8px;
+}
+.bm-agent-body :deep(h1) { font-size: 1.2rem; margin: 0.4em 0 0.2em; }
+.bm-agent-body :deep(h2) { font-size: 1.08rem; margin: 0.4em 0 0.2em; }
+.bm-agent-body :deep(h3),
+.bm-agent-body :deep(h4) { font-size: 1rem; margin: 0.35em 0 0.15em; }
+.bm-agent-body :deep(p) { margin: 0.35em 0; }
+.bm-agent-log {
+  margin: 4px 0 0;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+</style>

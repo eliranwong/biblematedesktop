@@ -3,14 +3,13 @@
     <q-header elevated class="bg-primary text-white">
       <q-toolbar dense>
         <q-btn flat dense round icon="menu" @click="store.leftDrawerOpen = !store.leftDrawerOpen" />
-        <q-toolbar-title class="text-subtitle1 text-weight-bold cursor-pointer" style="max-width: 220px" :title="store.t('Share')" @click="openShare">
+        <q-toolbar-title class="bm-brand text-subtitle1 text-weight-bold cursor-pointer" :title="store.t('Share')" @click="openShare">
           BibleMate AI
         </q-toolbar-title>
-        <QuickSearch />
         <q-btn flat dense round icon="arrow_back" :title="store.t('Back')" :disable="!store.navBack.length" @click="store.goBack()" />
-        <q-btn flat dense round icon="arrow_forward" :title="store.t('Forward')" :disable="!store.navForward.length" @click="store.goForward()" class="q-mr-xs" />
-        <q-btn flat dense round icon="link" :title="store.t('Copy')" @click="copyPassageLink" />
-        <q-btn flat dense round icon="bookmarks" :title="store.t('Bookmarks & History')" @click="store.libraryDialogOpen = true" />
+        <q-btn flat dense round icon="arrow_forward" :title="store.t('Forward')" :disable="!store.navForward.length" @click="store.goForward()" />
+        <QuickSearch />
+        <q-btn flat dense round icon="bookmarks" :title="store.t('Bookmarks & History')" @click="store.libraryDialogOpen = true" class="q-ml-xs" />
 
         <q-btn flat dense icon="menu_book" :label="store.t('Bible 1')" @click="openBiblePicker(1)" class="q-mr-xs" />
         <q-btn flat dense icon="vertical_split" :label="store.t('Bible 2')" @click="openBiblePicker(2)" class="q-mr-xs" />
@@ -25,6 +24,7 @@
           @click="toggleNotes"
           class="q-mr-xs"
         />
+        <q-btn flat dense round icon="smart_toy" :title="store.t('BibleMate Agents')" class="q-mr-xs" @click="store.focusAgents()" />
         <q-btn
           flat
           dense
@@ -317,17 +317,6 @@ async function copyShare(text: string) {
   }
 }
 
-async function copyPassageLink() {
-  const link = passageLink()
-  if (!link) return
-  try {
-    await navigator.clipboard.writeText(link)
-    $q.notify({ message: store.t('Passage link copied'), type: 'positive', timeout: 1500 })
-  } catch {
-    $q.notify({ message: link, timeout: 5000 })
-  }
-}
-
 function toggleNotes() {
   store.settings.notes = store.settings.notes === false
   store.saveSettings()
@@ -395,3 +384,13 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onNavKey)
 })
 </script>
+
+<style>
+.q-toolbar .bm-brand {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: max-content;
+  padding-left: 8px;
+  padding-right: 4px;
+}
+</style>

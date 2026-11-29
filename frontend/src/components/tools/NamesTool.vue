@@ -17,6 +17,7 @@
       </q-input>
       <q-badge color="primary">{{ shown.length }}</q-badge>
       <q-btn flat dense no-caps icon="table_chart" label="XLSX" :disable="!shown.length" @click="exportAs(true)" />
+      <q-btn flat dense no-caps icon="content_copy" :label="store.t('Copy')" :disable="!shown.length" @click="copyNames" />
       <q-btn flat dense no-caps icon="download" label="TXT" :disable="!shown.length" @click="exportAs(false)" />
     </div>
     <div v-if="showingSimilar" class="text-caption text-secondary q-px-sm q-pt-xs">{{ store.t('Similar names') }}</div>
@@ -94,6 +95,13 @@ function restore() {
 
 function open(title: string, name: string) {
   store.openInArea2(title, { query: name, label: name }, true)
+}
+
+async function copyNames() {
+  const body = shown.value.map((n) => `${n.name}: ${n.meaning}`).join('\n')
+  if (!body) return
+  await navigator.clipboard.writeText(body)
+  $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
 }
 
 async function exportAs(xlsx: boolean) {

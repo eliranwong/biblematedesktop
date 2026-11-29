@@ -29,26 +29,23 @@
         </q-list>
       </q-btn-dropdown>
       <q-btn flat dense round icon="sync" color="primary" :title="store.t('Sync All with Bible')" @click="syncFromBible" />
-      <q-select v-model="cols" :options="[1, 2, 3, 4]" dense outlined :label="store.t('Columns')" style="width: 90px" @update:model-value="persist" />
-      <q-btn-toggle
+      <q-select v-model="cols" :options="[1, 2, 3, 4, 5]" dense outlined :label="store.t('Columns')" style="width: 90px" @update:model-value="persist" />
+      <q-select
         v-model="scale"
+        :options="heightOptions"
+        emit-value
+        map-options
         dense
-        no-caps
-        toggle-color="primary"
-        :options="[
-          { label: '1x', value: 1 },
-          { label: '1.5x', value: 1.5 },
-          { label: '2x', value: 2 },
-          { label: '2.5x', value: 2.5 },
-        ]"
-        :title="store.t('Pane Height')"
+        outlined
+        :label="store.t('Pane Height')"
+        style="width: 110px"
         @update:model-value="persist"
       />
     </div>
     <q-scroll-area class="col q-pa-sm">
       <div v-if="!panes.length" class="text-grey text-center q-pa-lg">{{ store.t('Choose a tool to open a pane.') }}</div>
       <div v-else class="row q-col-gutter-sm">
-        <div v-for="(pane, idx) in panes" :key="pane.id" :class="pane.maximized ? 'col-12' : columnClass">
+        <div v-for="(pane, idx) in panes" :key="pane.id" :class="pane.maximized ? 'col-12' : ''" :style="pane.maximized ? undefined : paneStyle">
           <q-card flat bordered class="column" :class="{ 'bm-multi-panel': !pane.collapsed }" :style="{ '--bm-multi-scale': String(scale) }">
             <div class="row items-center no-wrap q-px-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
               <q-select
@@ -236,7 +233,7 @@ function toPanes(raw: unknown): Pane[] {
 function validLayout(raw: any): Layout | null {
   if (!raw || !Array.isArray(raw.panels)) return null
   const panels = toPanes(raw.panels)
-  const cols = [1, 2, 3, 4].includes(raw.cols) ? raw.cols : 2
+  const cols = [1, 2, 3, 4, 5].includes(raw.cols) ? raw.cols : 2
   return panels.length ? { cols, panels } : null
 }
 
@@ -244,7 +241,17 @@ const saved = validLayout(props.tab.workspace) || (props.tab.query && presets[pr
 const panes = ref<Pane[]>(toPanes(saved.panels))
 const cols = ref(saved.cols)
 const scale = ref(Number(store.settings.multitool_height_scale) || 1)
-const columnClass = computed(() => `col-${Math.floor(12 / (cols.value || 1))}`)
+const heightOptions = [
+  { label: '0.5x', value: 0.5 },
+  { label: '1x', value: 1 },
+  { label: '1.5x', value: 1.5 },
+  { label: '2x', value: 2 },
+  { label: '2.5x', value: 2.5 },
+]
+const paneStyle = computed(() => {
+  const width = `${100 / (cols.value || 1)}%`
+  return { width, maxWidth: width, flex: `0 0 ${width}` }
+})
 const custom = computed(() => (store.settings.multitool_custom_presets || {}) as Record<string, Layout>)
 const customNames = computed(() => Object.keys(custom.value))
 function copyPassage(pane: Pane) {
@@ -393,6 +400,6 @@ function removePreset(name: string) {
 <style scoped>
 .bm-multi-panel {
   height: calc((100vh - 160px) * var(--bm-multi-scale, 1));
-  min-height: 360px;
+  min-height: calc(220px * var(--bm-multi-scale, 1));
 }
 </style>

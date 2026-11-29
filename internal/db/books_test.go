@@ -1736,3 +1736,59 @@ func TestGeseniusSplitCitationOpensTheVerse(t *testing.T) {
 		t.Fatal("1 Chronicles 29:3 stayed split")
 	}
 }
+
+func TestStorySourceOpensTheChapter(t *testing.T) {
+	got := PrepareBookHTML(`<i>A Bible story from: <a href='b1 Samuel 10'>1 Samuel 10</a>; <a href='b1 Samuel 15-19'>15-19</a>; <a href='b1 Thessalonians 4:13-5:11'>1 Thessalonians 4:13-5:11</a></i>`, false)
+	if !strings.Contains(got, `emitEvent('bcv', [9,10,1])`) || !strings.Contains(got, `>1 Samuel 10</a>`) || !strings.Contains(got, `emitEvent('bcv', [9,15,1])`) || !strings.Contains(got, `>15-19</a>`) || !strings.Contains(got, `emitEvent('bcv', [52,4,13])`) || strings.Contains(got, `href='b`) {
+		t.Fatalf("story source = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/books/Graphics_Open_Bible_Stories.book"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	conn, err := OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id int
+	if err := conn.QueryRow("SELECT rowid FROM Reference WHERE Chapter LIKE '17. God%Covenant with David' LIMIT 1").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	live := FetchBookContent(path, id, false)
+	if !strings.Contains(live, `emitEvent('bcv', [9,10,1])`) || !strings.Contains(live, `emitEvent('bcv', [10,5,1])`) || !strings.Contains(live, `emitEvent('bcv', [10,11,1])`) || strings.Contains(live, `href='b`) {
+		t.Fatal("David story sources did not open")
+	}
+}
+
+func TestJosephusFolderEndnoteOpensTheNote(t *testing.T) {
+	got := PrepareBookHTML(`<A NAME="EndNote Ant 6.1b">(1) Dagon, a famous maritime god</A> <A HREF="New%20folder/EndNote%20Ant%206.1b">(1)</A>`, false)
+	if !strings.Contains(got, `="#EndNote Ant 6.1b"`) || strings.Contains(got, "New%20folder") {
+		t.Fatalf("folder note = %s", got)
+	}
+	swapped := PrepareBookHTML(`<A NAME="EndNote Ant 6.23b">(23) David's speech</A> <A HREF="New%20folder/EndNote%20Ant%206.23a">(23)</A>`, false)
+	if !strings.Contains(swapped, `="#EndNote Ant 6.23b"`) || strings.Contains(swapped, "New%20folder") {
+		t.Fatalf("swapped note = %s", swapped)
+	}
+	kept := PrepareBookHTML(`<A NAME="EndNote Ant Pre.1b">note</A><A HREF="#EndNote Ant Pre.1b">(1)</A>`, false)
+	if strings.Count(kept, `#EndNote Ant Pre.1b`) != 1 {
+		t.Fatalf("hash note = %s", kept)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/books/Josephus.book"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	conn, err := OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id int
+	if err := conn.QueryRow("SELECT rowid FROM Reference WHERE Chapter=? LIMIT 1", "08 - Antiquities - Book6").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	live := FetchBookContent(path, id, false)
+	if !strings.Contains(live, `="#EndNote Ant 6.1b"`) || !strings.Contains(live, "famous maritime god") || strings.Contains(live, "New%20folder") {
+		t.Fatal("Antiquities book 6 still points at the missing folder")
+	}
+}

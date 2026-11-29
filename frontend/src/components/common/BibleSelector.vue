@@ -4,17 +4,30 @@
     <q-select
       v-model="localBible"
       :options="filteredBibles"
+      option-value="value"
+      option-label="label"
       dense
       outlined
       options-dense
       use-input
+      fill-input
+      hide-selected
       input-debounce="0"
       emit-value
       map-options
       style="min-width: 210px"
       @filter="filterBibles"
       @update:model-value="onBibleChange"
-    />
+    >
+      <template #option="scope">
+        <q-item v-if="scope.opt.header" dense class="text-caption text-weight-bold text-primary">
+          <q-item-section>{{ scope.opt.label }}</q-item-section>
+        </q-item>
+        <q-item v-else v-bind="scope.itemProps">
+          <q-item-section>{{ scope.opt.label }}</q-item-section>
+        </q-item>
+      </template>
+    </q-select>
     <q-select
       v-model="localBook"
       :options="filteredBooks"

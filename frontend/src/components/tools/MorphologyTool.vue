@@ -6,7 +6,14 @@
       <q-btn color="primary" dense icon="search" @click="jump" />
       <q-btn flat dense round icon="chevron_right" size="sm" @click="step(1)" :title="store.t('Next verse')" />
       <div class="text-caption text-grey">{{ words.length }} {{ store.t('words') }}</div>
-      <q-btn flat dense round icon="table_view" size="sm" @click="exportExcel" :title="store.t('Export XLSX')" />
+      <q-btn flat dense round icon="download" size="sm" :title="store.t('Download')">
+        <q-menu>
+          <q-list dense>
+            <q-item clickable v-close-popup @click="copyMorphology"><q-item-section>{{ store.t('Copy') }}</q-item-section></q-item>
+            <q-item clickable v-close-popup @click="exportExcel"><q-item-section>XLSX</q-item-section></q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
     </div>
     <q-scroll-area class="col q-pa-sm">
       <q-card v-for="w in words" :key="w.word_id" flat bordered class="q-mb-sm">
@@ -196,6 +203,17 @@ async function load() {
   passage.value = `${store.bookName(props.tab.b, true)} ${props.tab.c}:${props.tab.v}`
   words.value = (await callGo<MorphWord[]>('GetMorphology', props.tab.b, props.tab.c, props.tab.v)) || []
   for (const key of Object.keys(selected)) delete selected[Number(key)]
+}
+
+function morphologyText() {
+  return words.value.map((w) => [w.word, w.lexeme, w.morphology || w.morphology_code || '', w.interlinear || w.gloss].filter(Boolean).join(' — ')).join('\n')
+}
+
+async function copyMorphology() {
+  const text = morphologyText()
+  if (!text) return
+  await navigator.clipboard.writeText(text)
+  $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
 }
 
 async function exportExcel() {

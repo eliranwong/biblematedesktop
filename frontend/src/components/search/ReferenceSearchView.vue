@@ -1,7 +1,8 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <q-select v-if="tab.title === 'Lexicons'" v-model="selectedLex" :options="store.resources.lexicons" dense outlined style="min-width: 110px" @update:model-value="search" />
+      <q-btn v-if="tab.title !== 'API'" flat dense round :icon="showEntries ? 'menu_open' : 'menu'" :title="store.t(showEntries ? 'Hide entries' : 'Show entries')" @click="showEntries = !showEntries" />
+      <q-select v-if="tab.title === 'Lexicons'" v-model="selectedLex" :options="store.resources.lexicons" dense outlined style="min-width: 110px" @update:model-value="browseLexicon" />
       <q-select v-if="tab.title === 'Encyclopedias'" v-model="selectedEnc" :options="Object.keys(store.resources.encyclopedias)" dense outlined style="min-width: 90px" @update:model-value="search" />
       <q-input v-model="query" dense outlined :placeholder="searchPlaceholder" class="col" @keyup.enter="search" @keyup.up="restoreLast">
         <template #append>
@@ -32,9 +33,9 @@
     <q-scroll-area v-if="tab.title === 'API'" class="col q-pa-md">
       <div v-if="detailHtml" class="bm-study-html" v-html="detailHtml" />
     </q-scroll-area>
-    <q-splitter v-else v-model="split" class="col" style="min-height: 0">
-      <template #before>
-        <q-scroll-area class="full-height">
+    <div v-else class="row col no-wrap" style="min-height: 0">
+      <div v-show="showEntries" class="column" style="width: 280px; min-width: 200px; min-height: 0; border-right: 1px solid rgba(128,128,128,0.25)">
+        <q-scroll-area class="col">
           <q-list dense separator>
             <q-item
               v-for="item in items"
@@ -51,9 +52,8 @@
             <q-btn flat dense no-caps color="primary" :label="store.t('More...')" @click="moreEntries" />
           </div>
         </q-scroll-area>
-      </template>
-      <template #after>
-        <q-scroll-area class="full-height q-pa-md">
+      </div>
+      <q-scroll-area class="col q-pa-md">
           <div v-if="location && location.lat" class="relative-position q-mb-sm">
             <div ref="locMapEl" class="bm-leaflet" style="height: 280px" />
             <q-btn class="absolute-top-right q-ma-sm" style="z-index: 500" round dense color="primary" icon="center_focus_strong" :title="store.t('Restore Center')" @click="restoreMapCenter" />
@@ -63,9 +63,8 @@
             <q-btn color="primary" no-caps icon="auto_stories" size="lg" rounded :label="store.t('Show All Verses')" @click="openVerses" />
           </div>
           <div v-else-if="!detailHtml" class="text-grey text-center q-pa-lg">{{ store.t('Select an entry to view details.') }}</div>
-        </q-scroll-area>
-      </template>
-    </q-splitter>
+      </q-scroll-area>
+    </div>
   </div>
 </template>
 
@@ -141,7 +140,7 @@ async function showLocationMap() {
   L.marker([place.lat, place.lng], { icon }).addTo(locMap).bindPopup(place.name || 'Location')
   setTimeout(() => locMap?.invalidateSize(), 200)
 }
-const split = ref(32)
+const showEntries = ref(true)
 const indexPrefixes = /^(BP|BL|HIT|NAV|TCR|TOR|TOP|AMT|BBD|BMC|BUC|CBA|DRE|EAS|FAU|FOS|HBN|MOR|PMD|SBD|USS|VNT|DAC|DCG|HAS|ISBE|ISB|KIT|MSC)\d+$/
 const verseQuery = computed(() => {
   const q = (activeKey.value || query.value).trim()
@@ -254,6 +253,34 @@ function restoreLast() {
   if (!query.value.trim() && lastQuery.value) query.value = lastQuery.value
 }
 
+async function browseLexicon() {
+  query.value = ''
+  await searchLexicon(false)
+}
+
+async function searchLexicon(honorQuery: boolean) {
+  detailHtml.value = ''
+  browseMore.value = false
+  const q = query.value.trim()
+  if (honorQuery && q.includes(':::')) {
+    const [lx, tp] = q.split(':::')
+    selectedLex.value = lx
+    query.value = tp
+  } else if (honorQuery) {
+    const module = lexiconModuleFor(q)
+    if (module) selectedLex.value = module
+  }
+  if (!query.value.trim()) {
+    const list = (await callGo<{ topic: string; label: string }[]>('ListLexiconTopics', selectedLex.value, '', 0, lexiconPage)) || []
+    items.value = list.map((x) => ({ key: x.topic, label: x.label || x.topic }))
+    browseMore.value = list.length === lexiconPage
+    return
+  }
+  const list = (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, query.value)) || []
+  items.value = list.map((x) => ({ key: x.topic, label: x.label || x.topic }))
+  if (list.length > 0) await selectItem(items.value[0])
+}
+
 async function search() {
   detailHtml.value = ''
   browseMore.value = false
@@ -261,23 +288,7 @@ async function search() {
   if (q) lastQuery.value = q
   switch (props.tab.title) {
     case 'Lexicons': {
-      if (q.includes(':::')) {
-        const [lx, tp] = q.split(':::')
-        selectedLex.value = lx
-        query.value = tp
-      } else {
-        const module = lexiconModuleFor(q)
-        if (module) selectedLex.value = module
-      }
-      if (!query.value.trim()) {
-        const list = (await callGo<{ topic: string; label: string }[]>('ListLexiconTopics', selectedLex.value, '', 0, lexiconPage)) || []
-        items.value = list.map((x) => ({ key: x.topic, label: x.label || x.topic }))
-        browseMore.value = list.length === lexiconPage
-        break
-      }
-      const list = (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, query.value)) || []
-      items.value = list.map((x) => ({ key: x.topic, label: x.label || x.topic }))
-      if (list.length > 0) await selectItem(items.value[0])
+      await searchLexicon(true)
       break
     }
     case 'Dictionaries': {

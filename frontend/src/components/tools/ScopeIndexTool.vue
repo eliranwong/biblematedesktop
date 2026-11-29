@@ -8,7 +8,14 @@
       <q-btn flat dense round icon="chevron_right" @click="step(1)" />
       <q-space />
       <q-btn v-if="locations.length" flat dense no-caps icon="map" :label="store.t('Map these')" @click="openMap" />
-      <q-btn flat dense no-caps icon="download" :label="store.t('Export Study Sheet')" @click="exportSheet" />
+      <q-btn flat dense no-caps icon="download" :label="store.t('Export Study Sheet')">
+        <q-menu>
+          <q-list dense>
+            <q-item clickable v-close-popup @click="copySheet"><q-item-section>{{ store.t('Copy') }}</q-item-section></q-item>
+            <q-item clickable v-close-popup @click="exportSheet"><q-item-section>{{ store.t('Export Study Sheet') }}</q-item-section></q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
     </div>
     <div v-if="isChapter" class="row items-center q-gutter-xs q-px-xs q-pb-xs">
       <span class="text-caption text-secondary">{{ store.t('Chapter Tools') }}</span>
@@ -368,7 +375,7 @@ async function jump() {
   $q.notify({ message: store.t('No passage in that reference'), type: 'warning' })
 }
 
-async function exportSheet() {
+function sheetText() {
   const title = isChapter.value ? `${store.bookName(props.tab.b, true)} ${props.tab.c}` : store.bookName(props.tab.b, true)
   const lines = [`# ${title} — ${store.t('Study Sheet')}`, '']
   for (const group of groups.value) {
@@ -405,7 +412,17 @@ async function exportSheet() {
     for (const word of shownTranslation.value) lines.push(`- ${word.word} (${word.count}x)`)
     lines.push('')
   }
-  const saved = await callGo<string>('ExportTXT', `StudySheet_${title.replace(/\s+/g, '_')}`, lines.join('\n'))
+  return lines.join('\n')
+}
+
+async function copySheet() {
+  await navigator.clipboard.writeText(sheetText())
+  $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
+}
+
+async function exportSheet() {
+  const title = isChapter.value ? `${store.bookName(props.tab.b, true)} ${props.tab.c}` : store.bookName(props.tab.b, true)
+  const saved = await callGo<string>('ExportTXT', `StudySheet_${title.replace(/\s+/g, '_')}`, sheetText())
   if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 

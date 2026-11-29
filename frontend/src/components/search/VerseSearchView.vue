@@ -42,14 +42,26 @@
       <q-btn flat dense round icon="download" size="sm" :title="store.t('Download')">
         <q-menu>
           <q-list dense>
-            <q-item clickable v-close-popup @click="exportResults('txt')">
-              <q-item-section>{{ store.t('Download') }} TXT</q-item-section>
+            <q-item-label header>{{ store.t('Displayed verses') }}</q-item-label>
+            <q-item clickable v-close-popup @click="exportResults('txt', false)">
+              <q-item-section>TXT</q-item-section>
             </q-item>
-            <q-item clickable v-close-popup @click="exportResults('docx')">
-              <q-item-section>{{ store.t('Download') }} DOCX</q-item-section>
+            <q-item clickable v-close-popup @click="exportResults('docx', false)">
+              <q-item-section>DOCX</q-item-section>
             </q-item>
-            <q-item clickable v-close-popup @click="exportResults('xlsx')">
-              <q-item-section>{{ store.t('Download') }} XLSX</q-item-section>
+            <q-item clickable v-close-popup @click="exportResults('xlsx', false)">
+              <q-item-section>XLSX</q-item-section>
+            </q-item>
+            <q-separator />
+            <q-item-label header>{{ store.t('All matches') }}</q-item-label>
+            <q-item clickable v-close-popup @click="exportResults('txt', true)">
+              <q-item-section>TXT</q-item-section>
+            </q-item>
+            <q-item clickable v-close-popup @click="exportResults('docx', true)">
+              <q-item-section>DOCX</q-item-section>
+            </q-item>
+            <q-item clickable v-close-popup @click="exportResults('xlsx', true)">
+              <q-item-section>XLSX</q-item-section>
             </q-item>
           </q-list>
         </q-menu>
@@ -90,6 +102,7 @@
         @update:model-value="onBooksPicked"
       />
       <q-btn v-if="bookFilter" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
+      <q-btn v-if="chartBars.length" flat dense round icon="image" :title="store.t('Export image')" @click="exportChart" />
       <q-toggle v-if="canDiff" v-model="diffMode" dense :label="store.t('Highlight Differences')" />
     </div>
 
@@ -109,7 +122,10 @@
     </div>
 
     <div v-if="morphBars.length" class="q-px-md q-pb-sm" style="max-height: 220px; overflow: auto">
-      <div class="text-caption text-secondary q-mb-xs">{{ store.t('Morphology Breakdown') }} · {{ morphTotal }}</div>
+      <div class="row items-center q-mb-xs">
+        <div class="text-caption text-secondary">{{ store.t('Morphology Breakdown') }} · {{ morphTotal }}</div>
+        <q-btn flat dense round size="sm" icon="image" :title="store.t('Export image')" @click="exportMorphChart" />
+      </div>
       <div
         v-for="bar in morphBars"
         :key="bar.morphology"
@@ -170,7 +186,7 @@
             <q-space />
             <q-btn flat dense round size="sm" icon="close" title="Remove" @click="removeHit(r)" />
             </div>
-            <div class="q-mt-xs" v-html="displayHtml(r)" />
+            <div class="q-mt-xs bm-chapter" v-html="displayHtml(r)" />
           </q-card-section>
         </q-card>
         <div v-if="hasHits && !visible.length" class="text-grey text-center q-pa-lg">{{ store.t('No verses in this filter.') }}</div>
@@ -204,6 +220,7 @@ import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
 import { originalBibleOrder, readerTitle, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
+import { downloadBarChart } from '../../utils/chartImage'
 import { wordDiff } from '../../utils/wordDiff'
 
 interface VerseHit {
@@ -564,6 +581,25 @@ function applyMorph(morphology: string) {
   runSearch()
 }
 
+function exportChart() {
+  downloadBarChart({
+    title: `${query.value.trim()} (${otCount.value + ntCount.value})`,
+    bars: chartBars.value.map((bar) => ({ label: bar.label, count: bar.count })),
+    filename: 'verse_distribution',
+    dark: !!store.settings.dark_mode,
+  })
+}
+
+function exportMorphChart() {
+  downloadBarChart({
+    title: `${store.t('Morphology Breakdown')} (${morphTotal.value})`,
+    bars: morphBars.value.map((bar) => ({ label: bar.morphology, count: bar.count })),
+    filename: 'morphology_breakdown',
+    color: '#f97316',
+    dark: !!store.settings.dark_mode,
+  })
+}
+
 function clearChartFilter() {
   bookFilter.value = null
   chapterFilter.value = null
@@ -654,8 +690,7 @@ function openHere(r: VerseHit, newTab: boolean) {
   }, newTab || props.tab.id.includes('__'))
 }
 
-function verseExportText() {
-  const list = visible.value
+function verseExportText(list: VerseHit[] = visible.value) {
   const multi = new Set(list.map((r) => r.bible).filter(Boolean)).size > 1
   return list
     .map((r) => {
@@ -665,8 +700,7 @@ function verseExportText() {
     .join('\n\n')
 }
 
-function verseExportTable() {
-  const list = visible.value
+function verseExportTable(list: VerseHit[] = visible.value) {
   const versions: string[] = []
   const grouped = new Map<string, { ref: string; texts: Record<string, string> }>()
   for (const r of list) {
@@ -689,14 +723,25 @@ function verseExportTable() {
   }
 }
 
-async function exportResults(fmt: 'txt' | 'docx' | 'xlsx') {
-  if (!visible.value.length) {
+async function exportResults(fmt: 'txt' | 'docx' | 'xlsx', allMatches = false) {
+  let list = visible.value
+  if (allMatches) {
+    const q = query.value.trim()
+    if (!q) {
+      $q.notify({ message: store.t('Nothing to export'), type: 'warning' })
+      return
+    }
+    const res = await callGo<any>('SearchBibleAll', q, selectedBibles.value, scopeBooks(), searchMode.value, caseSensitive.value)
+    list = res?.results || []
+  }
+  if (!list.length) {
     $q.notify({ message: store.t('Nothing to export'), type: 'warning' })
     return
   }
+  const table = verseExportTable(list)
   const saved = fmt === 'xlsx'
-    ? await callGo<string>('ExportXLSX', 'BibleSearch', verseExportTable().headers, verseExportTable().rows, 'Verses')
-    : await callGo<string>(fmt === 'docx' ? 'ExportDOCX' : 'ExportTXT', 'BibleSearch', verseExportText())
+    ? await callGo<string>('ExportXLSX', 'BibleSearch', table.headers, table.rows, 'Verses')
+    : await callGo<string>(fmt === 'docx' ? 'ExportDOCX' : 'ExportTXT', 'BibleSearch', verseExportText(list))
   if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 

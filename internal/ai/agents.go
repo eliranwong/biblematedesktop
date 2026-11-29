@@ -327,7 +327,7 @@ func PlanWorkspaceLaunch(backend, workspace, prompt, session, promptFile string)
 }
 
 func sessionIDFromEvent(obj map[string]any) string {
-	for _, key := range []string{"session_id", "conversation_id", "conversationId", "thread_id"} {
+	for _, key := range []string{"session_id", "sessionId", "conversation_id", "conversationId", "thread_id"} {
 		if s, ok := obj[key].(string); ok && s != "" {
 			return s
 		}

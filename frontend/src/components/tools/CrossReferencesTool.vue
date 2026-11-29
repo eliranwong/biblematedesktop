@@ -21,18 +21,32 @@
       <div class="text-subtitle2">{{ store.t('Treasury of Scripture Knowledge') }}</div>
       <q-space />
       <q-btn v-if="cited.length" flat dense no-caps icon="open_in_new" :label="`${store.t('Open References in Verses')} (${cited.length})`" @click="openCited" />
+      <q-btn flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copyTreasury" />
       <q-btn flat dense no-caps icon="download" :label="store.t('Export Treasury')" @click="exportTreasury('txt')" />
       <q-btn flat dense no-caps icon="description" label="DOCX" @click="exportTreasury('docx')" />
     </div>
 
     <div v-if="!isTreasury && verses.length" class="row items-center q-px-sm q-py-xs q-gutter-xs">
       <q-btn flat dense no-caps icon="bar_chart" :label="showChart ? store.t('Hide distribution') : store.t('Distribution Analysis')" @click="showChart = !showChart" />
+      <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" :title="store.t('Export image')" @click="exportChart" />
       <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ citedVerses.length }}</span>
       <q-btn v-if="bookFilter" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
       <q-space />
-      <q-btn flat dense no-caps icon="download" :label="store.t('Export Cross-References')" @click="exportAs('txt')" />
-      <q-btn flat dense no-caps icon="description" label="DOCX" @click="exportAs('docx')" />
-      <q-btn flat dense no-caps icon="table_chart" :label="store.t('Export Table')" @click="exportAs('xlsx')" />
+      <q-btn flat dense no-caps icon="download" :label="store.t('Export')">
+        <q-menu>
+          <q-list dense>
+            <q-item-label header>{{ store.t('Displayed verses') }}</q-item-label>
+            <q-item clickable v-close-popup @click="exportAs('txt', false)"><q-item-section>TXT</q-item-section></q-item>
+            <q-item clickable v-close-popup @click="exportAs('docx', false)"><q-item-section>DOCX</q-item-section></q-item>
+            <q-item clickable v-close-popup @click="exportAs('xlsx', false)"><q-item-section>XLSX</q-item-section></q-item>
+            <q-separator />
+            <q-item-label header>{{ store.t('All matches') }}</q-item-label>
+            <q-item clickable v-close-popup @click="exportAs('txt', true)"><q-item-section>TXT</q-item-section></q-item>
+            <q-item clickable v-close-popup @click="exportAs('docx', true)"><q-item-section>DOCX</q-item-section></q-item>
+            <q-item clickable v-close-popup @click="exportAs('xlsx', true)"><q-item-section>XLSX</q-item-section></q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
     </div>
 
     <div v-if="!isTreasury && showChart && chartBars.length" class="q-px-md q-pb-sm" style="max-height: 220px; overflow: auto">
@@ -74,6 +88,9 @@
                 {{ v.ref }}
                 <q-menu>
                   <q-list dense style="min-width: 180px">
+                    <q-item clickable v-close-popup @click="copyVerse(v)">
+                      <q-item-section>{{ store.t('Copy') }}</q-item-section>
+                    </q-item>
                     <q-item clickable v-close-popup @click="store.openInArea1(v.bible || store.currentBible, v.b, v.c, v.v)">
                       <q-item-section>{{ store.t('Open in Bible') }}</q-item-section>
                     </q-item>
@@ -93,7 +110,7 @@
               <q-space />
               <q-btn flat dense round size="sm" icon="close" @click="removeVerse(v)" />
             </div>
-            <div class="q-mt-xs bm-study-html" v-html="v.content" />
+            <div class="q-mt-xs bm-chapter" v-html="v.content" />
           </q-card-section>
         </q-card>
         <div v-if="!loading && verses.length === 0" class="text-grey text-center q-pa-lg">
@@ -110,6 +127,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
+import { downloadBarChart } from '../../utils/chartImage'
 
 interface XrefVerse {
   ref: string
@@ -168,13 +186,56 @@ const cited = computed(() => {
 })
 
 const citedVerses = computed(() => visible.value.filter((v) => !v.source))
-const otCount = computed(() => citedVerses.value.filter((v) => v.b < 40).length)
-const ntCount = computed(() => citedVerses.value.filter((v) => v.b >= 40).length)
+const fullBookCounts = ref<Record<string, number>>({})
+const fullChapterCounts = ref<Record<string, number>>({})
+const chartUsesFull = computed(() => !filterText.value.trim() && bookFilter.value == null && chapterFilter.value == null)
+
+const otCount = computed(() => {
+  if (!chartUsesFull.value) return citedVerses.value.filter((v) => v.b < 40).length
+  return Object.entries(fullBookCounts.value).reduce((n, [b, count]) => (Number(b) > 0 && Number(b) < 40 ? n + count : n), 0)
+})
+const ntCount = computed(() => {
+  if (!chartUsesFull.value) return citedVerses.value.filter((v) => v.b >= 40).length
+  return Object.entries(fullBookCounts.value).reduce((n, [b, count]) => (Number(b) >= 40 ? n + count : n), 0)
+})
 
 const chartBars = computed(() => {
+  let pairs: { key: string; label: string; count: number; book?: number; chapter?: number }[] = []
+  if (chartUsesFull.value && Object.keys(fullBookCounts.value).length) {
+    const books = Object.keys(fullBookCounts.value).map(Number).filter((b) => b > 0)
+    if (books.length === 1) {
+      const b = books[0]
+      pairs = Object.entries(fullChapterCounts.value)
+        .map(([key, count]) => {
+          const [bk, ch] = key.split(':').map(Number)
+          return { bk, ch, count }
+        })
+        .filter((row) => row.bk === b && row.ch > 0)
+        .sort((a, b2) => a.ch - b2.ch)
+        .map((row) => ({
+          key: `c${row.ch}`,
+          label: `${store.bookName(b)} ${row.ch}`,
+          count: row.count,
+          book: b,
+          chapter: row.ch,
+        }))
+    } else {
+      pairs = books
+        .sort((a, b2) => a - b2)
+        .map((b) => ({
+          key: `b${b}`,
+          label: store.bookName(b),
+          count: fullBookCounts.value[String(b)] || 0,
+          book: b,
+        }))
+    }
+  }
+  if (pairs.length) {
+    const max = Math.max(1, ...pairs.map((p) => p.count))
+    return pairs.map((p) => ({ ...p, pct: Math.round((p.count / max) * 100) }))
+  }
   const rows = citedVerses.value
   const books = new Set(rows.map((v) => v.b))
-  let pairs: { key: string; label: string; count: number; book?: number; chapter?: number }[] = []
   if (books.size === 1 && rows.length > 0) {
     const b = rows[0].b
     const counts = new Map<number, number>()
@@ -211,8 +272,10 @@ function referenceForTab() {
 async function load(q: string) {
   loading.value = true
   try {
-    const res = await callGo<{ verses: XrefVerse[]; query?: string }>('GetXrefs', store.currentBible, props.tab.b, props.tab.c, props.tab.v, q)
+    const res = await callGo<{ verses: XrefVerse[]; query?: string; book_counts?: Record<string, number>; chapter_counts?: Record<string, number> }>('GetXrefs', store.currentBible, props.tab.b, props.tab.c, props.tab.v, q)
     verses.value = res?.verses || []
+    fullBookCounts.value = res?.book_counts || {}
+    fullChapterCounts.value = res?.chapter_counts || {}
     lastQuery.value = q
     bookFilter.value = null
     chapterFilter.value = null
@@ -268,14 +331,34 @@ function openBibleHere(v: XrefVerse, newTab: boolean) {
   }, newTab || props.tab.id.includes('__'))
 }
 
+function exportChart() {
+  const title = query.value.trim() || referenceForTab()
+  downloadBarChart({
+    title: `${title} (${chartBars.value.reduce((sum, bar) => sum + bar.count, 0)})`,
+    bars: chartBars.value.map((bar) => ({ label: bar.label, count: bar.count })),
+    filename: `xref_${title.replace(/[^\w\-]+/g, '_')}`,
+    dark: !!store.settings.dark_mode,
+  })
+}
+
+async function copyVerse(v: XrefVerse) {
+  const text = `[${v.ref}] ${plain(v.content)}`
+  await navigator.clipboard.writeText(text)
+  $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
+}
+
 function plain(html: string) {
   const tmp = document.createElement('div')
   tmp.innerHTML = html
   return tmp.innerText
 }
 
-async function exportAs(fmt: 'txt' | 'docx' | 'xlsx') {
-  const rows = visible.value
+async function exportAs(fmt: 'txt' | 'docx' | 'xlsx', allMatches = false) {
+  let rows = visible.value
+  if (allMatches) {
+    const res = await callGo<{ verses: XrefVerse[] }>('GetXrefsAll', store.currentBible, props.tab.b, props.tab.c, props.tab.v, query.value.trim())
+    rows = res?.verses || []
+  }
   if (!rows.length) return
   const name = `CrossReferences_${(query.value || 'verses').replace(/[^\w\-]+/g, '_')}`
   if (fmt === 'xlsx') {
@@ -310,11 +393,22 @@ function openCited() {
   store.openInArea2('Verses', { query: cited.value.join('; '), label: store.t('Treasury verses') }, true)
 }
 
-async function exportTreasury(fmt: 'txt' | 'docx') {
+function treasuryText() {
   const tmp = document.createElement('div')
   tmp.innerHTML = tskeHtml.value
+  return tmp.innerText.trim()
+}
+
+async function copyTreasury() {
+  const text = treasuryText()
+  if (!text) return
+  await navigator.clipboard.writeText(text)
+  $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
+}
+
+async function exportTreasury(fmt: 'txt' | 'docx') {
   const name = `Treasury_${(query.value || 'verse').replace(/[^\w\-]+/g, '_')}`
-  const saved = await callGo<string>(fmt === 'docx' ? 'ExportDOCX' : 'ExportTXT', name, tmp.innerText)
+  const saved = await callGo<string>(fmt === 'docx' ? 'ExportDOCX' : 'ExportTXT', name, treasuryText())
   if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 

@@ -23,11 +23,11 @@
         <q-btn flat dense round icon="menu_book" size="sm" :title="store.t(bookHasNote ? 'Book (note saved)' : 'Book')" :color="bookHasNote ? 'secondary' : undefined">
           <q-menu>
             <q-list dense style="min-width: 220px">
-              <q-item clickable v-close-popup @click="openChapterTool('BookIndex', 'Book Index')">
+              <q-item clickable v-close-popup @click="openChapterTool('BookIndex', 'Book Indexes')">
                 <q-item-section>{{ store.t('Book Indexes') }}</q-item-section>
               </q-item>
-              <q-item clickable v-close-popup @click="openChapterTool('Timelines', 'Timelines')">
-                <q-item-section>{{ store.t('Timelines') }}</q-item-section>
+              <q-item clickable v-close-popup @click="openChapterTool('Timelines', 'Bible Timelines')">
+                <q-item-section>{{ store.t('Bible Timelines') }}</q-item-section>
               </q-item>
               <q-item v-if="hasStudyArticle" clickable v-close-popup @click="openStudy">
                 <q-item-section>{{ store.t('Introduction') }}</q-item-section>
@@ -60,8 +60,8 @@
               <q-item clickable v-close-popup @click="openChapterTool('Podcast', 'Podcast')">
                 <q-item-section>{{ store.t('Bible Podcast') }}</q-item-section>
               </q-item>
-              <q-item clickable v-close-popup @click="openChapterTool('CompareChapter', 'Compare')">
-                <q-item-section>{{ store.t('Compare Chapter') }}</q-item-section>
+              <q-item clickable v-close-popup @click="openChapterTool('CompareChapter', 'Chapter Comparison')">
+                <q-item-section>{{ store.t('Chapter Comparison') }}</q-item-section>
               </q-item>
               <q-item clickable v-close-popup @click="openChapterTool('Summary', 'Summary')">
                 <q-item-section>{{ store.t('Chapter Summary') }}</q-item-section>
@@ -69,7 +69,7 @@
               <q-item clickable v-close-popup @click="openChapterMap">
                 <q-item-section>{{ store.t('Chapter Map') }}</q-item-section>
               </q-item>
-              <q-item clickable v-close-popup @click="openChapterTool('ChapterIndex', 'Chapter Index')">
+              <q-item clickable v-close-popup @click="openChapterTool('ChapterIndex', 'Chapter Indexes')">
                 <q-item-section>{{ store.t('Chapter Indexes') }}</q-item-section>
               </q-item>
               <q-item clickable v-close-popup @click="openChapterStudy">

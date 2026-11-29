@@ -422,7 +422,8 @@ func SearchBibleContent(
 	if len(dbPaths) == 0 {
 		return resp
 	}
-	if versesLimit <= 0 {
+	uncapped := versesLimit < 0
+	if versesLimit == 0 {
 		versesLimit = 2000
 	}
 
@@ -466,7 +467,7 @@ func SearchBibleContent(
 			ck := fmt.Sprintf("%d:%d", r.Book, r.Chapter)
 			resp.ChapterCounts[ck] += len(dbPaths)
 		}
-		if len(unique) > versesLimit {
+		if !uncapped && len(unique) > versesLimit {
 			unique = unique[:versesLimit]
 			resp.LimitReached = true
 		}
@@ -589,7 +590,7 @@ func SearchBibleContent(
 				}
 				local.bc[b]++
 				local.cc[fmt.Sprintf("%d:%d", b, c)]++
-				if len(local.rows) < versesLimit {
+				if uncapped || len(local.rows) < versesLimit {
 					if hasPlain > 0 && htmlOut {
 						var rich string
 						if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=?", b, c, v).Scan(&rich); err == nil {
@@ -633,7 +634,7 @@ func SearchBibleContent(
 		}
 		return resp.Results[i].Bible < resp.Results[j].Bible
 	})
-	if len(resp.Results) > versesLimit {
+	if !uncapped && len(resp.Results) > versesLimit {
 		resp.Results = resp.Results[:versesLimit]
 		resp.LimitReached = true
 	}

@@ -42,25 +42,25 @@ const defaultTabKey: Record<string, string> = {
   Morphology: 'Morphology',
   Xrefs: 'Cross-references',
   Treasury: 'Treasury',
-  CompareChapter: 'Compare Chapter',
+  CompareChapter: 'Chapter Comparison',
   MultiTool: 'Multi-Tool Workspace',
   Notes: 'Notes',
   Notepad: 'Notepad',
-  Indexes: 'Indexes',
+  Indexes: 'Verse Indexes',
   BookIndex: 'Book Indexes',
   ChapterIndex: 'Chapter Indexes',
   Summary: 'Chapter Summary',
   Analysis: 'Book Analysis',
   Books: 'Books',
   Chronology: 'Bible Chronology',
-  Timelines: 'Timelines',
+  Timelines: 'Bible Timelines',
   ReadingPlan: 'Bible Reading Plan',
   Audio: 'Bible Audio',
   Podcast: 'Bible Podcast',
-  Verses: 'Verse Search',
+  Verses: 'Verses',
   Lexicons: 'Lexicons',
   Dictionaries: 'Dictionaries',
-  Encyclopedias: 'Encyclopedias',
+  Encyclopedias: 'Encyclopedia',
   Topics: 'Topics',
   Characters: 'Characters',
   Locations: 'Locations',
@@ -316,7 +316,7 @@ export const useAppStore = defineStore('app', {
       const bare = tab.label === tab.title || tab.label === 'Search' || tab.label === 'Tool'
       if (!bare) return tab.label
       if (tab.title === 'Verses' && (tab.label === 'Search' || tab.label === 'Verses' || tab.label === 'Tool')) {
-        return this.t('Verse Search')
+        return this.t('Verses')
       }
       return this.t(defaultTabKey[tab.title] || tab.label)
     },

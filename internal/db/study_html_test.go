@@ -451,6 +451,10 @@ func TestFaussetKorahLink(t *testing.T) {
 	if strings.Contains(vineHeading, "searchVNT.html") || !strings.Contains(vineHeading, "Confidence (Noun, Or Verb With") || !strings.Contains(vineHeading, "pepoithesis") {
 		t.Fatalf("VNT537: %.240s", vineHeading)
 	}
+	confident := FetchDataEntry(path, "Dictionary", "VNT72")
+	if !strings.Contains(confident, `emitEvent('searchEntry', ['VNT', 'CONFIDENT'])`) || strings.Contains(confident, "searchVNT.html") || strings.Contains(confident, `['VNT', 'Confidence (Noun, or Verb']`) {
+		t.Fatalf("VNT72 confident: %.300s", confident)
+	}
 	wee := FetchDataEntry(path, "Dictionary", "DRE3291")
 	if strings.Contains(wee, "searchDRE.html") || !strings.Contains(wee, `emitEvent('searchEntry', ['DRE', 'Wee Free Church'])`) {
 		t.Fatalf("DRE3291 wee free: %.300s", wee)
@@ -590,7 +594,7 @@ func TestPrepareStudyHTML(t *testing.T) {
 		t.Fatalf("lxx strong links: %s", lxx)
 	}
 	vine := PrepareStudyHTML(`<a href="searchVNT.html?Confidence (Noun, or Verb with "have"), Confident " target="_blank">CONFIDENT</a>`)
-	if strings.Contains(vine, "searchVNT.html") || !strings.Contains(vine, `emitEvent('searchEntry', ['VNT', 'CONFIDENT'])`) {
+	if strings.Contains(vine, "searchVNT.html") || !strings.Contains(vine, `emitEvent('searchEntry', ['VNT', 'CONFIDENT'])`) || !strings.Contains(vine, ">CONFIDENT</ref>") {
 		t.Fatalf("vine link: %s", vine)
 	}
 	long := PrepareStudyHTML(`<a href="searchAMT.html">ARK OF NOAH. The sins of mankind were the cause of the deluge and the rest of this sentence keeps going past the title.`)

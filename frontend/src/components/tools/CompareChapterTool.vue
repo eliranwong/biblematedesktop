@@ -46,7 +46,7 @@
       <div ref="compareRoot">
       <div v-if="!selectedBibles.length" class="text-grey text-center q-pa-xl">{{ store.t('Choose at least one translation.') }}</div>
 
-      <div v-else-if="verseByVerse" class="q-pa-sm">
+      <div v-else-if="verseByVerse" class="q-pa-sm bm-compare-wrap">
         <div v-if="showDiff" class="text-caption text-grey q-mb-xs">
           {{ store.t('Highlight Differences') }}: {{ selectedBibles[0] }}
         </div>
@@ -54,13 +54,13 @@
           <thead>
             <tr>
               <th class="num">#</th>
-              <th v-for="b in selectedBibles" :key="b">{{ b }}</th>
+              <th v-for="b in selectedBibles" :key="b" class="version">{{ b }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="vNum in verseNumbers" :key="vNum">
+            <tr v-for="vNum in verseNumbers" :key="vNum" class="verse-row">
               <td class="num" :data-verse="vNum" @click="openVerse(vNum)">{{ vNum }}</td>
-              <td v-for="(b, idx) in selectedBibles" :key="b" v-html="cellHtml(b, idx, vNum)" />
+              <td v-for="(b, idx) in selectedBibles" :key="b" class="version bm-chapter" v-html="cellHtml(b, idx, vNum)" />
             </tr>
           </tbody>
         </table>
@@ -253,7 +253,7 @@ function goTo(b: number, c: number) {
   props.tab.b = b
   props.tab.c = c
   props.tab.v = 1
-  props.tab.label = `${store.t('Compare Chapter')} ${store.bookName(b)} ${c}`
+  props.tab.label = `${store.t('Chapter Comparison')} ${store.bookName(b)} ${c}`
   store.followFromTool(b, c, 1)
   store.saveSettings()
 }
@@ -344,41 +344,59 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.bm-compare-wrap {
+  overflow: auto;
+}
 .bm-compare {
-  border-collapse: collapse;
-  width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: 100%;
   min-width: 100%;
 }
 .bm-compare th,
 .bm-compare td {
-  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+  border: 1px solid rgba(128, 128, 128, 0.35);
   padding: 8px 10px;
   vertical-align: top;
-  min-width: 240px;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 .bm-compare th {
   position: sticky;
   top: 0;
   background: #fafafa;
-  z-index: 1;
-  text-align: left;
+  z-index: 2;
+  font-weight: 600;
+}
+.bm-compare .version {
+  min-width: 240px;
+  width: 240px;
 }
 .bm-compare .num {
-  min-width: 48px;
   width: 48px;
+  min-width: 48px;
+  max-width: 48px;
   text-align: center;
   font-weight: 600;
   position: sticky;
   left: 0;
   background: #fafafa;
   cursor: pointer;
+  z-index: 1;
 }
 .bm-compare th.num {
-  z-index: 2;
+  z-index: 3;
+}
+.bm-compare tbody tr.verse-row:hover td.version {
+  background: rgba(25, 118, 210, 0.06);
 }
 :global(.body--dark) .bm-compare th,
 :global(.body--dark) .bm-compare .num {
   background: #1d1d1d;
+}
+:global(.body--dark) .bm-compare tbody tr.verse-row:hover td.version {
+  background: rgba(255, 255, 255, 0.04);
 }
 .bm-compare :deep(.bm-diff) {
   background-color: rgba(245, 158, 11, 0.35);

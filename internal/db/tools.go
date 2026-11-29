@@ -183,7 +183,7 @@ func FetchCommentarySpan(dbPath string, b, c int, verses []int, lang string) str
 		}
 		parts = append(parts, prepareVerseCommentary(dbPath, content, lang, b, c))
 	}
-	return strings.Join(parts, "<hr>")
+	return strings.Join(parts, "\n\n<hr>\n\n")
 }
 
 var aiFollowUpRes = []*regexp.Regexp{
@@ -235,9 +235,8 @@ func prepareVerseCommentary(dbPath, content, lang string, b, c int) string {
 	content = introMarkerRe.ReplaceAllString(content, `$1></vid>`)
 	content = linkSameChapterVerses(content, b, c)
 	content = linkSameBookChapters(content, b)
-	if strings.Contains(strings.ToLower(content), "<lat>") || strings.Contains(strings.ToLower(content), "<heb>") {
-		content = brokenInlineRe.ReplaceAllString(content, `<$1>$2</$1>`)
-	}
+	content = repairLanguageMarkers(content)
+	content = closeLanguageSpans(content)
 	if base == "AIC" || base == "AICTC" || base == "AICSC" {
 		content = aiLeadRe.ReplaceAllString(content, "$1")
 		for _, re := range aiFollowUpRes {
@@ -457,7 +456,118 @@ func repairDoubledItalics(s string) string {
 	return doubledItalicRe.ReplaceAllString(s, "<i>$1</i>$2")
 }
 
+// okOutlineRe matches an outline marker such as <OK2.10.1.1.1.1> in front of
+// the paragraph it labels. Butler stores A. and 1. that way, with no indent.
+var okOutlineRe = regexp.MustCompile(`(?i)<OK([2-9])(?:\.[0-9]+)*>(\s*(?:<font\b[^>]*>\s*)?<p\b)`)
+var okTagRe = regexp.MustCompile(`(?i)<OK\d(?:\.[0-9]+)*>`)
+
+func markOutlineLevels(s string) string {
+	if !strings.Contains(s, "<OK") && !strings.Contains(s, "<ok") {
+		return s
+	}
+	s = okOutlineRe.ReplaceAllString(s, `$2 class="bm-ok-$1"`)
+	return okTagRe.ReplaceAllString(s, "")
+}
+
+// wrappedStrongRe removes a num tag that was written into a Strong's number.
+// Daily Study Bible stored lex("<num>G976") and <num>G976</num>, so biblos
+// never opened the lexicon. Bridgeway and Constable use the same wrap.
+var wrappedStrongRe = regexp.MustCompile(`(?i)</?num>`)
+var bareStrongSupRe = regexp.MustCompile(`<sup>([GH]\d+)</sup>`)
+
+func repairWrappedStrongNumbers(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<num>") {
+		return s
+	}
+	s = wrappedStrongRe.ReplaceAllString(s, "")
+	return bareStrongSupRe.ReplaceAllString(s, `<sup><ref onclick='lex("$1")'>$1</ref></sup>`)
+}
+
+// langMarkerRe matches a Greek or Hebrew font tag that never closes.
+// The Daily Study Bible opens every paragraph with <grk>, so the English
+// was drawn in the large Greek type. Bengel's Gnomon uses the same tag
+// in front of a Greek letter, and that letter keeps the Greek type.
+var langMarkerRe = regexp.MustCompile(`(?i)<(?:grk|heb)\b[^>]*>`)
+
+func repairLanguageMarkers(s string) string {
+	lower := strings.ToLower(s)
+	if !strings.Contains(lower, "<grk") && !strings.Contains(lower, "<heb") {
+		return s
+	}
+	if strings.Contains(lower, "</grk>") || strings.Contains(lower, "</heb>") {
+		return s
+	}
+	matches := langMarkerRe.FindAllStringIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	last := 0
+	for _, m := range matches {
+		b.WriteString(s[last:m[0]])
+		if languageMarkerWrapsScript(s[m[1]:]) {
+			b.WriteString(s[m[0]:m[1]])
+		}
+		last = m[1]
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func languageMarkerWrapsScript(rest string) bool {
+	i := 0
+	for i < len(rest) {
+		r, size := utf8.DecodeRuneInString(rest[i:])
+		if r == ' ' || r == '\n' || r == '\t' || r == '\r' {
+			i += size
+			continue
+		}
+		if r == '&' {
+			end := strings.IndexByte(rest[i:], ';')
+			if end <= 0 || end > 16 {
+				return false
+			}
+			decoded := html.UnescapeString(rest[i : i+end+1])
+			if decoded == "" || decoded == rest[i:i+end+1] {
+				return false
+			}
+			r, _ = utf8.DecodeRuneInString(decoded)
+		}
+		return r >= 0x0370 && r <= 0x03FF || r >= 0x1F00 && r <= 0x1FFF || r >= 0x0590 && r <= 0x05FF
+	}
+	return false
+}
+
+// imageJPGRe matches a picture stored as image/jpg. The window draws image/jpeg
+// and leaves image/jpg blank. Nelson's headings and the Bible atlases use it.
+var imageJPGRe = regexp.MustCompile(`(?i)data:image/jpg`)
+
+func repairImageMIME(s string) string {
+	if !strings.Contains(strings.ToLower(s), "data:image/jpg") {
+		return s
+	}
+	return imageJPGRe.ReplaceAllString(s, "data:image/jpeg")
+}
+
+// sectionHeadRe matches a section title stored as <h>, such as 未來的君王 in the
+// Chinese chain-reference notes. The title sat in the middle of the verse.
+var sectionHeadRe = regexp.MustCompile(`(?i)<h>([^<]{1,80})</h>`)
+
+func markSectionHeadings(s string) string {
+	if !strings.Contains(s, "<h>") && !strings.Contains(s, "<H>") {
+		return s
+	}
+	return sectionHeadRe.ReplaceAllString(s, `<p class="bm-section">$1</p>`)
+}
+
 func finishCommentaryLinks(content string) string {
+	content = repairCommentaryCitations(content)
+	content = repairImageMIME(content)
+	content = markSectionHeadings(content)
+	content = markOutlineLevels(content)
+	content = repairWrappedStrongNumbers(content)
+	content = repairLanguageMarkers(content)
 	content = repairBrokenFileImages(content)
 	content = repairDoubledItalics(content)
 	content = repairImageDataTags(content)
@@ -497,13 +607,37 @@ func repairImpossibleVerseLinks(s string) string {
 			return parts[4]
 		}
 		if n := parser.GetChaptersCount(b); n > 0 && c > n {
+			if labelNamesRealVerse(parts[4]) {
+				return m
+			}
 			return parts[4]
 		}
 		if n := parser.GetVersesCount(b, c); n > 0 && v > n {
+			if labelNamesRealVerse(parts[4]) {
+				return m
+			}
 			return parts[4]
 		}
 		return m
 	})
+}
+
+// labelNamesRealVerse reports whether the printed citation is a real verse.
+// Isaiah 52:7 was stored as a chapter of 1 Samuel. The name is the verse that
+// opens. A bare number, or Genesis 84:14, is not.
+func labelNamesRealVerse(label string) bool {
+	if !strings.ContainsFunc(label, unicode.IsLetter) {
+		return false
+	}
+	refs := parser.NewVerseParser("eng").ExtractAllReferences(strings.TrimSpace(label), false)
+	if len(refs) == 0 || refs[0].Book <= 0 || refs[0].Chapter < 1 || refs[0].Verse < 1 {
+		return false
+	}
+	r := refs[0]
+	if parser.GetChaptersCount(r.Book) < r.Chapter {
+		return false
+	}
+	return verseInBook(r.Book, r.Chapter, r.Verse)
 }
 
 // introMarkerRe matches a commentary introduction stored as verse 0.
@@ -5160,6 +5294,29 @@ func isASCIILetter(b byte) bool {
 	return (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z')
 }
 
+// storySourceRe matches an Open Bible Stories source such as b1 Samuel 10.
+// The leading b marks a Bible passage. A later range keeps the book in the address.
+var storySourceRe = regexp.MustCompile(`(?is)<a\b[^>]*\bhref=['"]b([^'"]{2,80})['"][^>]*>(.*?)</a>`)
+
+func rewriteStorySourceLinks(s string) string {
+	if !strings.Contains(s, `href='b`) && !strings.Contains(s, `href="b`) {
+		return s
+	}
+	p := parser.NewVerseParser("eng")
+	return storySourceRe.ReplaceAllStringFunc(s, func(m string) string {
+		parts := storySourceRe.FindStringSubmatch(m)
+		if len(parts) != 3 {
+			return m
+		}
+		ref := strings.TrimSpace(html.UnescapeString(parts[1]))
+		book, chapter, verse, ok := bibleTitleTarget(p, ref)
+		if !ok {
+			return m
+		}
+		return fmt.Sprintf(`<a onclick="bcv(%d,%d,%d)">%s</a>`, book, chapter, verse, parts[2])
+	})
+}
+
 // refSchemeRe matches a ministry outline citation such as ref:Mat.3.1-12.
 var refSchemeRe = regexp.MustCompile(`(?is)<a\b[^>]*\bhref=['"]ref:([A-Za-z0-9]+)\.(\d+)\.(\d+)[^'"]*['"][^>]*>(.*?)</a>`)
 
@@ -5205,6 +5362,61 @@ func rewriteRefSchemeLinks(s string) string {
 // broken paragraph. A Talmud page number stored as backslashes disappears, so
 // the sentence reads straight through. A Josephus endnote (1) opens the note
 // printed at the end of the chapter. A marker such as G1 stays as text.
+// endnoteHrefRe matches a Josephus note callout whose address is a missing
+// folder, such as New%20folder/EndNote%20Ant%206.1b, rather than the note
+// already on the page.
+var endnoteHrefRe = regexp.MustCompile(`(?i)(\bhref\s*=\s*["'])([^"']*EndNote[^"']*)(["'])`)
+var endnoteNameRe = regexp.MustCompile(`(?i)<a\b[^>]*\bname\s*=\s*["']([^"']+)["']`)
+
+func rewriteJosephusEndnotes(s string) string {
+	if !strings.Contains(s, "EndNote") && !strings.Contains(s, "endnote") {
+		return s
+	}
+	names := map[string]string{}
+	for _, m := range endnoteNameRe.FindAllStringSubmatch(s, -1) {
+		names[strings.ToLower(m[1])] = m[1]
+	}
+	if len(names) == 0 {
+		return s
+	}
+	return endnoteHrefRe.ReplaceAllStringFunc(s, func(full string) string {
+		parts := endnoteHrefRe.FindStringSubmatch(full)
+		if len(parts) != 4 || strings.HasPrefix(parts[2], "#") {
+			return full
+		}
+		decoded, err := url.PathUnescape(parts[2])
+		if err != nil {
+			decoded = parts[2]
+		}
+		base := decoded
+		if i := strings.LastIndex(base, "/"); i >= 0 {
+			base = base[i+1:]
+		}
+		target, ok := names[strings.ToLower(base)]
+		if !ok && base != "" {
+			last := base[len(base)-1]
+			flipped := ""
+			switch last {
+			case 'a':
+				flipped = base[:len(base)-1] + "b"
+			case 'b':
+				flipped = base[:len(base)-1] + "a"
+			case 'A':
+				flipped = base[:len(base)-1] + "B"
+			case 'B':
+				flipped = base[:len(base)-1] + "A"
+			}
+			if flipped != "" {
+				target, ok = names[strings.ToLower(flipped)]
+			}
+		}
+		if !ok {
+			return full
+		}
+		return parts[1] + "#" + target + parts[3]
+	})
+}
+
 func repairBrokenExportLinks(s string) string {
 	if !strings.Contains(s, "p%3E") {
 		return s
@@ -5261,6 +5473,8 @@ func PrepareBookHTML(content string, dark bool) string {
 	if body := bookBodyRe.FindStringSubmatch(content); len(body) == 2 {
 		content = styles + marvelPrefix(content) + body[1]
 	}
+	content = repairImageMIME(content)
+	content = rewriteStorySourceLinks(content)
 	content = rewriteRefSchemeLinks(content)
 	content = rewriteBibleTitleLinks(content)
 	content = rewriteLinkEvents(content)
@@ -5279,6 +5493,7 @@ func PrepareBookHTML(content string, dark bool) string {
 	content = dropPathOnlyLinks(content)
 	content = unwrapFileLinks(content)
 	content = repairBrokenExportLinks(content)
+	content = rewriteJosephusEndnotes(content)
 	content = rewriteTempleLinks(content)
 	content = rewriteBookExternalLinks(content)
 	if dark {

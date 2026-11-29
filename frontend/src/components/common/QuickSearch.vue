@@ -5,8 +5,7 @@
     dark
     standout
     :placeholder="store.t('Quick search')"
-    class="q-mx-sm"
-    style="width: 280px"
+    class="col q-mx-sm bm-quick-search"
     @keyup.enter="run"
     @focus="menu = suggestions.length > 0"
     @blur="menu = false"

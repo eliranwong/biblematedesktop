@@ -22,15 +22,28 @@
         <q-select
           v-model="selectedBible"
           :options="bibleOptions"
+          option-value="value"
+          option-label="label"
           :label="store.t('Bible Version')"
           outlined
           dense
           use-input
+          fill-input
+          hide-selected
           input-debounce="0"
           emit-value
           map-options
           @filter="filterBibles"
-        />
+        >
+          <template #option="scope">
+            <q-item v-if="scope.opt.header" dense class="text-caption text-weight-bold text-primary">
+              <q-item-section>{{ scope.opt.label }}</q-item-section>
+            </q-item>
+            <q-item v-else v-bind="scope.itemProps">
+              <q-item-section>{{ scope.opt.label }}</q-item-section>
+            </q-item>
+          </template>
+        </q-select>
         <div class="row q-col-gutter-sm">
           <div class="col-6">
             <div class="text-caption q-mb-xs">{{ store.t('Old Testament') }} / {{ store.t('New Testament') }}</div>

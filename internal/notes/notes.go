@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"BibleMateDesktop/internal/parser"
 )
@@ -144,6 +145,67 @@ func parseNoteID(id string) (int, int, int, bool) {
 		return 0, 0, 0, false
 	}
 	return b, c, v, true
+}
+
+// LocalNote is one verse note as stored on this computer.
+type LocalNote struct {
+	ID      string
+	Content string
+	Mod     time.Time
+}
+
+// Snapshot reads every verse note. The caller can compare these with Google Drive.
+func (s *Store) Snapshot() map[string]LocalNote {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := map[string]LocalNote{}
+	for key := range s.Index {
+		b, c, v, ok := parseNoteID(key)
+		if !ok {
+			continue
+		}
+		raw, err := os.ReadFile(s.notePath(b, c, v))
+		if err != nil {
+			continue
+		}
+		info, _ := os.Stat(s.notePath(b, c, v))
+		mod := time.Time{}
+		if info != nil {
+			mod = info.ModTime()
+		}
+		out[key] = LocalNote{ID: key, Content: string(raw), Mod: mod}
+	}
+	return out
+}
+
+// PutNote writes a verse note from a sync. An empty body removes it.
+func (s *Store) PutNote(id, content string) error {
+	b, c, v, ok := parseNoteID(id)
+	if !ok {
+		return fmt.Errorf("not a verse note: %s", id)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if strings.TrimSpace(content) == "" {
+		delete(s.Index, s.noteKey(b, c, v))
+		_ = os.Remove(s.notePath(b, c, v))
+		return nil
+	}
+	s.writeNoteLocked(b, c, v, content)
+	return nil
+}
+
+// SaveConflict keeps a copy that was not chosen, so a sync does not throw it away.
+func (s *Store) SaveConflict(id, content string) error {
+	if strings.TrimSpace(content) == "" {
+		return nil
+	}
+	dir := filepath.Join(s.NotesDir, "conflicts")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	name := fmt.Sprintf("%s-%s.md", id, time.Now().UTC().Format("20060102-150405"))
+	return os.WriteFile(filepath.Join(dir, name), []byte(content), 0644)
 }
 
 func (s *Store) writeNoteLocked(b, c, v int, content string) {

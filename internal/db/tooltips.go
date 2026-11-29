@@ -492,13 +492,16 @@ func rewriteLinkEvents(s string) string {
 }
 
 var (
-	morphSearchRe            = regexp.MustCompile(`\[<ref onclick="(searchBook|searchCode)\('([^']*)','([^']*)'\)">search</ref>\]`)
-	glossCloseRe             = regexp.MustCompile(`(</[on]tgloss>)`)
-	studyScriptRe            = regexp.MustCompile(`(?s)<script.*?>.*?</script>`)
-	studyImageRe             = regexp.MustCompile(`<img src="getImage\.php\?resource=([A-Za-z0-9]+)&(?:amp;)?id=([^"]+)"\s*/?>`)
-	louwRefRe                = regexp.MustCompile(`(?s)<ref0\b[^>]*\sentry="(\d+\.\d+)"[^>]*>(.*?)</ref0>`)
-	hebrewRefRe              = regexp.MustCompile(`<reflink>([^<]*\p{Hebrew}[^<]*)</reflink>`)
-	brokenInlineRe           = regexp.MustCompile(`(?i)<(lat|heb)>([^<]*)</span>`)
+	morphSearchRe = regexp.MustCompile(`\[<ref onclick="(searchBook|searchCode)\('([^']*)','([^']*)'\)">search</ref>\]`)
+	glossCloseRe  = regexp.MustCompile(`(</[on]tgloss>)`)
+	studyScriptRe = regexp.MustCompile(`(?s)<script.*?>.*?</script>`)
+	studyImageRe  = regexp.MustCompile(`<img src="getImage\.php\?resource=([A-Za-z0-9]+)&(?:amp;)?id=([^"]+)"\s*/?>`)
+	louwRefRe     = regexp.MustCompile(`(?s)<ref0\b[^>]*\sentry="(\d+\.\d+)"[^>]*>(.*?)</ref0>`)
+	hebrewRefRe   = regexp.MustCompile(`<reflink>([^<]*\p{Hebrew}[^<]*)</reflink>`)
+	// A transliteration may hold a superscript, as in Keil's (e)kad, so the
+	// closer is the next span and not the next tag. A span more than a short
+	// word away is a later sentence, and the italic stays where it was.
+	langSpanRe               = regexp.MustCompile(`(?is)<(lat|heb|grk)>(.{0,160}?)</span>`)
 	dictHrefRe               = regexp.MustCompile(`(?i)<a href="\.\./dictionary/([HG]\d+[a-z]?)\.html">([^<]*)</a>`)
 	locationMapRe            = regexp.MustCompile(`(?i)<a\b[^>]*href="\.\./maps/(BL\d+)\.html"[^>]*>([^<]*)</a>`)
 	searchDictionaryWordRe   = regexp.MustCompile(`(?i)<ref onclick="searchDictionary\('([A-Za-z0-9]+)'\)">([^<]*)`)
@@ -631,6 +634,22 @@ func repairQuotedSearchLinks(s string) string {
 	})
 }
 
+func quotedSearchHeadword(visible string) string {
+	visible = strings.Trim(strings.TrimSpace(visible), `"'`)
+	if visible == "" || len(visible) > 40 || strings.ContainsAny(visible, "()<>") {
+		return ""
+	}
+	for _, r := range visible {
+		if r == ' ' || r == '-' || r == '\'' {
+			continue
+		}
+		if !unicode.IsLetter(r) {
+			return ""
+		}
+	}
+	return visible
+}
+
 func splitQuotedSearch(query, visible string) (label, rest string, ok bool) {
 	query = strings.TrimSpace(query)
 	visible = strings.TrimSpace(visible)
@@ -661,6 +680,10 @@ func splitQuotedSearch(query, visible string) (label, rest string, ok bool) {
 	if len(visible) >= len(entry) && strings.EqualFold(visible[:len(entry)], entry) {
 		label = visible[:len(entry)]
 		rest = visible[len(entry):]
+	} else if head := quotedSearchHeadword(visible); head != "" {
+		// Vine stores the gloss in the address and the entry as the link text.
+		// CONFIDENT opens CONFIDENT, not "Confidence (Noun, or Verb".
+		return head, "", true
 	} else {
 		return entry, "", true
 	}
@@ -1376,6 +1399,64 @@ func rewriteBookCodeLinks(s string) string {
 	})
 }
 
+// doubledBookCodeRe matches a chain-reference citation stored as B:B:290 55:6.
+// bareBookCodeRe matches the same citation without the B: prefix, as in 530 15:32.
+// nestedRefSchemeRe matches a verse whose link was closed by the next citation,
+// so Deuteronomy 30:16 sat inside the link for 30:6.
+var (
+	doubledBookCodeRe = regexp.MustCompile(`(?i)<a href=['"]B:B:(\d+)\s+(\d+):(\d+)['"]>([^<]*)</a>`)
+	bareBookCodeRe    = regexp.MustCompile(`(?i)<a href=['"](\d{2,4})\s+(\d+):(\d+)['"]>([^<]*)</a>`)
+	nestedRefSchemeRe = regexp.MustCompile(`(?i)<ref onclick="bcv\((\d+),(\d+),(\d+)\)">([^<]{1,48}?);\s*<a href=['"]ref://(\d+)\.(\d+)\.(\d+);['"]>([^<]{1,48})</ref>`)
+)
+
+func repairCommentaryCitations(s string) string {
+	if strings.Contains(s, "B:B:") {
+		s = doubledBookCodeRe.ReplaceAllStringFunc(s, func(m string) string {
+			parts := doubledBookCodeRe.FindStringSubmatch(m)
+			if ref := crBookCodeRef(parts[1], parts[2], parts[3], parts[4]); ref != "" {
+				return ref
+			}
+			return m
+		})
+	}
+	if bareBookCodeRe.MatchString(s) {
+		s = bareBookCodeRe.ReplaceAllStringFunc(s, func(m string) string {
+			parts := bareBookCodeRe.FindStringSubmatch(m)
+			if ref := crBookCodeRef(parts[1], parts[2], parts[3], parts[4]); ref != "" {
+				return ref
+			}
+			return m
+		})
+	}
+	if strings.Contains(s, "ref://") {
+		s = nestedRefSchemeRe.ReplaceAllStringFunc(s, func(m string) string {
+			parts := nestedRefSchemeRe.FindStringSubmatch(m)
+			if len(parts) != 9 {
+				return m
+			}
+			book, _ := strconv.Atoi(parts[5])
+			chapter, _ := strconv.Atoi(parts[6])
+			verse, _ := strconv.Atoi(parts[7])
+			if !verseInBook(book, chapter, verse) {
+				return m
+			}
+			return fmt.Sprintf(`<ref onclick="bcv(%s,%s,%s)">%s</ref>; <ref onclick="bcv(%d,%d,%d)">%s</ref>`,
+				parts[1], parts[2], parts[3], strings.TrimSpace(parts[4]), book, chapter, verse, parts[8])
+		})
+	}
+	return s
+}
+
+func crBookCodeRef(code, chapter, verse, label string) string {
+	book := staticdata.Get().CRBooks[code]
+	c, _ := strconv.Atoi(chapter)
+	v, _ := strconv.Atoi(verse)
+	if book <= 0 || !verseInBook(book, c, v) {
+		return ""
+	}
+	return fmt.Sprintf(`<ref onclick="bcv(%d,%d,%d)">%s</ref>`, book, c, v, label)
+}
+
 func dictionaryAnchorTitle(raw string) (title, rest string) {
 	raw = strings.TrimLeft(raw, " \t\r\n")
 	body := raw
@@ -1489,9 +1570,27 @@ func rewriteHebrewReflink(s string) string {
 	})
 }
 
+func closeLanguageSpans(s string) string {
+	lower := strings.ToLower(s)
+	if !strings.Contains(lower, "<lat>") && !strings.Contains(lower, "<heb>") && !strings.Contains(lower, "<grk>") {
+		return s
+	}
+	return langSpanRe.ReplaceAllStringFunc(s, func(m string) string {
+		parts := langSpanRe.FindStringSubmatch(m)
+		if len(parts) != 3 {
+			return m
+		}
+		inner := strings.ToLower(parts[2])
+		if strings.Contains(inner, "</lat>") || strings.Contains(inner, "</heb>") || strings.Contains(inner, "</grk>") || strings.Contains(inner, "<lat") || strings.Contains(inner, "<heb") || strings.Contains(inner, "<grk") {
+			return m
+		}
+		return "<" + parts[1] + ">" + parts[2] + "</" + parts[1] + ">"
+	})
+}
+
 func repairStudyMarkup(s string) string {
 	s = repairCrossedEmphasis(s)
-	s = brokenInlineRe.ReplaceAllString(s, `<$1>$2</$1>`)
+	s = closeLanguageSpans(s)
 	s = dictHrefRe.ReplaceAllString(s, `<ref onclick="emitEvent('lex', ['$1']); return false;">$2</ref>`)
 	s = locationMapRe.ReplaceAllString(s, `<ref onclick="emitEvent('exlbl', ['$1']); return false;">$2</ref>`)
 	return s
@@ -2117,6 +2216,7 @@ func markSpokenRed(s string) string {
 }
 
 func PrepareStudyHTML(s string) string {
+	s = repairImageMIME(s)
 	// A final pe in McClintock was stored as a Windows control, so כָּנָף showed without its last letter.
 	if strings.Contains(s, "\u008a") {
 		s = strings.ReplaceAll(s, "\u008a", "ף")
