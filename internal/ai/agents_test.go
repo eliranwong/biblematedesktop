@@ -47,7 +47,7 @@ func TestStreamEventsFromEachCLI(t *testing.T) {
 		"item": map[string]any{"type": "reasoning", "text": []any{map[string]any{"text": "the author is Paul"}}},
 	}, on)
 	joined := strings.Join(kinds, "\n")
-	for _, want := range []string{"thinking:weighing the verse", "text:The verse says", "tool:Executing: bash", "text:In the beginning", "thinking:opening line", "thinking:the author is Paul"} {
+	for _, want := range []string{"thinking:weighing the verse", "text:The verse says", "tool:Executing: bash", "text:In the beginning", "thinking:opening line", "thinking_item:reasoning\nthe author is Paul"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing %s in %s", want, joined)
 		}
@@ -112,6 +112,32 @@ func TestAgentCommandEnvIncludesInstallDirs(t *testing.T) {
 		if !strings.Contains(path, dir) {
 			t.Fatalf("PATH missing %s: %s", dir, path)
 		}
+	}
+}
+
+func TestAgyTranscriptThinking(t *testing.T) {
+	dir := t.TempDir()
+	logs := filepath.Join(dir, "brain", "conv-1", ".system_generated", "logs")
+	if err := os.MkdirAll(logs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"type":"PLANNER_RESPONSE","step_index":2,"thinking":"weigh the verse","tool_calls":[{"name":"view_file","args":{"path":"John.txt"}}]}` + "\n"
+	if err := os.WriteFile(filepath.Join(logs, "transcript.jsonl"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	steps := readAgyTranscript("conv-1", []string{dir})
+	if len(steps) != 1 || steps[0].Thinking != "weigh the verse" || !strings.Contains(steps[0].Tool, "view_file") || !strings.Contains(steps[0].Tool, "John.txt") {
+		t.Fatalf("steps = %#v", steps)
+	}
+}
+
+func TestCodexFinalDropsMatchingProgress(t *testing.T) {
+	board := &thoughtBoard{text: map[string]string{}, pending: map[string]string{}}
+	board.set("r1", "checking the lexicon", false)
+	board.set("m1", "John 3:16 means love.", true)
+	left := board.dropMatching("John 3:16 means love.")
+	if left != "checking the lexicon" {
+		t.Fatalf("left = %q", left)
 	}
 }
 

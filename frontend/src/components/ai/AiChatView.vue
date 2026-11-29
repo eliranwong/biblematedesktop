@@ -407,6 +407,9 @@ onMounted(async () => {
       case 'thinking':
         last.thinking = (last.thinking || '') + (data.content || '')
         break
+      case 'replace_thinking':
+        last.thinking = data.content || ''
+        break
       case 'tool':
         last.toolStatus = data.content || ''
         break

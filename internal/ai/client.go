@@ -10,8 +10,10 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -430,9 +432,22 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 	if err != nil {
 		return err
 	}
+	finalPath := ""
+	if id == "codex" {
+		dir, derr := os.MkdirTemp("", "biblemate-codex-final-")
+		if derr != nil {
+			return derr
+		}
+		defer os.RemoveAll(dir)
+		finalPath = filepath.Join(dir, "final-message.md")
+		args = insertCodexOutput(args, finalPath)
+	}
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = workspaceDir
 	cmd.Env = agentCommandEnv()
+	if id == "grok" {
+		cmd.Env = append(cmd.Env, "GROK_DISABLE_AUTOUPDATER=1")
+	}
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
@@ -447,13 +462,34 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 	}
 
 	onEvent("log", "starting "+id+"\n")
+	var convID atomic.Value
+	convID.Store("")
+	if id == "agy" {
+		go watchAgyLive(ctx, func() string {
+			s, _ := convID.Load().(string)
+			return s
+		}, onEvent)
+	}
+	board := &thoughtBoard{text: map[string]string{}, pending: map[string]string{}}
+	emit := func(kind, content string) {
+		switch kind {
+		case "thinking_item":
+			itemID, text, _ := strings.Cut(content, "\n")
+			onEvent("replace_thinking", board.set(itemID, text, false))
+		case "pending_message":
+			itemID, text, _ := strings.Cut(content, "\n")
+			onEvent("replace_thinking", board.set(itemID, text, true))
+		default:
+			onEvent(kind, content)
+		}
+	}
 	if stderr != nil {
 		go func() {
 			sc := bufio.NewScanner(stderr)
 			for sc.Scan() {
 				line := strings.TrimSpace(sc.Text())
 				if line != "" {
-					onEvent("log", line+"\n")
+					emit("log", line+"\n")
 				}
 			}
 		}()
@@ -467,20 +503,98 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 			continue
 		}
 		if !strings.HasPrefix(line, "{") {
-			onEvent("text", line+"\n")
+			emit("text", line+"\n")
 			continue
 		}
 		var obj map[string]any
 		if json.Unmarshal([]byte(line), &obj) != nil {
-			onEvent("text", line+"\n")
+			emit("text", line+"\n")
 			continue
 		}
 		if sid := sessionIDFromEvent(obj); sid != "" {
 			c.rememberSession(id, sid)
+			convID.Store(sid)
 		}
-		parseStreamJSONEvent(obj, onEvent)
+		parseStreamJSONEvent(obj, emit)
 	}
-	return cmd.Wait()
+	err = cmd.Wait()
+	if finalPath != "" {
+		if raw, rerr := os.ReadFile(finalPath); rerr == nil {
+			final := strings.TrimSpace(string(raw))
+			if final != "" {
+				if left := board.dropMatching(final); left != "" {
+					onEvent("replace_thinking", left)
+				} else {
+					onEvent("replace_thinking", "")
+				}
+				onEvent("replace_text", final)
+			}
+		}
+	}
+	return err
+}
+
+// insertCodexOutput asks Codex to write the finished reply to path.
+// Progress messages stay in the JSONL stream; this file is the answer.
+func insertCodexOutput(args []string, path string) []string {
+	out := make([]string, 0, len(args)+2)
+	for i, arg := range args {
+		if arg == "-" && i == len(args)-1 {
+			out = append(out, "-o", path, "-")
+			return out
+		}
+		out = append(out, arg)
+	}
+	return append(args, "-o", path)
+}
+
+type thoughtBoard struct {
+	order   []string
+	text    map[string]string
+	pending map[string]string
+}
+
+func (b *thoughtBoard) set(id, text string, pending bool) string {
+	if id == "" {
+		id = "thought"
+	}
+	if _, ok := b.text[id]; !ok {
+		b.order = append(b.order, id)
+	}
+	b.text[id] = text
+	if pending {
+		b.pending[id] = text
+	}
+	return b.joined()
+}
+
+func (b *thoughtBoard) dropMatching(final string) string {
+	final = strings.TrimSpace(final)
+	for id, text := range b.pending {
+		if strings.TrimSpace(text) == final {
+			delete(b.text, id)
+			delete(b.pending, id)
+		}
+	}
+	return b.joined()
+}
+
+func (b *thoughtBoard) joined() string {
+	var parts []string
+	for _, id := range b.order {
+		text := strings.TrimSpace(b.text[id])
+		if text != "" {
+			parts = append(parts, text)
+		}
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+func codexItemID(item map[string]any, fallback string) string {
+	if id, _ := item["id"].(string); id != "" {
+		return id
+	}
+	return fallback
 }
 
 func eventText(v any) string {
@@ -722,7 +836,7 @@ func parseStreamJSONEvent(obj map[string]any, onEvent func(kind, content string)
 		switch it {
 		case "reasoning", "agent_reasoning":
 			if text != "" {
-				onEvent("thinking", text+"\n\n")
+				onEvent("thinking_item", codexItemID(item, "reasoning")+"\n"+text)
 			}
 			return
 		case "agent_message":
@@ -733,7 +847,9 @@ func parseStreamJSONEvent(obj map[string]any, onEvent func(kind, content string)
 				onEvent("replace_text", text)
 				return
 			}
-			onEvent("text", text+"\n")
+			// Current Codex builds omit the message phase, so this line is
+			// progress until the final-message file arrives.
+			onEvent("pending_message", codexItemID(item, "message")+"\n"+text)
 			return
 		}
 		switch it {

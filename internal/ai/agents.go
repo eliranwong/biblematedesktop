@@ -297,6 +297,7 @@ func PlanWorkspaceLaunch(backend, workspace, prompt, session, promptFile string)
 			"--prompt-file", promptFile,
 			"--cwd", workspace,
 			"--output-format", "streaming-json",
+			"--include-partial-messages",
 			"--always-approve",
 			"--no-auto-update",
 			"--no-plan",
