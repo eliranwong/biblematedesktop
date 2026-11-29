@@ -33,6 +33,27 @@ func TestSearchStudyTitlesAaron(t *testing.T) {
 	}
 }
 
+func TestChineseNameIndex(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/vectors/exlbn.db"
+	if _, err := os.Stat(path); err != nil {
+		t.Skip("name index not installed")
+	}
+	all := NameIndex(path, "exlbn_tc", "")
+	if len(all) < 2000 {
+		t.Fatalf("traditional names = %d", len(all))
+	}
+	if all["大衛"] != "摯愛，親愛" {
+		t.Fatalf("大衛 = %q", all["大衛"])
+	}
+	if got := NameIndex(path, "exlbn_tc", "摯愛"); got["大衛"] != "摯愛，親愛" {
+		t.Fatalf("meaning search = %q", got["大衛"])
+	}
+	if NameMeaning("瑪他尼雅", "瑪他尼雅 -") != "" {
+		t.Fatalf("empty gloss = %q", NameMeaning("瑪他尼雅", "瑪他尼雅 -"))
+	}
+}
+
 func TestChineseTopicIndexFile(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	data := home + "/biblemate/data"

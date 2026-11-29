@@ -585,7 +585,10 @@ async function search() {
     }
     case 'Names': {
       const res = (await callGo<Record<string, string>>('GetBibleNames', q)) || {}
-      items.value = Object.keys(res).map((k) => ({ key: k, label: k, extra: res[k] }))
+      const locale = store.settings.ui_language === 'sc' ? 'zh-Hans' : store.settings.ui_language === 'tc' ? 'zh-Hant' : 'en'
+      items.value = Object.keys(res)
+        .map((k) => ({ key: k, label: k, extra: res[k] }))
+        .sort((a, b) => a.label.localeCompare(b.label, locale))
       let namesSimilar = false
       if (!items.value.length && q) {
         const hits = (await callGo<StudyHit[]>('SearchBibleNames', q)) || []

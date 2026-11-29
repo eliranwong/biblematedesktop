@@ -1129,23 +1129,28 @@ func (a *App) SearchBibleNames(query string) []db.StudyHit {
 			hits[i].Title = meaning
 			continue
 		}
-		hits[i].Title = db.PlainStudyText(hits[i].Title)
+		hits[i].Title = db.NameMeaning(hits[i].Path, hits[i].Title)
 	}
 	return hits
 }
 
 func (a *App) GetBibleNames(query string) map[string]string {
-	sd := staticdata.Get()
-	out := map[string]string{}
-	lq := strings.ToLower(strings.TrimSpace(query))
-	count := 0
-	for k, v := range sd.BibleNames {
-		if lq == "" || strings.Contains(strings.ToLower(k), lq) || strings.Contains(strings.ToLower(v), lq) {
-			out[k] = v
-			count++
-			if count >= 200 {
-				break
+	s := a.cfg.GetSettings()
+	q := strings.TrimSpace(query)
+	if s.UiLanguage == "tc" || s.UiLanguage == "sc" {
+		found := db.NameIndex(filepath.Join(a.cfg.DataDir, "vectors", "exlbn.db"), "exlbn_"+s.UiLanguage, q)
+		if len(found) > 0 || q != "" {
+			if found == nil {
+				found = map[string]string{}
 			}
+			return found
+		}
+	}
+	out := map[string]string{}
+	lq := strings.ToLower(q)
+	for _, n := range staticdata.ListBibleNames() {
+		if lq == "" || strings.Contains(strings.ToLower(n.Name), lq) || strings.Contains(strings.ToLower(n.Meaning), lq) {
+			out[n.Name] = n.Meaning
 		}
 	}
 	return out

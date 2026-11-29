@@ -103,7 +103,7 @@ Both collections live in `collections3.sqlite`. A topic’s passages are HTML su
 
 The names page returned at most 200 entries, in random order, and put the meaning in a side pane that still included the `<b>Aaron</b> - ` prefix. The installed list has 2,619 names.
 
-The page now lists every name in alphabetical order, with the meaning beside it. The search box matches either the name or the meaning, and the up arrow or the history button restores the last search. Pressing Enter when nothing in the list matches asks the local embedding model for similar names, the same ranking the web app uses. A name opens Characters, Locations, Dictionaries, or Encyclopedias in a new tab. The visible rows export to XLSX or TXT. Aaron’s meaning is “A Teacher; Lofty; Mountain Of Strength”. A meaning that only pointed at another name, such as Caleb-Ephratah and Harran, now reads “See Ephratah” and “See Charran”.
+The page now lists every name in alphabetical order, with the meaning beside it. Traditional and Simplified Chinese use the name index for that language, so the list starts with 亞倫 and a search for 大衛 finds 摯愛，親愛. English still lists Aaron first. The search box matches either the name or the meaning, and the up arrow or the history button restores the last search. Pressing Enter when nothing in the list matches asks the local embedding model for similar names, the same ranking the web app uses. A name opens Characters, Locations, Dictionaries, or Encyclopedias in a new tab. The visible rows export to XLSX or TXT. Aaron’s meaning is “A Teacher; Lofty; Mountain Of Strength”. A meaning that only pointed at another name, such as Caleb-Ephratah and Harran, now reads “See Ephratah” and “See Charran”.
 
 ## Reference books
 

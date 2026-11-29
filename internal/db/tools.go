@@ -2094,6 +2094,60 @@ func safeStudyTable(table string) bool {
 	}
 }
 
+// NameIndex reads the Bible-names vector table. Traditional and Simplified
+// names live in exlbn_tc and exlbn_sc. The stored line is "Name - meaning".
+func NameIndex(dbPath, table, query string) map[string]string {
+	out := map[string]string{}
+	switch table {
+	case "exlbn", "exlbn_tc", "exlbn_sc":
+	default:
+		return out
+	}
+	conn, err := OpenReadOnly(dbPath)
+	if err != nil {
+		return out
+	}
+	query = strings.TrimSpace(query)
+	var rows *sql.Rows
+	if query == "" {
+		rows, err = conn.Query(fmt.Sprintf(`SELECT path, COALESCE(entry,'') FROM %s WHERE path != '' ORDER BY path`, table))
+	} else {
+		esc := "%" + likeEscape(query) + "%"
+		rows, err = conn.Query(
+			fmt.Sprintf(`SELECT path, COALESCE(entry,'') FROM %s WHERE path LIKE ? ESCAPE '\' OR entry LIKE ? ESCAPE '\' ORDER BY path`, table),
+			esc, esc,
+		)
+	}
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var path, entry string
+		if err := rows.Scan(&path, &entry); err != nil || path == "" {
+			continue
+		}
+		out[path] = NameMeaning(path, entry)
+	}
+	return out
+}
+
+// NameMeaning keeps the gloss after "Name - ". A line that is only the name
+// returns an empty gloss.
+func NameMeaning(name, entry string) string {
+	entry = strings.TrimSpace(unescapeTitle(entry))
+	name = strings.TrimSpace(name)
+	if name != "" {
+		for _, sep := range []string{" - ", " – ", " — ", " -", " –", " —"} {
+			if rest, ok := strings.CutPrefix(entry, name+sep); ok {
+				entry = strings.TrimSpace(rest)
+				break
+			}
+		}
+	}
+	return strings.Trim(entry, " -–—")
+}
+
 func likeEscape(s string) string {
 	s = strings.ReplaceAll(s, `\`, `\\`)
 	s = strings.ReplaceAll(s, `%`, `\%`)
