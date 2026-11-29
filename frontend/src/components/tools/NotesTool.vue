@@ -406,9 +406,6 @@ onUnmounted(stopSync)
   border-right: 1px solid rgba(128, 128, 128, 0.35);
   box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);
 }
-:global(body.body--dark) .bm-note-index {
-  background: #1d1d1d;
-}
 .bm-note-editor {
   flex: 1 1 0;
   width: 100%;

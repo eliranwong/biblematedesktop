@@ -236,7 +236,7 @@ async function openTopic(item: Topic) {
   loading.value = true
   filter.value = ''
   try {
-    const res = await callGo<{ topic: string; verses: Verse[]; limit_reached?: boolean; book_counts?: Record<string, number>; chapter_counts?: Record<string, number> }>('GetCollectionVerses', table.value, item.key, store.currentBible)
+    const res = await callGo<{ topic: string; verses: Verse[]; limit_reached?: boolean; book_counts?: Record<string, number>; chapter_counts?: Record<string, number> }>('GetCollectionVerses', table.value, item.key, store.windowBible())
     topicTitle.value = res?.topic || item.topic
     verses.value = res?.verses || []
     limited.value = !!res?.limit_reached
@@ -360,7 +360,7 @@ function clearChartFilter() {
 
 async function clickBar(bar: { book?: number; chapter?: number }) {
   if (limited.value && activeKey.value) {
-    const res = await callGo<{ verses: Verse[] }>('GetCollectionVersesAll', table.value, activeKey.value, store.currentBible)
+    const res = await callGo<{ verses: Verse[] }>('GetCollectionVersesAll', table.value, activeKey.value, store.windowBible())
     verses.value = res?.verses || verses.value
     limited.value = false
   }
@@ -382,7 +382,7 @@ async function clickBar(bar: { book?: number; chapter?: number }) {
 async function exportAs(fmt: 'txt' | 'docx' | 'xlsx', allMatches = false) {
   let rows = visible.value
   if (allMatches && activeKey.value) {
-    const res = await callGo<{ verses: Verse[] }>('GetCollectionVersesAll', table.value, activeKey.value, store.currentBible)
+    const res = await callGo<{ verses: Verse[] }>('GetCollectionVersesAll', table.value, activeKey.value, store.windowBible())
     rows = res?.verses || []
   }
   if (!rows.length) return
@@ -421,7 +421,7 @@ watch(() => [props.tab.title, props.tab.query], () => {
   void loadTopics()
   void loadOutlineList()
 })
-watch(() => store.currentBible, () => {
+watch(() => store.windowBible(), () => {
   const current = topics.value.find((t) => t.key === activeKey.value)
   if (current) void openTopic(current)
 })

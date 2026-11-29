@@ -603,13 +603,18 @@ watch(audioVersions, (codes) => {
 const originalReaders = new Set(['ORB', 'OIB', 'OPB', 'ODB', 'OLB'])
 function defaultAudioVersion() {
   const installed = store.resources.audio || []
-  const asked = props.tab.bible || store.currentBible || ''
-  if (originalReaders.has(asked) && installed.includes('OHGB')) return 'OHGB'
-  if (installed.includes(asked)) return asked
+  const asked = props.tab.bible || ''
+  if (asked && installed.includes(asked) && !originalReaders.has(asked)) return asked
+  if (originalReaders.has(store.currentBible) && installed.includes('OHGB')) return 'OHGB'
+  const windowBible = store.windowBible()
+  if (installed.includes(windowBible)) return windowBible
   if (installed.includes('NET')) return 'NET'
   return [...installed].sort()[0] || 'NET'
 }
 const selectedAudio = ref(defaultAudioVersion())
+watch(() => props.tab.bible, () => {
+  if (props.tab.title === 'Audio') selectedAudio.value = defaultAudioVersion()
+})
 const tracks = ref<AudioTrack[]>([])
 const currentTrackIndex = ref(-1)
 const clipIndex = ref(0)
@@ -1168,7 +1173,7 @@ async function exportChronology(fmt: 'txt' | 'xlsx') {
 }
 
 watch(
-  () => [props.tab.title, props.tab.b, props.tab.c, props.tab.v, props.tab.query],
+  () => [props.tab.title, props.tab.b, props.tab.c, props.tab.v, props.tab.query, store.settings.dark_mode],
   () => {
     if (props.tab.title === 'Audio' || props.tab.title === 'Podcast') return
     load()

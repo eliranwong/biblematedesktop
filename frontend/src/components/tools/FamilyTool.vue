@@ -206,15 +206,4 @@ onMounted(async () => {
 .bm-rel-label { color: #6b7280; letter-spacing: 0.04em; text-transform: uppercase; }
 .bm-person.is-m { background: #dbeafe; color: #1e40af; }
 .bm-person.is-f { background: #fce7f3; color: #9d174d; }
-:global(body.body--dark) .bm-rel-label { color: #9ca3af; }
-:global(body.body--dark) .bm-person.is-m {
-  background: #1f2937;
-  color: #22d3ee;
-  border-color: #06b6d4;
-}
-:global(body.body--dark) .bm-person.is-f {
-  background: #1f2937;
-  color: #e879f9;
-  border-color: #d946ef;
-}
 </style>

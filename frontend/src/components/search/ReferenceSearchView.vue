@@ -88,8 +88,10 @@
             <q-btn class="absolute-top-right q-ma-sm" style="z-index: 500" round dense color="primary" icon="center_focus_strong" :title="store.t('Restore Center')" @click="restoreMapCenter" />
           </div>
           <div v-if="detailHtml" class="bm-study-html" v-html="detailHtml" />
-          <div v-if="verseQuery" class="row justify-center q-mt-md">
-            <q-btn color="primary" no-caps icon="auto_stories" size="lg" rounded :label="store.t('Show All Verses')" @click="openVerses" />
+          <div v-if="verseQuery || (tab.title === 'Characters' && activeKey) || (tab.title === 'Locations' && activeKey)" class="row justify-center q-gutter-sm q-mt-md">
+            <q-btn v-if="verseQuery" color="primary" no-caps icon="auto_stories" size="lg" rounded :label="store.t('Show All Verses')" @click="openVerses" />
+            <q-btn v-if="tab.title === 'Characters' && activeKey" color="primary" no-caps icon="hub" size="lg" rounded :label="store.t('Relationships')" @click="openRelations" />
+            <q-btn v-if="tab.title === 'Locations' && activeKey" color="primary" no-caps icon="map" size="lg" rounded :label="store.t('Maps')" @click="openPlaceMap" />
           </div>
           <div v-else-if="!detailHtml" class="text-grey text-center q-pa-lg">{{ store.t('Select an entry to view details.') }}</div>
       </q-scroll-area>
@@ -206,7 +208,17 @@ async function showLocationMap() {
     maxZoom: 18,
   }).addTo(locMap)
   const icon = L.divIcon({ className: 'bm-map-pin', html: '<span></span>', iconSize: [14, 14], iconAnchor: [7, 7] })
-  L.marker([place.lat, place.lng], { icon }).addTo(locMap).bindPopup(place.name || 'Location')
+  const label = (place.name || store.t('Location')).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch))
+  const marker = L.marker([place.lat, place.lng], { icon }).addTo(locMap)
+  marker.bindPopup(`<a href="#" class="bm-loc-open"><b>${label}</b></a>`)
+  marker.on('popupopen', () => {
+    const link = marker.getPopup()?.getElement()?.querySelector('a')
+    if (!link) return
+    link.onclick = (ev) => {
+      ev.preventDefault()
+      openPlaceMap()
+    }
+  })
   setTimeout(() => locMap?.invalidateSize(), 200)
 }
 const showEntries = ref(true)
@@ -648,7 +660,7 @@ async function selectItem(item: { key: string; label: string; extra?: any }) {
     case 'Promises':
     case 'Parallels': {
       const table = props.tab.title === 'Promises' ? 'PROMISES' : 'PARALLEL'
-      const res = await callGo<{ topic?: string; verses?: { b: number; c: number; v: number; ref: string; content: string }[] }>('GetCollectionVerses', table, item.key, store.currentBible)
+      const res = await callGo<{ topic?: string; verses?: { b: number; c: number; v: number; ref: string; content: string }[] }>('GetCollectionVerses', table, item.key, store.windowBible())
       const verses = res?.verses || []
       const topic = (res?.topic || '').replace(/[&<>]/g, (ch) => (ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : '&gt;'))
       const heading = topic ? `<div class="text-h6 q-mb-sm">${topic}</div>` : ''
@@ -665,6 +677,10 @@ watch(query, (val) => {
   suggestTimer = window.setTimeout(() => {
     void loadSuggestions(val)
   }, 180)
+})
+watch(() => store.settings.dark_mode, () => {
+  const current = items.value.find((item) => item.key === activeKey.value)
+  if (current) void selectItem(current)
 })
 watch(() => [props.tab.title, props.tab.query || ''] as const, (next, prev) => {
   if (prev && next[0] === prev[0] && next[1] === prev[1]) return
@@ -697,8 +713,5 @@ onUnmounted(() => {
   max-height: 220px;
   overflow: auto;
   background: var(--bm-panel, #fff);
-}
-:global(body.body--dark) .bm-suggest {
-  background: #1d1d1d;
 }
 </style>

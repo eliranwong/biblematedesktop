@@ -2024,6 +2024,29 @@ func StripLocationChrome(html string) string {
 	return html
 }
 
+// AddGoogleEarthLink puts a Google Earth link beside the live map link.
+// English, Traditional Chinese, and Simplified Chinese articles use different wording.
+func AddGoogleEarthLink(html, earth, lang string) string {
+	if earth == "" || !strings.Contains(earth, "earth.google.com") {
+		return html
+	}
+	label := "Google Earth"
+	from, to := "Click HERE for a Live Google Map</ref>", "Google Map</ref>"
+	switch lang {
+	case "tc":
+		label = "Google 地球"
+		from, to = "點擊此處查看即時 Google 地圖</ref>", "Google 地圖</ref>"
+	case "sc":
+		label = "Google 地球"
+		from, to = "点击此处查看即时 Google 地图</ref>", "Google 地图</ref>"
+	}
+	if !strings.Contains(html, from) {
+		return html
+	}
+	link := fmt.Sprintf(` <ref onclick="emitEvent('website', ['%s']); return false;">%s</ref>`, earth, label)
+	return strings.Replace(html, from, to+link, 1)
+}
+
 func FetchDataEntry(dbPath, table, path string) string {
 	conn, err := OpenReadOnly(dbPath)
 	if err != nil {
@@ -2041,6 +2064,22 @@ type StudyHit struct {
 	Path  string `json:"path"`
 	Title string `json:"title"`
 	score float64
+}
+
+// EXLBVectorPath is the title index for topics, people, and places.
+// Chinese topic titles live in their own files, exlbt_tc.db and exlbt_sc.db.
+// People and places keep every language in one file.
+func EXLBVectorPath(dataDir, kind, lang string) (string, string) {
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	table := kind
+	if lang == "tc" || lang == "sc" {
+		table = kind + "_" + lang
+	}
+	file := kind + ".db"
+	if kind == "exlbt" && table != kind {
+		file = table + ".db"
+	}
+	return filepath.Join(dataDir, "vectors", file), table
 }
 
 func safeStudyTable(table string) bool {

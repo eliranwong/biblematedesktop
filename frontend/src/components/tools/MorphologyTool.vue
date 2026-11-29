@@ -91,7 +91,7 @@ const words = ref<MorphWord[]>([])
 const passage = ref('')
 const selected = reactive<Record<number, boolean[]>>({})
 const searchBibles = computed(() => {
-  const names = [store.currentBible, store.settings.primary_bible, store.settings.secondary_bible]
+  const names = [store.windowBible(), store.settings.primary_bible, store.settings.secondary_bible]
   const out: string[] = []
   for (const name of names) {
     if (name && !originalBibleOrder.includes(name) && !out.includes(name)) out.push(name)

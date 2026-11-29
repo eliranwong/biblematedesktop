@@ -292,7 +292,7 @@ function referenceForTab() {
 async function load(q: string) {
   loading.value = true
   try {
-    const res = await callGo<{ verses: XrefVerse[]; query?: string; book_counts?: Record<string, number>; chapter_counts?: Record<string, number>; limit_reached?: boolean }>('GetXrefs', store.currentBible, props.tab.b, props.tab.c, props.tab.v, q)
+    const res = await callGo<{ verses: XrefVerse[]; query?: string; book_counts?: Record<string, number>; chapter_counts?: Record<string, number>; limit_reached?: boolean }>('GetXrefs', store.windowBible(), props.tab.b, props.tab.c, props.tab.v, q)
     verses.value = res?.verses || []
     fullBookCounts.value = res?.book_counts || {}
     fullChapterCounts.value = res?.chapter_counts || {}
@@ -323,7 +323,7 @@ function clearChartFilter() {
 
 async function loadEveryCitation() {
   if (!limited.value) return
-  const res = await callGo<{ verses: XrefVerse[] }>('GetXrefsAll', store.currentBible, props.tab.b, props.tab.c, props.tab.v, query.value.trim())
+  const res = await callGo<{ verses: XrefVerse[] }>('GetXrefsAll', store.windowBible(), props.tab.b, props.tab.c, props.tab.v, query.value.trim())
   if (res?.verses?.length) verses.value = res.verses
   limited.value = false
 }
@@ -417,7 +417,7 @@ function plain(html: string) {
 async function exportAs(fmt: 'txt' | 'docx' | 'xlsx', allMatches = false) {
   let rows = visible.value
   if (allMatches) {
-    const res = await callGo<{ verses: XrefVerse[] }>('GetXrefsAll', store.currentBible, props.tab.b, props.tab.c, props.tab.v, query.value.trim())
+    const res = await callGo<{ verses: XrefVerse[] }>('GetXrefsAll', store.windowBible(), props.tab.b, props.tab.c, props.tab.v, query.value.trim())
     rows = res?.verses || []
   }
   if (!rows.length) return
@@ -482,6 +482,6 @@ async function refreshFromTab() {
   await load(query.value)
 }
 
-watch(() => [props.tab.title, props.tab.b, props.tab.c, props.tab.v, store.currentBible], refreshFromTab)
+watch(() => [props.tab.title, props.tab.b, props.tab.c, props.tab.v, store.windowBible(), store.settings.dark_mode], refreshFromTab)
 onMounted(refreshFromTab)
 </script>

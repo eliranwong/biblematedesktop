@@ -783,12 +783,8 @@ func (a *App) SearchEXLBTitles(kind, query string) StudySearch {
 	default:
 		return StudySearch{Hits: []db.StudyHit{}}
 	}
-	lang := a.cfg.GetSettings().UiLanguage
-	table := kind
-	if lang == "tc" || lang == "sc" {
-		table += "_" + lang
-	}
-	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", kind+".db"), table, query, 40)
+	path, table := db.EXLBVectorPath(a.cfg.DataDir, kind, a.cfg.GetSettings().UiLanguage)
+	return a.studyTitleOrSimilar(path, table, query, 40)
 }
 
 func (a *App) ListEXLBTitles(kind string, offset, limit int) []db.StudyHit {
@@ -798,12 +794,8 @@ func (a *App) ListEXLBTitles(kind string, offset, limit int) []db.StudyHit {
 	default:
 		return nil
 	}
-	lang := a.cfg.GetSettings().UiLanguage
-	table := kind
-	if lang == "tc" || lang == "sc" {
-		table += "_" + lang
-	}
-	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", kind+".db"), table, offset, limit)
+	path, table := db.EXLBVectorPath(a.cfg.DataDir, kind, a.cfg.GetSettings().UiLanguage)
+	return db.ListStudyTitles(path, table, offset, limit)
 }
 
 func (a *App) GetEncyclopediaEntry(table, path string) string {
@@ -842,7 +834,7 @@ func (a *App) GetLocationArticle(path string) LocationArticle {
 	name, lat, lng := db.FetchLocationPoint(dbPath, info, path)
 	if lat != 0 || lng != 0 {
 		earth := fmt.Sprintf("https://earth.google.com/web/@%.6f,%.6f,654a,1336d,35y,0h,0t,0r", lat, lng)
-		html = strings.Replace(html, "Click HERE for a Live Google Map</ref>", fmt.Sprintf(`Google Map</ref> <ref onclick="emitEvent('website', ['%s']); return false;">Google Earth</ref>`, earth), 1)
+		html = db.AddGoogleEarthLink(html, earth, s.UiLanguage)
 	}
 	return LocationArticle{HTML: a.presentStudy(db.StripLocationChrome(html)), Name: name, Lat: lat, Lng: lng}
 }

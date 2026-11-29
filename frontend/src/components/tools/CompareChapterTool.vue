@@ -99,7 +99,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { chapterComparisonBibles, labeledBibleOptions, optionCode, originalBibleOrder } from '../../utils/bibleOptions'
+import { activeTranslation, chapterComparisonBibles, labeledBibleOptions, optionCode, originalBibleOrder } from '../../utils/bibleOptions'
 import { wordDiff } from '../../utils/wordDiff'
 
 const props = defineProps<{ tab: TabItem }>()
@@ -134,7 +134,7 @@ const selectedBibles = ref<string[]>(
         bibles: store.resources.bibles || [],
         mode: store.settings.chapter_comparison_mode,
         custom: store.settings.chapter_comparison_bibles || [],
-        active: props.tab.bible,
+        active: activeTranslation(props.tab.bible || store.currentBible, store.settings.primary_bible || 'NET', store.resources.bibles || []),
         primary: store.settings.primary_bible,
         secondary: store.settings.secondary_bible,
       })
@@ -468,18 +468,6 @@ onMounted(() => {
 }
 .bm-compare tbody tr.verse-row:hover td.version {
   background: rgba(25, 118, 210, 0.06);
-}
-:global(body.body--dark) .bm-compare th,
-:global(body.body--dark) .bm-compare .num {
-  color: #f9fafb;
-  background: #1f2937;
-}
-:global(body.body--dark) .bm-compare td.version {
-  color: #f9fafb;
-  background: #111827;
-}
-:global(body.body--dark) .bm-compare tbody tr.verse-row:hover td.version {
-  background: rgba(255, 255, 255, 0.04);
 }
 .bm-compare :deep(.bm-diff) {
   background-color: rgba(245, 158, 11, 0.35);

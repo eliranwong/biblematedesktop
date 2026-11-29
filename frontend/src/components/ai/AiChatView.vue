@@ -733,10 +733,6 @@ watch(() => store.agentInbox, () => takeInbox())
   background: #fff;
   border-right: 1px solid rgba(128, 128, 128, 0.35);
 }
-:global(body.body--dark) .bm-file-tree {
-  background: #1f2937;
-  color: #f9fafb;
-}
 .bm-file-edit {
   width: 100%;
   min-height: 0;
@@ -754,10 +750,6 @@ watch(() => store.agentInbox, () => takeInbox())
 .bm-agent-log :deep(a) {
   color: #9d174d;
   text-decoration: underline;
-}
-:global(body.body--dark) .bm-agent-body :deep(a),
-:global(body.body--dark) .bm-agent-log :deep(a) {
-  color: #f9a8d4;
 }
 .bm-agents :deep(.q-message-name) {
   font-size: 0.75rem;

@@ -139,7 +139,7 @@ const distanceLabel = computed(() => {
   const b = placeById(toId.value)
   if (!a || !b) return store.t('Distance')
   const km = haversine(a.lat, a.lng, b.lat, b.lng)
-  return unit.value === 'mi' ? `${(km * 0.621371).toFixed(1)} ${store.t('miles')}` : `${km.toFixed(1)} ${store.t('km')}`
+  return unit.value === 'mi' ? `${(km * 0.621371).toFixed(2)} ${store.t('miles')}` : `${km.toFixed(2)} ${store.t('km')}`
 })
 
 function haversine(lat1: number, lon1: number, lat2: number, lon2: number) {

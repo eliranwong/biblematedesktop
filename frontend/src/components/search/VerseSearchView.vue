@@ -258,13 +258,15 @@ function filterBibles(val: string, update: (fn: () => void) => void) {
 watch(bibleOptions, (codes) => {
   filteredBibles.value = labeledBibleOptions(codes, store.resources.bible_names)
 }, { immediate: true })
-const selectedBibles = ref<string[]>([
-  searchableBible(
-    props.tab.bible || store.settings.primary_bible || 'NET',
-    (store.resources.bibles || []).filter((name) => !originalBibleOrder.includes(name)),
-    store.settings.primary_bible || 'NET',
-  ),
-])
+const readerCodes = new Set([...originalBibleOrder, 'BHS5', 'OGNT'])
+function preferredSearchBible() {
+  const installed = (store.resources.bibles || []).filter((name) => !originalBibleOrder.includes(name))
+  const fallback = store.windowBible()
+  const requested = props.tab.bible || ''
+  const seed = requested && !readerCodes.has(requested) ? requested : fallback
+  return searchableBible(seed, installed, fallback)
+}
+const selectedBibles = ref<string[]>([preferredSearchBible()])
 const savedMode = Number(store.settings.search_mode)
 const searchMode = ref(savedMode === 2 || savedMode === 3 ? savedMode : 1)
 const caseSensitive = ref(!!store.settings.search_case_sensitivity)
@@ -839,10 +841,8 @@ watch([searchMode, caseSensitive], () => {
 })
 
 function syncSearchBible() {
-  const bible = props.tab.bible
-  if (!bible) return
-  const installed = (store.resources.bibles || []).filter((name) => !originalBibleOrder.includes(name))
-  const next = searchableBible(bible, installed, store.settings.primary_bible || 'NET')
+  if ((props.tab.query || '').includes(':::')) return
+  const next = preferredSearchBible()
   if (next) selectedBibles.value = [next]
 }
 
@@ -856,6 +856,9 @@ watch(
     runSearch()
   }
 )
+watch(() => props.tab.bible, () => {
+  syncSearchBible()
+})
 watch(() => selectedBibles.value.join(','), () => {
   void loadSearchBooks()
 })

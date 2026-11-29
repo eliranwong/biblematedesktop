@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { Dark, setCssVar } from 'quasar'
 import { callGo } from '../bridge/wails'
+import { activeTranslation } from '../utils/bibleOptions'
 
 export interface AgentQuote {
   label: string
@@ -550,7 +551,19 @@ export const useAppStore = defineStore('app', {
       this.openInArea2('Notes', { ...opts, label }, true)
     },
 
+    windowBible() {
+      return activeTranslation(
+        this.currentBible,
+        this.settings.primary_bible || 'NET',
+        this.resources.bibles || [],
+      )
+    },
+
     focusAgents(payload?: { quotes?: AgentQuote[]; prompt?: string }) {
+      if (this.settings.layout === 1) {
+        this.settings.layout = 2
+        void this.saveSettings()
+      }
       this.agentInbox = {
         n: Date.now(),
         quotes: payload?.quotes || [],
@@ -609,10 +622,13 @@ export const useAppStore = defineStore('app', {
       const v = opts.v ?? bcv.v
       this.rememberArea2(title, opts, b, c, newTab)
       const label = opts.label || this.t(title)
+      // A caller that names a Bible, such as a word search or a comparison, keeps it.
+      // Opening a tool from the menu uses the Bible showing in the Bible window.
+      const bible = 'bible' in opts ? opts.bible : this.windowBible()
       if (newTab || this.area2Tabs.length === 0) {
         this.tabCounter2++
         const id = `tab2_${this.tabCounter2}`
-        this.area2Tabs.push({ id, label, title, b, c, v, bible: opts.bible, query: opts.query })
+        this.area2Tabs.push({ id, label, title, b, c, v, bible, query: opts.query })
         this.activeArea2Tab = id
       } else {
         const idx = this.area2Tabs.findIndex((t) => t.id === this.activeArea2Tab)
@@ -624,7 +640,7 @@ export const useAppStore = defineStore('app', {
             b,
             c,
             v,
-            bible: opts.bible ?? this.area2Tabs[idx].bible,
+            bible,
             query: 'query' in opts ? opts.query : (this.area2Tabs[idx].title === title ? this.area2Tabs[idx].query : undefined),
           }
         }

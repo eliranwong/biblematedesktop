@@ -152,7 +152,7 @@
         </q-card-section>
         <q-card-section>
           <div v-if="!vocab.matched" class="text-caption text-grey q-mb-xs">
-            {{ store.t('Showing') }} {{ vocab.version }} ({{ store.currentBible }} {{ store.t('is not in tagged translations') }})
+            {{ store.t('Showing') }} {{ vocab.version }} ({{ store.windowBible() }} {{ store.t('is not in tagged translations') }})
           </div>
           <div class="text-caption text-weight-bold q-mb-xs">{{ store.t(isChapter ? 'Key Words in Chapter' : 'Key Words in Book') }}</div>
           <q-chip
@@ -438,7 +438,7 @@ async function load() {
   const chapter = isChapter.value ? props.tab.c : 0
   const [chips, words, graph, collections] = await Promise.all([
     callGo<Record<string, Chip[]>>('GetScopeIndex', props.tab.b, chapter),
-    callGo<Vocab>('GetScopeVocabulary', props.tab.b, chapter, store.currentBible),
+    callGo<Vocab>('GetScopeVocabulary', props.tab.b, chapter, store.windowBible()),
     callGo<ScopePeopleGraph>('GetScopePeopleGraph', props.tab.b, chapter),
     isChapter.value ? callGo<{ promises: CollectionTopic[]; parallels: CollectionTopic[] }>('GetChapterCollections', props.tab.b, props.tab.c) : Promise.resolve(null),
   ])
@@ -524,7 +524,7 @@ function openMap() {
   store.openInArea2('Maps', { query: ids, label: store.t('Chapter Map') }, true)
 }
 
-watch(() => [props.tab.title, props.tab.b, props.tab.c, store.currentBible], load)
+watch(() => [props.tab.title, props.tab.b, props.tab.c, store.windowBible()], load)
 onMounted(load)
 onUnmounted(clearPlaceMap)
 </script>

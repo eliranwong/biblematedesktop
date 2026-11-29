@@ -32,3 +32,31 @@ func TestSearchStudyTitlesAaron(t *testing.T) {
 		t.Fatalf("unknown table returned %+v", got)
 	}
 }
+
+func TestChineseTopicIndexFile(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	data := home + "/biblemate/data"
+	path, table := EXLBVectorPath(data, "exlbt", "tc")
+	if table != "exlbt_tc" || !strings.HasSuffix(path, "/vectors/exlbt_tc.db") {
+		t.Fatalf("topic index: %s %s", path, table)
+	}
+	people, peopleTable := EXLBVectorPath(data, "exlbp", "tc")
+	if peopleTable != "exlbp_tc" || !strings.HasSuffix(people, "/vectors/exlbp.db") {
+		t.Fatalf("people index: %s %s", people, peopleTable)
+	}
+	eng, engTable := EXLBVectorPath(data, "exlbt", "eng")
+	if engTable != "exlbt" || !strings.HasSuffix(eng, "/vectors/exlbt.db") {
+		t.Fatalf("english topics: %s %s", eng, engTable)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Skip("Chinese topic index not installed")
+	}
+	hits := SearchStudyTitles(path, table, "神是愛", 5)
+	if len(hits) == 0 || !strings.Contains(hits[0].Title, "神是愛") {
+		t.Fatalf("expected 神是愛, got %+v", hits)
+	}
+	listed := ListStudyTitles(path, table, 0, 5)
+	if len(listed) == 0 || listed[0].Title == "" {
+		t.Fatalf("empty Chinese topic list: %+v", listed)
+	}
+}

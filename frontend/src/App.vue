@@ -115,24 +115,8 @@
                 <q-btn flat dense round icon="add" size="sm" :title="store.t('Add Tool Tab')">
                   <q-menu>
                     <q-list dense class="scroll" style="min-width: 240px; max-height: 420px">
-                      <q-item clickable v-close-popup @click="addArea2Tab()">
-                        <q-item-section avatar><q-icon name="star" size="xs" color="secondary" /></q-item-section>
-                        <q-item-section>{{ store.t(toolLabel[defaultToolId()] || defaultToolId()) }}</q-item-section>
-                      </q-item>
-                      <q-separator />
                       <q-item v-for="id in toolOptions" :key="id" clickable v-close-popup @click="addArea2Tab(id)">
                         <q-item-section>{{ store.t(toolLabel[id] || id) }}</q-item-section>
-                        <q-item-section side>
-                          <q-btn
-                            flat
-                            dense
-                            round
-                            size="sm"
-                            :icon="id === defaultToolId() ? 'star' : 'star_border'"
-                            :title="store.t('Default new tool')"
-                            @click.stop="setDefaultTool(id)"
-                          />
-                        </q-item-section>
                       </q-item>
                     </q-list>
                   </q-menu>
@@ -380,24 +364,13 @@ function openBiblePicker(area: 1 | 2) {
   store.bibleSelectDialogOpen = true
 }
 
-function defaultToolId() {
-  const id = String(store.settings.default_tool || 'Agents')
-  return toolOptions.includes(id) ? id : 'Agents'
-}
-
 function addArea1Tab() {
   const bcv = store.currentBCV
   store.openInArea1(store.settings.primary_bible || 'NET', bcv.b, bcv.c, bcv.v, true)
 }
 
-function addArea2Tab(title?: string) {
-  const tool = title || defaultToolId()
-  store.openInArea2(tool, { label: store.t(toolLabel[tool] || tool) }, true)
-}
-
-function setDefaultTool(id: string) {
-  store.settings.default_tool = id
-  store.saveSettings()
+function addArea2Tab(title: string) {
+  store.openInArea2(title, { label: store.t(toolLabel[title] || title) }, true)
 }
 
 let offDeepLink: (() => void) | null = null
