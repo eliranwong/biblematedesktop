@@ -92,7 +92,29 @@ function openDiscourseLexicon(wordKey: string) {
   app.openInArea2('Lexicons', { query: strong, label: `${app.t('Lexicon')}: ${strong}` }, true)
 }
 
+function rememberSelection() {
+  const field = document.activeElement
+  const quoteField = field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type !== 'checkbox' && field.type !== 'radio' && field.type !== 'button' && field.type !== 'range')
+  if (quoteField && !field.closest('.q-select')) {
+    const start = field.selectionStart ?? 0
+    const end = field.selectionEnd ?? 0
+    if (end > start) {
+      const picked = field.value.slice(start, end).replace(/\s+/g, ' ').trim()
+      if (picked) lastSelection = picked.slice(0, 4000)
+      return
+    }
+  }
+  const sel = window.getSelection()
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return
+  const node = sel.anchorNode
+  const el = node instanceof Element ? node : node?.parentElement
+  if (!el || el.closest('button, .q-btn, .q-tab, .q-menu, .q-toolbar')) return
+  const picked = sel.toString().replace(/\s+/g, ' ').trim()
+  if (picked) lastSelection = picked.slice(0, 4000)
+}
+
 export function selectedText() {
+  rememberSelection()
   return lastSelection
 }
 
@@ -170,10 +192,10 @@ function verseNumber(el: Element | null) {
 export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: number, v: number, bible?: string, root?: HTMLElement | null) => void) {
   const store = useAppStore()
 
-  document.addEventListener('selectionchange', () => {
-    const text = window.getSelection()?.toString().replace(/\s+/g, ' ').trim() || ''
-    if (text) lastSelection = text.slice(0, 4000)
-  })
+  document.addEventListener('selectionchange', rememberSelection)
+  document.addEventListener('mouseup', rememberSelection)
+  document.addEventListener('keyup', rememberSelection)
+  document.addEventListener('select', rememberSelection, true)
 
   document.addEventListener('click', (ev) => {
     const target = ev.target as Element | null

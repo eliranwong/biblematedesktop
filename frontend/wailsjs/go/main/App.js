@@ -26,6 +26,10 @@ export function CompareVerse(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['CompareVerse'](arg1, arg2, arg3, arg4);
 }
 
+export function ConnectGoogleDrive() {
+  return window['go']['main']['App']['ConnectGoogleDrive']();
+}
+
 export function EncodeQR(arg1) {
   return window['go']['main']['App']['EncodeQR'](arg1);
 }
@@ -44,6 +48,14 @@ export function ExportNotesZip() {
 
 export function ExportTXT(arg1, arg2) {
   return window['go']['main']['App']['ExportTXT'](arg1, arg2);
+}
+
+export function ExportTimeline(arg1) {
+  return window['go']['main']['App']['ExportTimeline'](arg1);
+}
+
+export function ExportWorkspaceFile(arg1) {
+  return window['go']['main']['App']['ExportWorkspaceFile'](arg1);
 }
 
 export function ExportXLSX(arg1, arg2, arg3, arg4) {
@@ -136,6 +148,10 @@ export function GetCollectionList(arg1, arg2) {
 
 export function GetCollectionVerses(arg1, arg2, arg3) {
   return window['go']['main']['App']['GetCollectionVerses'](arg1, arg2, arg3);
+}
+
+export function GetCollectionVersesAll(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GetCollectionVersesAll'](arg1, arg2, arg3);
 }
 
 export function GetCommentary(arg1, arg2, arg3, arg4) {
@@ -290,6 +306,10 @@ export function GetXrefs(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['GetXrefs'](arg1, arg2, arg3, arg4, arg5);
 }
 
+export function GetXrefsAll(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['GetXrefsAll'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function HasBookNote(arg1) {
   return window['go']['main']['App']['HasBookNote'](arg1);
 }
@@ -342,12 +362,32 @@ export function ListPeople() {
   return window['go']['main']['App']['ListPeople']();
 }
 
+export function ListWorkspaceFiles() {
+  return window['go']['main']['App']['ListWorkspaceFiles']();
+}
+
+export function NotesSyncStatus() {
+  return window['go']['main']['App']['NotesSyncStatus']();
+}
+
 export function OpenExternalURL(arg1) {
   return window['go']['main']['App']['OpenExternalURL'](arg1);
 }
 
+export function ReadAgentFileLink(arg1) {
+  return window['go']['main']['App']['ReadAgentFileLink'](arg1);
+}
+
+export function ReadWorkspaceFile(arg1) {
+  return window['go']['main']['App']['ReadWorkspaceFile'](arg1);
+}
+
 export function RescanResources() {
   return window['go']['main']['App']['RescanResources']();
+}
+
+export function ResolveAgentLink(arg1, arg2) {
+  return window['go']['main']['App']['ResolveAgentLink'](arg1, arg2);
 }
 
 export function ResolveReference(arg1) {
@@ -370,8 +410,16 @@ export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
+export function SaveWorkspaceFile(arg1, arg2) {
+  return window['go']['main']['App']['SaveWorkspaceFile'](arg1, arg2);
+}
+
 export function SearchBible(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['SearchBible'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function SearchBibleAll(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['SearchBibleAll'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function SearchBibleNames(arg1) {
@@ -428,6 +476,10 @@ export function StreamAIChat(arg1, arg2) {
 
 export function StreamWorkspacePrompt(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['StreamWorkspacePrompt'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function SyncNotesNow() {
+  return window['go']['main']['App']['SyncNotesNow']();
 }
 
 export function TakePendingDeepLink() {

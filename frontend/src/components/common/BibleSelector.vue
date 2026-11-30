@@ -1,11 +1,11 @@
 <template>
-  <div class="row items-center q-gutter-xs no-wrap q-pa-xs bg-transparent" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+  <div class="row items-center q-gutter-x-xs no-wrap q-px-xs bm-passage-bar bg-transparent">
     <q-btn flat dense round icon="chevron_left" size="sm" @click="prevChapter" :title="store.t('Previous Chapter')" />
     <q-select
       v-model="localBible"
       :options="filteredBibles"
       option-value="value"
-      option-label="label"
+      option-label="value"
       dense
       outlined
       options-dense
@@ -13,7 +13,6 @@
       input-debounce="0"
       emit-value
       map-options
-      :display-value="localBible"
       style="min-width: 96px"
       @filter="filterBibles"
       @update:model-value="onBibleChange"
@@ -42,10 +41,20 @@
       style="min-width: 140px"
       @filter="filterBooks"
       @update:model-value="onBookChange"
-    />
+    >
+      <template #option="scope">
+        <q-item v-bind="scope.itemProps">
+          <q-item-section>{{ bookMenuLabel(scope.opt.value) }}</q-item-section>
+        </q-item>
+      </template>
+    </q-select>
     <q-select
       v-model="localChapter"
       :options="filteredChapters"
+      option-value="value"
+      option-label="label"
+      emit-value
+      map-options
       use-input
       input-debounce="0"
       dense
@@ -58,6 +67,10 @@
     <q-select
       v-model="localVerse"
       :options="filteredVerses"
+      option-value="value"
+      option-label="label"
+      emit-value
+      map-options
       use-input
       input-debounce="0"
       dense
@@ -77,7 +90,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { callGo } from '../../bridge/wails'
 import { useAppStore } from '../../stores/appStore'
-import { groupedBibleOptions } from '../../utils/bibleOptions'
+import { bookMatches, groupedBibleOptions } from '../../utils/bibleOptions'
 
 const props = defineProps<{
   bible: string
@@ -132,12 +145,17 @@ function bookLabel(id: number) {
   return name || `Book ${id}`
 }
 
+function bookMenuLabel(id: number) {
+  const short = bookLabel(id)
+  const full = store.bookName(id, true)
+  return full && full !== short ? `${short} — ${full}` : short
+}
+
 const bookOptions = computed(() => bookIds.value.map((id) => ({ value: id, label: bookLabel(id) })))
 
 function filterBooks(val: string, update: (fn: () => void) => void) {
   update(() => {
-    const q = val.trim().toLowerCase()
-    filteredBooks.value = q ? bookOptions.value.filter((opt) => opt.label.toLowerCase().includes(q)) : bookOptions.value
+    filteredBooks.value = bookOptions.value.filter((opt) => bookMatches(store.booksData.abbrev, opt.value, val))
   })
 }
 
@@ -155,22 +173,25 @@ function staticVerses(book: number, chapter: number) {
   return Array.from({ length: count }, (_, i) => i + 1)
 }
 
-const chapterOptions = computed(() => (chapterIds.value.length ? chapterIds.value : staticChapters(localBook.value)))
-const verseOptions = computed(() => (verseIds.value.length ? verseIds.value : staticVerses(localBook.value, localChapter.value)))
-const filteredChapters = ref<number[]>([])
-const filteredVerses = ref<number[]>([])
-function filterNumberList(all: number[], val: string) {
+function numberOptions(ids: number[]) {
+  return ids.map((n) => ({ value: n, label: String(n) }))
+}
+const chapterOptions = computed(() => numberOptions(chapterIds.value.length ? chapterIds.value : staticChapters(localBook.value)))
+const verseOptions = computed(() => numberOptions(verseIds.value.length ? verseIds.value : staticVerses(localBook.value, localChapter.value)))
+const filteredChapters = ref<{ value: number; label: string }[]>([])
+const filteredVerses = ref<{ value: number; label: string }[]>([])
+function filterNumberOptions(all: { value: number; label: string }[], val: string) {
   const q = val.trim()
-  return q ? all.filter((n) => String(n).startsWith(q)) : all
+  return q ? all.filter((opt) => opt.label.startsWith(q)) : all
 }
 function filterChapters(val: string, update: (fn: () => void) => void) {
   update(() => {
-    filteredChapters.value = filterNumberList(chapterOptions.value, val)
+    filteredChapters.value = filterNumberOptions(chapterOptions.value, val)
   })
 }
 function filterVerses(val: string, update: (fn: () => void) => void) {
   update(() => {
-    filteredVerses.value = filterNumberList(verseOptions.value, val)
+    filteredVerses.value = filterNumberOptions(verseOptions.value, val)
   })
 }
 watch(chapterOptions, (opts) => {
@@ -245,7 +266,7 @@ function onVerseChange() {
 }
 
 function prevChapter() {
-  const chapters = chapterOptions.value
+  const chapters = chapterOptions.value.map((opt) => opt.value)
   const idx = chapters.indexOf(localChapter.value)
   if (idx > 0) {
     localChapter.value = chapters[idx - 1]
@@ -267,7 +288,7 @@ function prevChapter() {
 }
 
 function nextChapter() {
-  const chapters = chapterOptions.value
+  const chapters = chapterOptions.value.map((opt) => opt.value)
   const idx = chapters.indexOf(localChapter.value)
   if (idx >= 0 && idx < chapters.length - 1) {
     localChapter.value = chapters[idx + 1]
@@ -298,3 +319,34 @@ onMounted(() => {
 
 defineExpose({ prevChapter, nextChapter })
 </script>
+
+<style scoped>
+.bm-passage-bar {
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+}
+.bm-passage-bar :deep(.q-field__bottom) {
+  display: none;
+}
+.bm-passage-bar :deep(.q-field--auto-height .q-field__control),
+.bm-passage-bar :deep(.q-field--auto-height .q-field__native),
+.bm-passage-bar :deep(.q-field--dense .q-field__control),
+.bm-passage-bar :deep(.q-field--dense .q-field__marginal) {
+  min-height: 32px;
+  height: 32px;
+}
+.bm-passage-bar :deep(.q-field__native) {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.bm-passage-bar :deep(.q-field__input) {
+  min-width: 1px !important;
+  width: auto;
+  align-self: center;
+}
+.bm-passage-bar :deep(.q-select__selected-value) {
+  align-self: center;
+  line-height: 18px;
+}
+</style>

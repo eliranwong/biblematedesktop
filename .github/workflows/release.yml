@@ -45,8 +45,8 @@ jobs:
       - name: Package DMG
         run: |
           mkdir -p dist_dmg
-          cp -R build/bin/BibleMateDesktop.app dist_dmg/
-          hdiutil create -volname "BibleMateDesktop" -srcfolder dist_dmg -ov -format UDZO build/bin/BibleMateDesktop-macOS-universal.dmg
+          cp -R build/bin/BibleMateAI.app dist_dmg/
+          hdiutil create -volname "BibleMateAI" -srcfolder dist_dmg -ov -format UDZO build/bin/BibleMateAI-macOS-universal.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: macos-binaries

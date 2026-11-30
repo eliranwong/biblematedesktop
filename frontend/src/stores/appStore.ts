@@ -341,6 +341,10 @@ export const useAppStore = defineStore('app', {
     },
 
     tabCaption(tab: TabItem): string {
+      if (['Bible', 'ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(tab.title) && tab.b > 0) {
+        const version = tab.bible || tab.title
+        return `${version} ${this.bookName(tab.b)} ${tab.c}`
+      }
       const bare = tab.label === tab.title || tab.label === 'Search' || tab.label === 'Tool'
       if (!bare) return tab.label
       if (tab.title === 'Verses' && (tab.label === 'Search' || tab.label === 'Verses' || tab.label === 'Tool')) {

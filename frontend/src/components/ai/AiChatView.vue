@@ -194,7 +194,7 @@
       />
     </div>
     <div class="row items-center q-gutter-xs q-px-sm q-pt-xs">
-      <q-btn flat dense no-caps icon="format_quote" :label="store.t('Quote highlight')" :disable="streaming" @click="quoteHighlight" />
+      <q-btn flat dense no-caps icon="format_quote" :label="store.t('Quote highlight')" :disable="streaming" @mousedown.prevent @click="quoteHighlight" />
       <q-btn flat dense no-caps icon="menu_book" :label="store.t('Quote this verse')" :disable="streaming" @click="quoteVerse" />
     </div>
     <div v-if="slashVisible" class="q-px-sm q-pt-xs">

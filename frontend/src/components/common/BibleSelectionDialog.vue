@@ -46,10 +46,11 @@
         <div class="row q-col-gutter-sm">
           <div class="col-6">
             <div class="text-caption q-mb-xs">{{ store.t('Old Testament') }} / {{ store.t('New Testament') }}</div>
-            <q-scroll-area style="height: 260px" class="bordered rounded-borders">
+            <q-input v-model="bookQuery" dense outlined clearable class="q-mb-xs" :placeholder="store.t('Book')" />
+            <q-scroll-area style="height: 220px" class="bordered rounded-borders">
               <q-list dense>
                 <q-item
-                  v-for="i in bookIds"
+                  v-for="i in shownBooks"
                   :key="i"
                   clickable
                   :active="selectedBook === i"
@@ -105,10 +106,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { callGo } from '../../bridge/wails'
 import { useAppStore } from '../../stores/appStore'
-import { groupedBibleOptions, readerTitle } from '../../utils/bibleOptions'
+import { bookMatches, groupedBibleOptions, readerTitle } from '../../utils/bibleOptions'
 
 const store = useAppStore()
 const selectedBible = ref(store.currentBible)
@@ -125,6 +126,8 @@ const selectedVerse = ref(store.currentBCV.v)
 
 const fallbackBooks = Array.from({ length: 66 }, (_, i) => i + 1)
 const bookIds = ref<number[]>(fallbackBooks)
+const bookQuery = ref('')
+const shownBooks = computed(() => bookIds.value.filter((id) => bookMatches(store.booksData.abbrev, id, bookQuery.value)))
 const chapterIds = ref<number[]>([1])
 const verseIds = ref<number[]>([1])
 let outlineToken = 0

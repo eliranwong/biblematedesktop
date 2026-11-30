@@ -1,11 +1,11 @@
 export const originalBibleOrder = ['ORB', 'OIB', 'OPB', 'ODB', 'OLB']
 
 const originalBibleLabels: Record<string, string> = {
-  ORB: 'Original Reader',
-  OIB: 'Interlinear',
-  OPB: 'Parallel',
-  ODB: 'Discourse',
-  OLB: 'Literal',
+  ORB: 'Original Reader Bible',
+  OIB: 'Original Interlinear Bible',
+  OPB: 'Original Parallel Bible',
+  ODB: 'Original Discourse Bible',
+  OLB: 'Original Linguistic Bible',
 }
 
 export function chapterComparisonBibles(opts: {
@@ -159,4 +159,21 @@ export function groupedBibleOptions(bibles: string[], names: Record<string, stri
     for (const c of translations) out.push({ label: bibleOptionLabel(c, names), value: c })
   }
   return out
+}
+
+// The closed book menu shows the short name. Typing still finds the full name,
+// and the same book in English, Traditional Chinese, or Simplified Chinese.
+export function bookHaystack(abbrev: Record<string, Record<string, string[]>> | undefined, id: number) {
+  const parts = [String(id)]
+  for (const names of Object.values(abbrev || {})) {
+    const pair = names?.[String(id)]
+    if (!pair) continue
+    for (const name of pair) if (name) parts.push(name)
+  }
+  return parts.join('\n').toLowerCase()
+}
+
+export function bookMatches(abbrev: Record<string, Record<string, string[]>> | undefined, id: number, query: string) {
+  const q = query.trim().toLowerCase()
+  return !q || bookHaystack(abbrev, id).includes(q)
 }

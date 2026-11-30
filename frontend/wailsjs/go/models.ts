@@ -34,6 +34,7 @@ export namespace ai {
 	    backend: string;
 	    personas: AgentPersona[];
 	    skills: string[];
+	    commands: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new AgentCatalog(source);
@@ -44,6 +45,7 @@ export namespace ai {
 	        this.backend = source["backend"];
 	        this.personas = this.convertValues(source["personas"], AgentPersona);
 	        this.skills = source["skills"];
+	        this.commands = source["commands"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -167,6 +169,7 @@ export namespace config {
 	    enable_local_http_api: boolean;
 	    http_port: number;
 	    verses_limit: number;
+	    default_tool: string;
 	    google_client_id: string;
 	    google_client_secret: string;
 	    tabs_state: Record<string, any>;
@@ -245,6 +248,7 @@ export namespace config {
 	        this.enable_local_http_api = source["enable_local_http_api"];
 	        this.http_port = source["http_port"];
 	        this.verses_limit = source["verses_limit"];
+	        this.default_tool = source["default_tool"];
 	        this.google_client_id = source["google_client_id"];
 	        this.google_client_secret = source["google_client_secret"];
 	        this.tabs_state = source["tabs_state"];
@@ -836,6 +840,36 @@ export namespace i18n {
 
 export namespace main {
 	
+	export class AgentLink {
+	    kind: string;
+	    book: number;
+	    chapter: number;
+	    verse: number;
+	    url: string;
+	    file_kind: string;
+	    name: string;
+	    text: string;
+	    image: string;
+	    path: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentLink(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.book = source["book"];
+	        this.chapter = source["chapter"];
+	        this.verse = source["verse"];
+	        this.url = source["url"];
+	        this.file_kind = source["file_kind"];
+	        this.name = source["name"];
+	        this.text = source["text"];
+	        this.image = source["image"];
+	        this.path = source["path"];
+	    }
+	}
 	export class AudioTrack {
 	    verse: number;
 	    label: string;
@@ -878,6 +912,38 @@ export namespace main {
 	        this.sheet = source["sheet"];
 	    }
 	}
+	export class CollectionSearch {
+	    entries: db.CollectionEntry[];
+	    similar: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new CollectionSearch(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.entries = this.convertValues(source["entries"], db.CollectionEntry);
+	        this.similar = source["similar"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class LocationArticle {
 	    html: string;
 	    name: string;
@@ -914,6 +980,38 @@ export namespace main {
 	        this.lng = source["lng"];
 	    }
 	}
+	export class StudySearch {
+	    hits: db.StudyHit[];
+	    similar: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new StudySearch(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.hits = this.convertValues(source["hits"], db.StudyHit);
+	        this.similar = source["similar"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class VerseCompareRow {
 	    bible: string;
 	    text: string;
@@ -929,6 +1027,62 @@ export namespace main {
 	        this.text = source["text"];
 	        this.html = source["html"];
 	    }
+	}
+	export class WorkspaceDoc {
+	    kind: string;
+	    name: string;
+	    text: string;
+	    image: string;
+	    path: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new WorkspaceDoc(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.name = source["name"];
+	        this.text = source["text"];
+	        this.image = source["image"];
+	        this.path = source["path"];
+	    }
+	}
+	export class WorkspaceNode {
+	    id: string;
+	    label: string;
+	    dir?: boolean;
+	    children?: WorkspaceNode[];
+	
+	    static createFrom(source: any = {}) {
+	        return new WorkspaceNode(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.label = source["label"];
+	        this.dir = source["dir"];
+	        this.children = this.convertValues(source["children"], WorkspaceNode);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
@@ -966,6 +1120,46 @@ export namespace notes {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.key = source["key"];
 	        this.snippet = source["snippet"];
+	    }
+	}
+	export class SyncReport {
+	    uploaded: number;
+	    downloaded: number;
+	    removed: number;
+	    conflicts: number;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SyncReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.uploaded = source["uploaded"];
+	        this.downloaded = source["downloaded"];
+	        this.removed = source["removed"];
+	        this.conflicts = source["conflicts"];
+	        this.error = source["error"];
+	    }
+	}
+	export class SyncStatus {
+	    configured: boolean;
+	    connected: boolean;
+	    message: string;
+	    last_sync: string;
+	    conflicts: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SyncStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.configured = source["configured"];
+	        this.connected = source["connected"];
+	        this.message = source["message"];
+	        this.last_sync = source["last_sync"];
+	        this.conflicts = source["conflicts"];
 	    }
 	}
 
