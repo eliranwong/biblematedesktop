@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -156,6 +157,60 @@ func TestGoogleSignInUsesTheWebRedirect(t *testing.T) {
 	if !strings.Contains(authURL, url.QueryEscape(redirect)) || strings.Contains(authURL, "/callback") {
 		t.Fatalf("sign-in address = %s", authURL)
 	}
+}
+
+func TestSignInReleasesThePort(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	ln.Close()
+	redirect := fmt.Sprintf("http://127.0.0.1:%d/auth", port)
+
+	prev := loadWebCreds
+	loadWebCreds = func() oauthCreds { return oauthCreds{} }
+	t.Cleanup(func() { loadWebCreds = prev })
+	syncer := NewSyncer(NewStore(t.TempDir()))
+	syncer.UseCredentials("desktop-id", "desktop-secret")
+	syncer.UseRedirect(redirect)
+
+	if _, err := syncer.BeginLogin(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := syncer.FinishLogin(ctx); err == nil || err.Error() != signInGaveUp {
+		t.Fatalf("giving up: %v", err)
+	}
+	if !portIsFree(t, port) {
+		t.Fatal("giving up left the sign-in port in use")
+	}
+
+	if _, err := syncer.BeginLogin(); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.Get(redirect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if err := syncer.FinishLogin(context.Background()); err == nil || err.Error() != signInNoCode {
+		t.Fatalf("missing code: %v", err)
+	}
+	if !portIsFree(t, port) {
+		t.Fatal("a sign-in without a code left the port in use")
+	}
+}
+
+func portIsFree(t *testing.T, port int) bool {
+	t.Helper()
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return false
+	}
+	ln.Close()
+	return true
 }
 
 func TestSyncDownloadsAWebNoteAndUploadsALocalOne(t *testing.T) {

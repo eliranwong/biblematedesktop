@@ -69,8 +69,10 @@ const (
 	// The web app's OAuth client is a Web client. Google accepts only the
 	// redirect addresses listed for it, which the setup guide sets to this one.
 	defaultGoogleRedirect = "http://127.0.0.1:33355/auth"
-	redirectBusy          = "Google sign-in listens on http://127.0.0.1:33355/auth, the same address as the web app. That address is already in use."
+	redirectBusy          = "Google sign-in listens on http://127.0.0.1:33355/auth. Stop biblemateweb, or anything else using port 33355, and try again."
 	redirectRejected      = "Google sign-in only accepts a loopback address such as http://127.0.0.1:33355/auth."
+	signInNoCode          = "Google did not return a sign-in code."
+	signInGaveUp          = "Google sign-in was not finished, so port 33355 is free again."
 )
 
 type oauthToken struct {
@@ -92,6 +94,7 @@ type Syncer struct {
 	redirect string
 	login    chan string
 	server   *http.Server
+	listener net.Listener
 }
 
 func NewSyncer(store *Store) *Syncer {
@@ -189,6 +192,10 @@ func (s *Syncer) BeginLogin() (string, error) {
 	if s.creds.ID == "" || s.creds.Secret == "" {
 		return "", fmt.Errorf("%s", credsMissing)
 	}
+	if s.listener != nil {
+		_ = s.listener.Close()
+		s.listener = nil
+	}
 	if s.server != nil {
 		_ = s.server.Close()
 		s.server = nil
@@ -213,6 +220,7 @@ func (s *Syncer) BeginLogin() (string, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc(u.Path, s.onCallback)
 	s.server = &http.Server{Handler: mux}
+	s.listener = ln
 	go s.server.Serve(ln)
 	state := randomState()
 	q := url.Values{}
@@ -229,7 +237,11 @@ func (s *Syncer) BeginLogin() (string, error) {
 func (s *Syncer) onCallback(w http.ResponseWriter, r *http.Request) {
 	code := r.URL.Query().Get("code")
 	if code == "" {
-		http.Error(w, "Google did not return a sign-in code.", http.StatusBadRequest)
+		select {
+		case s.login <- "":
+		default:
+		}
+		http.Error(w, signInNoCode, http.StatusBadRequest)
 		return
 	}
 	select {
@@ -237,6 +249,26 @@ func (s *Syncer) onCallback(w http.ResponseWriter, r *http.Request) {
 	default:
 	}
 	_, _ = io.WriteString(w, "BibleMate is signed in. You can close this window.")
+}
+
+// closeLoginServer stops the page that receives Google's return, so port 33355
+// is free for biblemateweb again. Shutdown lets that page finish its reply.
+func (s *Syncer) closeLoginServer() {
+	s.mu.Lock()
+	ln := s.listener
+	srv := s.server
+	s.listener = nil
+	s.server = nil
+	s.mu.Unlock()
+	if ln != nil {
+		_ = ln.Close()
+	}
+	if srv == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(ctx)
 }
 
 // FinishLogin waits for the browser to return and stores the refresh token.
@@ -252,15 +284,14 @@ func (s *Syncer) FinishLogin(ctx context.Context) error {
 	var code string
 	select {
 	case <-ctx.Done():
-		return ctx.Err()
+		s.closeLoginServer()
+		return fmt.Errorf("%s", signInGaveUp)
 	case code = <-ch:
 	}
-	s.mu.Lock()
-	if s.server != nil {
-		_ = s.server.Close()
-		s.server = nil
+	s.closeLoginServer()
+	if code == "" {
+		return fmt.Errorf("%s", signInNoCode)
 	}
-	s.mu.Unlock()
 	tok, err := exchangeCode(ctx, s.client, creds, redirect, code)
 	if err != nil {
 		return err

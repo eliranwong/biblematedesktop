@@ -27,7 +27,10 @@ Verse notes support optional two-way synchronization with Google Drive's app fol
 1. **Local-First Saving**: Notes are always saved to `~/biblemate/notes/` first.
 2. **Automatic Two-Way Sync**: When online and signed in, changes sync both ways with Google Drive.
 3. **Conflict Protection**: If a note was edited on both devices while offline, the newer version is kept as the active note and the older copy is preserved safely under `~/biblemate/notes/conflicts/`.
-4. **Configuration**: Put `google_client_id` and `google_client_secret` in `~/biblemate/biblematedesktop.json`. `~/biblemate/biblemateweb.config` is used only when those two settings are empty. Sign-in returns to `http://127.0.0.1:33355/auth`, the same address the web app registers. The Google client also needs `http://localhost:33355/auth`. A client that uses another loopback address can set `google_redirect_uri` to that exact address. Check sync status, sign in, or trigger **Sync Now** directly from the Notes toolbar.
+4. **Configuration & Sign-In**: Put `google_client_id` and `google_client_secret` in `~/biblemate/biblematedesktop.json`. `~/biblemate/biblemateweb.config` is used only when those two settings are empty.
+   - **Temporary Callback Server**: During interactive sign-in, the app temporarily listens on `http://127.0.0.1:33355/auth` (the same address the web app registers; the Google client also needs `http://localhost:33355/auth`) and closes the listener as soon as sign-in completes. Normal app usage and background syncing do not keep port `33355` open.
+   - **Avoiding Port Conflicts with `biblemateweb`**: If `biblemateweb` is already running on port `33355` when you click sign in, the port will be busy. Either stop `biblemateweb` briefly while signing in once, or set `google_redirect_uri` in `~/biblemate/biblematedesktop.json` to another loopback `http://127.0.0.1:<port>/<path>` or `http://localhost:<port>/<path>` address that is registered on your Google OAuth client.
+   - Check sync status, sign in, or trigger **Sync Now** directly from the Notes toolbar.
 
 ---
 
