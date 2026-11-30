@@ -1010,3 +1010,27 @@ func TestWindowsQuotesBecomeQuotationMarks(t *testing.T) {
 		t.Fatalf("Barnes quotation = %s", out)
 	}
 }
+
+func TestBibleAttributeOpensThePrintedBook(t *testing.T) {
+	sir := finishCommentaryLinks(`his works marvellous” (<a bible='280 48:13-14'>Sir 48:13-14</a>).`)
+	if strings.Contains(sir, "<a bible=") || !strings.Contains(sir, `emitEvent('bcv', [87,48,13])`) || !strings.Contains(sir, ">Sir 48:13-14</ref>") {
+		t.Fatalf("sirach = %s", sir)
+	}
+	macc := finishCommentaryLinks(`<a bible='462 4:33'>1Ma 4:33</a> <a bible='464 10:2-3'>2Ma 10:2-3</a> <a bible='270 4:10'>Wis 4:10</a> <a bible='468 9:24'>2Es 9:24</a> <a bible='320 6:43'>Bar 6:43</a>`)
+	if !strings.Contains(macc, `emitEvent('bcv', [81,4,33])`) || !strings.Contains(macc, `emitEvent('bcv', [82,10,2])`) || !strings.Contains(macc, `emitEvent('bcv', [89,4,10])`) || !strings.Contains(macc, `emitEvent('bcv', [77,9,24])`) || !strings.Contains(macc, `emitEvent('bcv', [79,1,43])`) || strings.Contains(macc, "<a bible=") {
+		t.Fatalf("deuterocanon = %s", macc)
+	}
+	kept := finishCommentaryLinks(`John 14, 15</ref>,, <a bible='16 14:16'>16</a>`)
+	if !strings.Contains(kept, `<a bible='16 14:16'>16</a>`) {
+		t.Fatalf("bare chapter number was rewritten: %s", kept)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cBI.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 12, 13, 0, "eng")
+	if strings.Contains(live, "<a bible=") || !strings.Contains(live, `emitEvent('bcv', [87,48,13])`) || !strings.Contains(live, ">Sir 48:13-14</ref>") {
+		t.Fatal("Bible Illustrator 2 Kings 13 left Sirach 48 unlinked")
+	}
+}

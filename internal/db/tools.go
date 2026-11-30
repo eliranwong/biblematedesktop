@@ -585,7 +585,7 @@ func finishCommentaryLinks(content string) string {
 	content = repairFileFootnotes(content)
 	content = repairMisnumberedFootnotes(content)
 	content = repairBookIntroLinks(content)
-	return repairMislabeledVerseLinks(rewriteLinkEvents(repairImpossibleVerseLinks(repairCrossedEmphasis(applyLegacyFontColors(content)))))
+	return repairMislabeledVerseLinks(rewriteLinkEvents(rewriteBibleAttributeLinks(repairImpossibleVerseLinks(repairCrossedEmphasis(applyLegacyFontColors(content))))))
 }
 
 // impossibleVerseRe matches a stored verse link so a missing verse can be left as text.
@@ -3552,6 +3552,11 @@ func repairMislabeledVerseLinks(s string) string {
 		chapter, _ := strconv.Atoi(parts[8])
 		verse, _ := strconv.Atoi(parts[9])
 		if chapter < 1 || verse < 1 {
+			return m
+		}
+		// Bar 6 is the Epistle of Jeremiah. Baruch itself has no chapter 6,
+		// so the printed abbreviation must not replace that link.
+		if n := parser.GetChaptersCount(want); n > 0 && chapter > n {
 			return m
 		}
 		storedChapter, _ := strconv.Atoi(parts[4])

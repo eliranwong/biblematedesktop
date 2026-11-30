@@ -62,7 +62,7 @@ func loadBooks() {
 			"1co": 46, "2co": 47, "ga": 48, "ep": 49, "php": 50, "phi": 50, "col": 51, "1th": 52, "1thes": 52, "2th": 53, "2thes": 53,
 			"1ti": 54, "2ti": 55, "tit": 56, "phm": 57, "he": 58, "jas": 59, "jm": 59,
 			"1pe": 60, "2pe": 61, "1jn": 62, "1jo": 62, "2jn": 63, "2jo": 63, "3jn": 64, "3jo": 64, "jud": 65, "judeu": 65, "re": 66, "rv": 66, "apoc": 66, "jam": 59,
-			"1ma": 81, "2ma": 82, "3ma": 83, "4ma": 84, "1mac": 81, "2mac": 82, "3mac": 83, "4mac": 84, "1es": 76, "1esdr": 76, "2esdr": 77, "ecclus": 87, "wisd": 89,
+			"1ma": 81, "2ma": 82, "3ma": 83, "4ma": 84, "1mac": 81, "2mac": 82, "3mac": 83, "4mac": 84, "1es": 76, "1esdr": 76, "2es": 77, "2esdr": 77, "ecclus": 87, "wisd": 89,
 			"greek esther": 192, "esther (greek)": 192, "gk esth": 192,
 		}
 		for k, v := range extra {

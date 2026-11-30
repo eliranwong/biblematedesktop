@@ -518,10 +518,11 @@ var (
 	crossRefLabelRe          = regexp.MustCompile(`(?i)onclick=(['"])cr\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)['"]>([^<]{0,80})`)
 	bcv2Re                   = regexp.MustCompile(`(?i)<ref2\s+onclick=['"]bcv2\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)['"]>([^<]{0,80})</ref2>`)
 	wisdomLabelRe            = regexp.MustCompile(`(?i)^wisdom\s+(\d+):(\d+)\b`)
-	baruchSixRe              = regexp.MustCompile(`(?i)^baruch\s+6:(\d+)\b`)
+	baruchSixRe              = regexp.MustCompile(`(?i)^(?:baruch|bar)\s+6:(\d+)\b`)
+	bibleAttrRe              = regexp.MustCompile(`(?i)<a\s+bible=['"][^'"]+['"]>([^<]*)</a>`)
 	strongHrefRe             = regexp.MustCompile(`(?i)<a href=['"]S:([HG])(\d+)['"]>(.*?)</a>`)
 	personMarkRe             = regexp.MustCompile(`(?is)<exlbp\s+class=["'](\d+)["']\s*>(.*?)</exlbp>`)
-	darkInkRe                = regexp.MustCompile(`(?i)(^|[^-\w])(color\s*[:=]\s*["']?)(#000080|#008000|#800000|#000000|#000|black|gray|grey)\b`)
+	darkInkRe                = regexp.MustCompile(`(?i)(^|[^-\w])(color\s*[:=]\s*["']?)(#000080|#008000|#800000|#808080|#666666|#333333|#000000|#000|black|gray|grey|blue|green|purple|navy)\b`)
 	chartFillRe              = regexp.MustCompile(`(?i)background:\s*(#ddddff|#b4ffff|#b4cab4|#ffffb4|#ffb4ff|#b4b4ca|#e2e2e2|#cacaca|#b4ffb4|#b4caca|fuchsia)\b`)
 	windowBorderRe           = regexp.MustCompile(`(?i)(border(?:-[a-z]+)?\s*:[^;"]{0,48}?)windowtext`)
 	boldThenItalicRe         = regexp.MustCompile(`<b>([^<]*)</i>(</b>)?`)
@@ -1312,6 +1313,29 @@ func repairNamedCrossRefs(s string) string {
 // repairSecondCanonRefs opens a Thayer citation stored as bcv2. The printed
 // name is the book. Baruch 6 is the Epistle of Jeremiah, which this library
 // keeps as its own book.
+// rewriteBibleAttributeLinks opens a citation stored as <a bible='280 48:13-14'>Sir 48:13-14</a>.
+// The attribute uses a numbering scheme that does not match this library, so the printed name is the verse.
+func rewriteBibleAttributeLinks(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<a bible=") {
+		return s
+	}
+	return bibleAttrRe.ReplaceAllStringFunc(s, func(m string) string {
+		parts := bibleAttrRe.FindStringSubmatch(m)
+		if len(parts) != 2 {
+			return m
+		}
+		label := strings.TrimSpace(parts[1])
+		if label == "" || !strings.ContainsFunc(label, unicode.IsLetter) {
+			return m
+		}
+		book, chapter, verse, ok := secondCanonTarget(label)
+		if !ok {
+			return m
+		}
+		return fmt.Sprintf(`<ref onclick="bcv(%d,%d,%d)">%s</ref>`, book, chapter, verse, parts[1])
+	})
+}
+
 func repairSecondCanonRefs(s string) string {
 	if !strings.Contains(s, "bcv2(") {
 		return s
@@ -2268,6 +2292,7 @@ func PrepareStudyHTML(s string) string {
 	s = unwrapEncyclopediaBibliography(s)
 	s = rewriteBookCodeLinks(s)
 	s = repairNamedCrossRefs(s)
+	s = rewriteBibleAttributeLinks(s)
 	s = repairSecondCanonRefs(s)
 	s = rewriteStrongHrefs(s)
 	s = repairStudyMarkup(s)
@@ -2338,13 +2363,17 @@ func ApplyStudyDark(s string) string {
 		}
 		ink := "#d1d5db"
 		switch strings.ToLower(sub[3]) {
-		case "#000080":
+		case "#000080", "blue", "navy":
 			ink = "#93c5fd"
-		case "#008000":
+		case "#008000", "green":
 			ink = "#86efac"
 		case "#800000":
 			ink = "#fca5a5"
-		case "black", "#000", "#000000":
+		case "purple":
+			ink = "#e9d5ff"
+		case "#808080", "#666666", "gray", "grey":
+			ink = "#d1d5db"
+		case "black", "#000", "#000000", "#333333":
 			ink = "#e5e7eb"
 		}
 		return sub[1] + sub[2] + ink

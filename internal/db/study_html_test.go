@@ -308,6 +308,14 @@ func TestApplyStudyDarkInk(t *testing.T) {
 	if !strings.Contains(plain, "background:#3a3a3a") || !strings.Contains(plain, "background:#1a3333") || !strings.Contains(plain, "background:#3a1a3a") || !strings.Contains(plain, "background:#1e3a24") {
 		t.Fatalf("dark chart fill missing: %s", plain)
 	}
+	note := ApplyStudyDark(`<span style="color:#808080;">[1]</span> <span style='color:blue'>Tyre</span> <span style="color:#666666">verb</span> <span style="color:#333333">Rebuilding</span> <span style="color:green">bow</span> <span style="border-color:blue">edge</span> <font color="Navy">Note</font> <span style="border-color:navy">rule</span>`)
+	noteLow := strings.ToLower(note)
+	if strings.Contains(noteLow, "color:#808080") || strings.Contains(note, "color:blue'>Tyre") || strings.Contains(noteLow, "color:#666666") || strings.Contains(noteLow, "color:#333333") || strings.Contains(noteLow, "color:green") || strings.Contains(note, `color="Navy"`) {
+		t.Fatalf("dark note ink remains: %s", note)
+	}
+	if !strings.Contains(note, "#d1d5db") || !strings.Contains(note, "#93c5fd") || !strings.Contains(note, "#e5e7eb") || !strings.Contains(note, "#86efac") || !strings.Contains(note, "border-color:blue") || !strings.Contains(note, "border-color:navy") || !strings.Contains(note, ">Note</font>") {
+		t.Fatalf("light note ink missing: %s", note)
+	}
 	cba := ApplyStudyDark(`<table bgcolor="#f0f0f0" border="1"><tr><td>God (or He) created</td></tr></table>`)
 	if strings.Contains(strings.ToLower(cba), "#f0f0f0") || !strings.Contains(cba, `bgcolor="#212121"`) || !strings.Contains(cba, "God (or He) created") {
 		t.Fatalf("companion table: %s", cba)
