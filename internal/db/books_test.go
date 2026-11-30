@@ -1517,6 +1517,10 @@ func TestBurtonSectionNumberOpensTheChapter(t *testing.T) {
 	if !strings.Contains(out, `<blu><b>7</b></blu>`) || strings.Contains(out, ">7</b></blu></ref>") || strings.Contains(out, "Split A") || strings.Contains(out, "Split B") {
 		t.Fatalf("missing or split section became a link: %s", out)
 	}
+	darkOut := FetchBookContent(path, 1, true)
+	if strings.Count(darkOut, `emitEvent('book', ['BurtonSyntax', 'Imperfect'])`) != 2 || !strings.Contains(darkOut, `id="bm-pg-8"`) || !strings.Contains(darkOut, "#fca5a5") || !strings.Contains(darkOut, "#93c5fd") || strings.Contains(darkOut, "#990000") || strings.Contains(strings.ToLower(darkOut), "#2e78c2") {
+		t.Fatalf("dark section cite = %s", darkOut)
+	}
 	other := filepath.Join(dir, "OtherSyntax.book")
 	conn, err = sql.Open("sqlite", other)
 	if err != nil {

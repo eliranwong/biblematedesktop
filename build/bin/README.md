@@ -10,4 +10,4 @@ https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/macOS/BibleMa
 
 ## Linux users:
 
-https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux/BibleMateAI
+https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux/BibleMateAI.zip

@@ -4715,9 +4715,9 @@ func linkExactChapterParagraphs(bookPath string, rowID int, content string) stri
 }
 
 var (
-	burtonSectionHeadRe     = regexp.MustCompile(`<span style="([^"]*color:#990000;font-weight:bold;)">(\d+)</span>`)
+	burtonSectionHeadRe     = regexp.MustCompile(`(?i)<span style="([^"]*color:#(?:990000|fca5a5);font-weight:bold;)">(\d+)</span>`)
 	burtonSectionCiteRe     = regexp.MustCompile(`(?i)<blu><b>(\d+)(?:-(\d+))?</b></blu>`)
-	burtonSectionSpanCiteRe = regexp.MustCompile(`<span style="([^"]*color:#2E78C2;font-weight:bold;)">(\d+)(?:-(\d+))?</span>`)
+	burtonSectionSpanCiteRe = regexp.MustCompile(`(?i)<span style="([^"]*color:#(?:2e78c2|93c5fd);font-weight:bold;)">(\d+)(?:-(\d+))?</span>`)
 	burtonSectionMu         sync.Mutex
 	burtonSectionByPath     = map[string]map[int]string{}
 )
@@ -4726,7 +4726,8 @@ var (
 // The number 23 is the Imperfect section, so it opens that chapter. A number
 // in the open chapter scrolls to the heading. A number with no heading stays text.
 func linkBurtonSections(bookPath string, rowID int, content string) string {
-	if bookPath == "" || content == "" || (!strings.Contains(content, "#990000") && !strings.Contains(content, "#2E78C2") && !strings.Contains(strings.ToLower(content), "<blu>")) {
+	low := strings.ToLower(content)
+	if bookPath == "" || content == "" || (!strings.Contains(low, "#990000") && !strings.Contains(low, "#fca5a5") && !strings.Contains(low, "#2e78c2") && !strings.Contains(low, "#93c5fd") && !strings.Contains(low, "<blu>")) {
 		return content
 	}
 	index := burtonSections(bookPath)
@@ -4735,11 +4736,11 @@ func linkBurtonSections(bookPath string, rowID int, content string) string {
 	}
 	current := chapterTitleFor(bookPath, rowID)
 	bookName := strings.TrimSuffix(filepath.Base(bookPath), ".book")
-	if strings.Contains(content, "#990000") {
+	if strings.Contains(low, "#990000") || strings.Contains(low, "#fca5a5") {
 		content = burtonSectionHeadRe.ReplaceAllString(content, `<span id="bm-pg-$2" style="$1">$2</span>`)
 	}
 	content = linkBurtonSectionCites(content, burtonSectionCiteRe, index, current, bookName)
-	if strings.Contains(content, "#2E78C2") {
+	if strings.Contains(low, "#2e78c2") || strings.Contains(low, "#93c5fd") {
 		content = burtonSectionSpanCiteRe.ReplaceAllStringFunc(content, func(m string) string {
 			parts := burtonSectionSpanCiteRe.FindStringSubmatch(m)
 			if len(parts) != 4 {
