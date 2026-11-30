@@ -1,7 +1,9 @@
 package db
 
 import (
+	"database/sql"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -30,6 +32,150 @@ func TestSearchStudyTitlesAaron(t *testing.T) {
 	}
 	if got := SearchStudyTitles(path, "not_a_table", "Aaron", 5); len(got) != 0 {
 		t.Fatalf("unknown table returned %+v", got)
+	}
+	sa := SearchStudyTitles(path, "Dictionary", "sa", 0)
+	foundSabbath := false
+	for _, hit := range sa {
+		if hit.Title == "Sabbath" {
+			foundSabbath = true
+			break
+		}
+	}
+	if len(sa) < 100 || !foundSabbath {
+		t.Fatalf("sa search dropped Sabbath: %d hits", len(sa))
+	}
+}
+
+func TestSearchStudyTitlesTrailingComma(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "dict.db")
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`CREATE TABLE Dictionary (path TEXT, entry TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	rows := []struct{ path, entry string }{
+		{"FAU1", "Meat"},
+		{"FAU2", "Meat offering"},
+		{"ISB1", "A"},
+		{"ISB2", "Aaron"},
+		{"ISB3", "Abi-Albon"},
+		{"ISB4", "Accad; Accadians"},
+	}
+	for _, row := range rows {
+		if _, err := conn.Exec(`INSERT INTO Dictionary (path, entry) VALUES (?, ?)`, row.path, row.entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = conn.Close()
+	meat := SearchStudyTitles(path, "Dictionary", "MEAT,", 5)
+	if len(meat) != 1 || meat[0].Title != "Meat" || meat[0].Path != "FAU1" {
+		t.Fatalf("MEAT, = %+v", meat)
+	}
+	letter := SearchStudyTitles(path, "Dictionary", "A,", 5)
+	if len(letter) != 1 || letter[0].Title != "A" {
+		t.Fatalf("A, = %+v", letter)
+	}
+	albon := SearchStudyTitles(path, "Dictionary", "ABI-ALBON,", 5)
+	if len(albon) != 1 || albon[0].Title != "Abi-Albon" {
+		t.Fatalf("ABI-ALBON, = %+v", albon)
+	}
+	accad := SearchStudyTitles(path, "Dictionary", "ACCAD,", 5)
+	if len(accad) != 1 || accad[0].Title != "Accad; Accadians" {
+		t.Fatalf("ACCAD, = %+v", accad)
+	}
+	home, _ := os.UserHomeDir()
+	live := home + "/biblemate/data/vectors/encyclopedia.db"
+	if _, err := os.Stat(live); err != nil {
+		return
+	}
+	got := SearchStudyTitles(live, "ISB", "MEAT,", 5)
+	if len(got) != 1 || got[0].Title != "Meat" || got[0].Path != "ISBE5836" {
+		t.Fatalf("live MEAT, = %+v", got)
+	}
+}
+
+func TestSearchStudyTitlesPunctuation(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "enc.db")
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`CREATE TABLE ISB (path TEXT, entry TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	rows := []struct{ path, entry string }{
+		{"ISBE743", "Armor; Arms"},
+		{"HAS3437", "Locust"},
+		{"HAS1", "Charger"},
+		{"ISBE289", "Ah; Aha"},
+		{"ISBE290", "Ah Aha"},
+		{"ISBE171", "Adam, in the Old Testament and the Apocrypha"},
+	}
+	for _, row := range rows {
+		if _, err := conn.Exec(`INSERT INTO ISB (path, entry) VALUES (?, ?)`, row.path, row.entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = conn.Close()
+	armor := SearchStudyTitles(path, "ISB", "ARMOR, ARMS", 5)
+	if len(armor) != 1 || armor[0].Path != "ISBE743" {
+		t.Fatalf("ARMOR, ARMS = %+v", armor)
+	}
+	locust := SearchStudyTitles(path, "ISB", "Locust (8)", 5)
+	if len(locust) != 1 || locust[0].Title != "Locust" {
+		t.Fatalf("Locust (8) = %+v", locust)
+	}
+	charger := SearchStudyTitles(path, "ISB", "Charger; House", 5)
+	if len(charger) != 1 || charger[0].Title != "Charger" {
+		t.Fatalf("Charger; House = %+v", charger)
+	}
+	if got := SearchStudyTitles(path, "ISB", "AH, AHA", 5); len(got) != 0 {
+		t.Fatalf("two Ah Aha articles opened: %+v", got)
+	}
+	adam := SearchStudyTitles(path, "ISB", "ADAM IN THE OLD TESTAMENT AND THE APOCRYPHA", 5)
+	if len(adam) != 1 || adam[0].Path != "ISBE171" {
+		t.Fatalf("Adam = %+v", adam)
+	}
+	home, _ := os.UserHomeDir()
+	live := home + "/biblemate/data/vectors/encyclopedia.db"
+	if _, err := os.Stat(live); err != nil {
+		return
+	}
+	liveArmor := SearchStudyTitles(live, "ISB", "ARMOR, ARMS", 5)
+	if len(liveArmor) != 1 || liveArmor[0].Path != "ISBE743" || liveArmor[0].Title != "Armor; Arms" {
+		t.Fatalf("live Armor = %+v", liveArmor)
+	}
+}
+
+func TestSearchStudyTitlesKeepsEveryMatch(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "dict.db")
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`CREATE TABLE Dictionary (path TEXT, entry TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 45; i++ {
+		if _, err := conn.Exec(`INSERT INTO Dictionary (path, entry) VALUES (?, ?)`, "P"+string(rune('A'+i%26)), "Sa"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := conn.Exec(`INSERT INTO Dictionary (path, entry) VALUES ('S1', 'Sabbath')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close()
+	all := SearchStudyTitles(path, "Dictionary", "sa", 0)
+	if len(all) != 46 {
+		t.Fatalf("expected every title, got %d", len(all))
+	}
+	if len(SearchStudyTitles(path, "Dictionary", "sa", 40)) != 40 {
+		t.Fatal("an explicit limit should still apply")
 	}
 }
 

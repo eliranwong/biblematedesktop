@@ -6,6 +6,7 @@
       <q-input v-model="passage" dense outlined style="min-width: 180px" :placeholder="store.bookName(43, true) + (isChapter ? ' 3' : '')" @keyup.enter="jump" />
       <q-btn dense color="primary" icon="search" @click="jump" />
       <q-btn flat dense round icon="chevron_right" @click="step(1)" />
+      <q-input v-model="chipFilter" dense outlined clearable class="col" style="max-width: 220px" :placeholder="store.t('Type to filter')" />
       <q-space />
       <q-btn v-if="locations.length" flat dense no-caps icon="map" :label="store.t('Map these')" @click="openMap" />
       <q-btn flat dense no-caps icon="download" :label="store.t('Export Study Sheet')">
@@ -43,9 +44,9 @@
         <div ref="mapEl" class="bm-leaflet" style="height: 320px" />
         <div class="text-caption text-grey q-pa-xs">{{ store.t('Click a place to open its article.') }}</div>
       </q-card>
-      <q-card v-for="group in groups" :key="group.key" flat bordered class="q-mb-sm">
+      <q-card v-for="group in visibleGroups" :key="group.key" flat bordered class="q-mb-sm">
         <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">
-          {{ store.t(group.label) }} ({{ group.chips.length }})
+          {{ store.t(group.label) }} ({{ group.shown }}<template v-if="group.shown !== group.total"> / {{ group.total }}</template>)
         </q-card-section>
         <q-card-section>
           <div v-for="section in group.sections" :key="section.title || group.key" class="q-mb-xs">
@@ -308,6 +309,7 @@ async function drawPlaceMap() {
   setTimeout(() => placeMap?.invalidateSize(), 200)
 }
 
+const chipFilter = ref('')
 const locations = computed(() => data.value.locations || [])
 function moduleOf(kind: string, id: string) {
   if (kind === 'encyclopedia') return id.split(':::')[0] || 'Encyclopedia'
@@ -335,6 +337,23 @@ const groups = computed(() => {
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([title, chips]) => ({ title, chips }))
     return { ...group, sections }
+  })
+})
+
+const visibleGroups = computed(() => {
+  const q = chipFilter.value.trim().toLowerCase()
+  return groups.value.flatMap((group) => {
+    const sections = q
+      ? group.sections
+          .map((section) => ({
+            ...section,
+            chips: section.chips.filter((chip) => `${chip.label} ${chip.id}`.toLowerCase().includes(q)),
+          }))
+          .filter((section) => section.chips.length)
+      : group.sections
+    const shown = sections.reduce((n, section) => n + section.chips.length, 0)
+    if (q && shown === 0) return []
+    return [{ ...group, sections, total: group.chips.length, shown }]
   })
 })
 

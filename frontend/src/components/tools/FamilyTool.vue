@@ -10,6 +10,8 @@
         input-debounce="150"
         dense
         outlined
+        options-dense
+        virtual-scroll
         class="col"
         :label="store.t('Person')"
         @filter="onFilter"
@@ -154,7 +156,7 @@ function onFilter(val: string, update: (fn: () => void) => void) {
     let rows = q ? people.value.filter((p) => p.name.toLowerCase().includes(q)) : people.value
     const current = people.value.find((p) => p.id === personId.value)
     if (current && !rows.some((p) => p.id === current.id)) rows = [current, ...rows]
-    filtered.value = rows.slice(0, 80).map((p) => ({ label: p.name, value: p.id }))
+    filtered.value = rows.map((p) => ({ label: p.name, value: p.id }))
   })
 }
 
@@ -196,7 +198,7 @@ onMounted(async () => {
   people.value = (await callGo<Person[]>('ListPeople')) || []
   personId.value = resolveId()
   const current = people.value.find((p) => p.id === personId.value)
-  filtered.value = (current ? [current, ...people.value.filter((p) => p.id !== current.id).slice(0, 40)] : people.value.slice(0, 40))
+  filtered.value = (current ? [current, ...people.value.filter((p) => p.id !== current.id)] : people.value)
     .map((p) => ({ label: p.name, value: p.id }))
   await load()
 })

@@ -30,6 +30,7 @@
           outlined
           use-input
           input-debounce="0"
+          class="bm-one-line"
           style="min-width: 220px"
           @filter="filterBookTitles"
           @update:model-value="loadBookChapters()"
@@ -46,6 +47,7 @@
           dense
           outlined
           options-dense
+          class="bm-one-line"
           style="min-width: 180px; max-width: 360px"
           @filter="filterBookChapters"
           @update:model-value="loadBookContent"
@@ -67,6 +69,7 @@
         outlined
         options-dense
         :display-value="selectedAudio"
+        class="bm-tight-field"
         style="min-width: 96px"
         @filter="filterAudio"
       />
@@ -83,10 +86,17 @@
           dense
           outlined
           options-dense
+          class="bm-tight-field"
           style="min-width: 130px"
           @filter="filterMediaBooks"
           @update:model-value="goMediaBook"
-        />
+        >
+          <template #option="scope">
+            <q-item v-bind="scope.itemProps">
+              <q-item-section>{{ bookListLabel(scope.opt.label, store.bookName(scope.opt.value, true)) }}</q-item-section>
+            </q-item>
+          </template>
+        </q-select>
         <q-select
           v-if="tab.title === 'Podcast' && podcastChapters.length"
           :model-value="podcastChapter"
@@ -98,6 +108,7 @@
           dense
           outlined
           options-dense
+          class="bm-tight-field"
           style="min-width: 96px"
           @filter="filterPodcastChapters"
           @update:model-value="goPodcastChapter"
@@ -106,12 +117,17 @@
           v-if="tab.title === 'Audio'"
           :model-value="tab.c"
           :options="filteredAudioChapters"
+          option-value="value"
+          option-label="label"
+          emit-value
+          map-options
           use-input
           input-debounce="0"
           dense
           outlined
           options-dense
-          style="width: 76px"
+          class="bm-tight-field"
+          style="min-width: 72px"
           @filter="filterAudioChapters"
           @update:model-value="goAudioChapter"
         />
@@ -119,12 +135,17 @@
           v-if="tab.title === 'Audio'"
           :model-value="tab.v"
           :options="filteredAudioVerses"
+          option-value="value"
+          option-label="label"
+          emit-value
+          map-options
           use-input
           input-debounce="0"
           dense
           outlined
           options-dense
-          style="width: 76px"
+          class="bm-tight-field"
+          style="min-width: 72px"
           @filter="filterAudioVerses"
           @update:model-value="goAudioVerse"
         />
@@ -152,7 +173,13 @@
           style="min-width: 200px"
           @filter="filterBibleBooks"
           @update:model-value="chooseAnalysisBook"
-        />
+        >
+          <template #option="scope">
+            <q-item v-bind="scope.itemProps">
+              <q-item-section>{{ bookListLabel(scope.opt.label, store.bookName(scope.opt.value, true)) }}</q-item-section>
+            </q-item>
+          </template>
+        </q-select>
         <q-btn flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copyAnalysis" />
         <q-btn flat dense no-caps icon="description" label="DOCX" @click="exportAnalysis('docx')" />
         <q-btn flat dense no-caps icon="download" label="TXT" @click="exportAnalysis('txt')" />
@@ -189,9 +216,10 @@
             :subtitle="chronText(ev, 'year')"
             icon="menu_book"
           >
-            <button v-if="chronText(ev, 'reference')" type="button" class="bm-chron-ref" @click="openRef(chronText(ev, 'reference'))">
+            <button v-if="chronText(ev, 'reference') && ev.linked" type="button" class="bm-chron-ref" @click="openRef(chronText(ev, 'reference'))">
               {{ chronText(ev, 'reference') }}
             </button>
+            <div v-else-if="chronText(ev, 'reference')">{{ chronText(ev, 'reference') }}</div>
           </q-timeline-entry>
         </q-timeline>
         <div v-else class="text-grey">{{ store.t('No events match that filter.') }}</div>
@@ -209,6 +237,7 @@
 
       <!-- Books -->
       <div v-else-if="tab.title === 'Books'">
+        <div v-if="bookHits.length" class="text-caption text-grey q-mb-xs">{{ bookHits.length }} {{ store.t('results') }}</div>
         <q-list v-if="bookHits.length" dense bordered separator class="q-mb-sm">
           <q-item v-for="hit in bookHits" :key="hit.id" clickable @click="openBookHit(hit)">
             <q-item-section>
@@ -224,11 +253,11 @@
 
       <!-- Indexes -->
       <div v-else-if="tab.title === 'Indexes'" class="q-gutter-md">
-        <q-card v-for="(val, key) in indexes" :key="key" flat bordered>
-          <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">{{ indexTitle(String(key)) }}</q-card-section>
-          <q-card-section v-if="indexChips(String(key), val).length">
+        <q-card v-for="card in indexCards" :key="card.key" flat bordered>
+          <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">{{ indexTitle(card.key) }}</q-card-section>
+          <q-card-section v-if="indexChips(card.key, card.val).length">
             <q-chip
-              v-for="chip in indexChips(String(key), val)"
+              v-for="chip in indexChips(card.key, card.val)"
               :key="chip.id"
               clickable
               dense
@@ -237,7 +266,7 @@
               @click="openIndexChip(chip)"
             >{{ chip.label }}</q-chip>
           </q-card-section>
-          <q-card-section v-else class="bm-study-html" v-html="val" />
+          <q-card-section v-else class="bm-study-html" v-html="card.val" />
         </q-card>
         <div v-if="verseCollections.promises.length" class="q-mt-sm">
           <div class="text-subtitle2 q-mb-xs">{{ store.t('Promises') }}</div>
@@ -321,7 +350,7 @@ import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { activeTranslation, labeledBibleOptions, verseComparisonBibles } from '../../utils/bibleOptions'
+import { activeTranslation, bookListLabel, bookMatches, labeledBibleOptions, verseComparisonBibles } from '../../utils/bibleOptions'
 
 interface AudioTrack {
   verse: number
@@ -394,7 +423,7 @@ const htmlContent = ref('')
 const analysisParts = ref<string[]>([])
 const sectionOpen = ref<boolean[]>([])
 const bibleBooks = computed(() =>
-  Array.from({ length: 66 }, (_, i) => ({ label: store.bookName(i + 1, true) || String(i + 1), value: i + 1 }))
+  Array.from({ length: 66 }, (_, i) => ({ label: store.bookName(i + 1) || store.bookName(i + 1, true) || String(i + 1), value: i + 1 }))
 )
 const mediaBookIds = ref<number[]>([])
 const mediaChapterIds = ref<number[]>([])
@@ -402,13 +431,12 @@ const mediaBooks = computed(() => {
   const ids = props.tab.title === 'Audio' && mediaBookIds.value.length
     ? mediaBookIds.value
     : Array.from({ length: 66 }, (_, i) => i + 1)
-  return ids.map((id) => ({ label: store.bookName(id, true) || store.bookName(id) || String(id), value: id }))
+  return ids.map((id) => ({ label: store.bookName(id) || store.bookName(id, true) || String(id), value: id }))
 })
 const filteredMediaBooks = ref<{ label: string; value: number }[]>([])
 function filterMediaBooks(val: string, update: (fn: () => void) => void) {
   update(() => {
-    const q = val.trim().toLowerCase()
-    filteredMediaBooks.value = q ? mediaBooks.value.filter((book) => book.label.toLowerCase().includes(q)) : mediaBooks.value
+    filteredMediaBooks.value = mediaBooks.value.filter((book) => bookMatches(store.booksData.abbrev, book.value, val))
   })
 }
 watch(mediaBooks, (books) => {
@@ -426,10 +454,12 @@ const filteredBibleBooks = ref<{ label: string; value: number }[]>([])
 
 function filterBibleBooks(val: string, update: (fn: () => void) => void) {
   update(() => {
-    const q = val.trim().toLowerCase()
-    filteredBibleBooks.value = q ? bibleBooks.value.filter((book) => book.label.toLowerCase().includes(q)) : bibleBooks.value
+    filteredBibleBooks.value = bibleBooks.value.filter((book) => bookMatches(store.booksData.abbrev, book.value, val))
   })
 }
+watch(bibleBooks, (books) => {
+  filteredBibleBooks.value = books
+}, { immediate: true })
 
 function chooseAnalysisBook(book: number) {
   if (!book || book === props.tab.b) return
@@ -785,21 +815,24 @@ const audioVerses = computed(() => {
   const count = store.booksData.verses?.[String(props.tab.b)]?.[String(props.tab.c)] || tracks.value.length || 1
   return Array.from({ length: count }, (_, i) => i + 1)
 })
-const filteredAudioChapters = ref<number[]>([])
-const filteredAudioVerses = ref<number[]>([])
+const filteredAudioChapters = ref<{ value: number; label: string }[]>([])
+const filteredAudioVerses = ref<{ value: number; label: string }[]>([])
 const filteredPodcastChapters = ref<{ label: string; value: number }[]>([])
 function filterByNumber(all: number[], val: string) {
   const q = val.trim()
   return q ? all.filter((n) => String(n).startsWith(q)) : all
 }
+function numberOptions(ids: number[]) {
+  return ids.map((n) => ({ value: n, label: String(n) }))
+}
 function filterAudioChapters(val: string, update: (fn: () => void) => void) {
   update(() => {
-    filteredAudioChapters.value = filterByNumber(audioChapters.value, val)
+    filteredAudioChapters.value = numberOptions(filterByNumber(audioChapters.value, val))
   })
 }
 function filterAudioVerses(val: string, update: (fn: () => void) => void) {
   update(() => {
-    filteredAudioVerses.value = filterByNumber(audioVerses.value, val)
+    filteredAudioVerses.value = numberOptions(filterByNumber(audioVerses.value, val))
   })
 }
 function filterPodcastChapters(val: string, update: (fn: () => void) => void) {
@@ -811,10 +844,10 @@ function filterPodcastChapters(val: string, update: (fn: () => void) => void) {
   })
 }
 watch(audioChapters, (opts) => {
-  filteredAudioChapters.value = opts
+  filteredAudioChapters.value = numberOptions(opts)
 }, { immediate: true })
 watch(audioVerses, (opts) => {
-  filteredAudioVerses.value = opts
+  filteredAudioVerses.value = numberOptions(opts)
 }, { immediate: true })
 watch(podcastChapters, (opts) => {
   filteredPodcastChapters.value = opts
@@ -954,9 +987,10 @@ async function searchBook() {
   if (!bookHits.value.length) $q.notify({ message: store.t('No chapters contain that text'), type: 'warning' })
 }
 
-function openBookHit(hit: BookHit) {
+async function openBookHit(hit: BookHit) {
   selectedChapter.value = hit.id
-  void loadBookContent()
+  await loadBookContent()
+  scrollBookTop()
 }
 
 async function loadBookContent() {
@@ -1088,6 +1122,20 @@ function focusAnalysis() {
   const open = idx >= 0 && idx < analysisParts.value.length ? idx : 0
   sectionOpen.value = analysisParts.value.map((_, i) => i === open)
 }
+
+const indexCards = computed(() => {
+  const order = ['exlbp', 'exlbl', 'exlbt', 'dictionaries', 'encyclopedia']
+  return Object.entries(indexes.value)
+    .map(([key, val]) => ({ key, val }))
+    .sort((a, b) => {
+      const rank = (key: string) => {
+        const base = key.replace(/_(tc|sc)$/, '')
+        const at = order.indexOf(base)
+        return at < 0 ? order.length : at
+      }
+      return rank(a.key) - rank(b.key)
+    })
+})
 
 function indexTitle(key: string) {
   const base = key.replace(/_(tc|sc)$/, '')
@@ -1234,5 +1282,30 @@ onMounted(() => {
   padding: 0;
   text-align: left;
   text-decoration: underline;
+}
+.bm-tight-field :deep(.q-field__bottom) {
+  display: none;
+}
+.bm-tight-field :deep(.q-field--auto-height .q-field__control),
+.bm-tight-field :deep(.q-field--auto-height .q-field__native),
+.bm-tight-field :deep(.q-field--dense .q-field__control),
+.bm-tight-field :deep(.q-field--dense .q-field__marginal) {
+  min-height: 32px;
+  height: 32px;
+}
+.bm-tight-field :deep(.q-field__native) {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.bm-tight-field :deep(.q-field__input) {
+  min-width: 1px !important;
+  width: auto;
+  align-self: center;
+}
+.bm-tight-field :deep(.q-select__selected-value) {
+  align-self: center;
+  line-height: 18px;
 }
 </style>

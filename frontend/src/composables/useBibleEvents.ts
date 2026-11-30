@@ -20,7 +20,7 @@ let pinnedWord = ''
 
 function lexiconId(raw: string) {
   const id = raw.trim().replace(/^['"]|['"]$/g, '')
-  return id.replace(/^([HG])0+(\d+)$/, '$1$2')
+  return id.replace(/^([HG])0+(\d+)(.*)$/i, (_, letter: string, digits: string, rest: string) => letter.toUpperCase() + digits + rest)
 }
 
 function clauseKey(raw: string) {

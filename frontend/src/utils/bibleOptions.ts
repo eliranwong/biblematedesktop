@@ -177,3 +177,9 @@ export function bookMatches(abbrev: Record<string, Record<string, string[]>> | u
   const q = query.trim().toLowerCase()
   return !q || bookHaystack(abbrev, id).includes(q)
 }
+
+// The closed field keeps the short name. The open list adds the full name.
+export function bookListLabel(short: string, full: string) {
+  if (full && short && full !== short) return `${short} — ${full}`
+  return short || full
+}

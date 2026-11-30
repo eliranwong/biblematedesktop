@@ -434,28 +434,28 @@ export function SearchDictionary(arg1) {
   return window['go']['main']['App']['SearchDictionary'](arg1);
 }
 
-export function SearchDictionaryTitles(arg1) {
-  return window['go']['main']['App']['SearchDictionaryTitles'](arg1);
+export function SearchDictionaryTitles(arg1, arg2) {
+  return window['go']['main']['App']['SearchDictionaryTitles'](arg1, arg2);
 }
 
 export function SearchEXLB(arg1, arg2) {
   return window['go']['main']['App']['SearchEXLB'](arg1, arg2);
 }
 
-export function SearchEXLBTitles(arg1, arg2) {
-  return window['go']['main']['App']['SearchEXLBTitles'](arg1, arg2);
+export function SearchEXLBTitles(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SearchEXLBTitles'](arg1, arg2, arg3);
 }
 
 export function SearchEncyclopedia(arg1, arg2) {
   return window['go']['main']['App']['SearchEncyclopedia'](arg1, arg2);
 }
 
-export function SearchEncyclopediaTitles(arg1, arg2) {
-  return window['go']['main']['App']['SearchEncyclopediaTitles'](arg1, arg2);
+export function SearchEncyclopediaTitles(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SearchEncyclopediaTitles'](arg1, arg2, arg3);
 }
 
-export function SearchLexiconTopics(arg1, arg2) {
-  return window['go']['main']['App']['SearchLexiconTopics'](arg1, arg2);
+export function SearchLexiconTopics(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SearchLexiconTopics'](arg1, arg2, arg3, arg4);
 }
 
 export function SearchMapLocations(arg1) {

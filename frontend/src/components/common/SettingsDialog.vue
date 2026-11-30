@@ -91,6 +91,14 @@
           <div class="col-4">
             <q-toggle v-model="store.settings.show_tabs" :label="store.t('Show Tabs')" />
           </div>
+          <div class="col-6">
+            <div class="text-caption">{{ store.t('Bible Tabs') }}: {{ bibleTabCount }}</div>
+            <q-slider :model-value="bibleTabCount" :min="1" :max="10" :step="1" label color="primary" @update:model-value="store.settings.default_number_of_tabs1 = $event" />
+          </div>
+          <div class="col-6">
+            <div class="text-caption">{{ store.t('Tool Tabs') }}: {{ toolTabCount }}</div>
+            <q-slider :model-value="toolTabCount" :min="1" :max="10" :step="1" label color="primary" @update:model-value="store.settings.default_number_of_tabs2 = $event" />
+          </div>
           <div class="col-4">
             <q-toggle :model-value="fullscreen" :label="store.t('Fullscreen')" @update:model-value="setFullscreen" />
           </div>
@@ -265,6 +273,14 @@ const commentaryOptions = computed(() => (store.resources.commentaries || []).ma
   return { label: name && name !== code ? `${code} — ${name}` : code, value: code }
 }))
 
+function tabCount(raw: unknown) {
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n <= 0) return 3
+  return Math.min(10, Math.max(1, Math.round(n)))
+}
+const bibleTabCount = computed(() => tabCount(store.settings.default_number_of_tabs1))
+const toolTabCount = computed(() => tabCount(store.settings.default_number_of_tabs2))
+
 const fontSize = computed(() => {
   const n = Number(store.settings.font_size)
   if (!n) return 100
@@ -326,6 +342,7 @@ async function setFullscreen(on: boolean) {
 async function saveAndClose() {
   saving = true
   try {
+    store.ensureDefaultTabs()
     await store.saveSettings()
     snapshot = JSON.parse(JSON.stringify(store.settings))
     store.settingsDialogOpen = false

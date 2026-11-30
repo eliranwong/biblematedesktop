@@ -1538,11 +1538,25 @@ func FetchTSKE(xrefDBPath string, b, c, v int) string {
 	return info
 }
 
+// strongPadRe turns a zero-padded Strong’s number into the stored id.
+// G0026 is G26, and H07225G is H7225G.
+var strongPadRe = regexp.MustCompile(`(?i)^([HG])0+(\d+)(.*)$`)
+
+func canonicalStrongTopic(topic string) string {
+	topic = strings.TrimSpace(topic)
+	m := strongPadRe.FindStringSubmatch(topic)
+	if m == nil {
+		return topic
+	}
+	return strings.ToUpper(m[1]) + m[2] + m[3]
+}
+
 func FetchLexiconEntry(lexPath, topic string) string {
 	conn, err := OpenReadOnly(lexPath)
 	if err != nil {
 		return ""
 	}
+	topic = canonicalStrongTopic(topic)
 	var def string
 	if err := conn.QueryRow("SELECT Definition FROM Lexicon WHERE Topic=? LIMIT 1", topic).Scan(&def); err == nil {
 		return linkCitationContinuations(parser.NewVerseParser("eng").ParseText(PrepareStudyHTML(def)))
@@ -1555,18 +1569,21 @@ type LexiconHit struct {
 	Label string `json:"label"`
 }
 
-func SearchLexiconTopics(lexPath, query string, limit int) []LexiconHit {
+func SearchLexiconTopics(lexPath, query string, offset, limit int) []LexiconHit {
 	out := []LexiconHit{}
 	conn, err := OpenReadOnly(lexPath)
 	if err != nil {
 		return out
 	}
-	query = strings.TrimSpace(query)
+	query = canonicalStrongTopic(query)
 	if query == "" {
 		return out
 	}
 	if limit <= 0 {
-		limit = 40
+		limit = 80
+	}
+	if offset < 0 {
+		offset = 0
 	}
 	escaped := likeEscape(query)
 	rows, err := conn.Query(`SELECT Topic, Definition FROM Lexicon
@@ -1578,7 +1595,7 @@ func SearchLexiconTopics(lexPath, query string, limit int) []LexiconHit {
 		END,
 		CASE WHEN instr(lower(Definition), lower(?)) = 0 THEN 999999 ELSE instr(lower(Definition), lower(?)) END,
 		Topic
-		LIMIT ?`,
+		LIMIT ? OFFSET ?`,
 		"%"+escaped+"%",
 		"%"+escaped+"%",
 		query,
@@ -1586,6 +1603,7 @@ func SearchLexiconTopics(lexPath, query string, limit int) []LexiconHit {
 		query,
 		query,
 		limit,
+		offset,
 	)
 	if err != nil {
 		return out
@@ -2167,7 +2185,117 @@ func unescapeTitle(s string) string {
 
 // SearchStudyTitles looks up article names in the vector index without running an embedding.
 // Titles are what the reader sees; path stays the id used to open the article.
+// A see-also stored as MEAT, or ABI-ALBON, still opens the article of that name.
+// Armor, Arms opens Armor; Arms, and Locust (8) opens Locust.
 func SearchStudyTitles(dbPath, table, query string, limit int) []StudyHit {
+	hits := searchStudyTitlesQuery(dbPath, table, query, limit)
+	trimmed := strings.TrimRight(strings.TrimSpace(query), ".,;:")
+	if len(hits) == 0 && trimmed != "" && trimmed != strings.TrimSpace(query) {
+		if exact := searchStudyTitlesExact(dbPath, table, trimmed, limit); len(exact) > 0 {
+			return exact
+		}
+		if utf8.RuneCountInString(trimmed) >= 3 {
+			hits = searchStudyTitlesQuery(dbPath, table, trimmed, limit)
+		}
+	}
+	if len(hits) > 0 || trimmed == "" {
+		return hits
+	}
+	if head := studyTitleHead(trimmed); head != "" {
+		if exact := searchStudyTitlesExact(dbPath, table, head, limit); len(exact) > 0 {
+			return exact
+		}
+	}
+	if unique := searchStudyTitlesSameWords(dbPath, table, trimmed); len(unique) == 1 {
+		return unique
+	}
+	return hits
+}
+
+// studyTitleHead keeps the article named before a second title or a section mark.
+// "Charger; House" is Charger. "Locust (8)" is Locust.
+func studyTitleHead(query string) string {
+	q := strings.TrimSpace(query)
+	changed := false
+	if i := strings.IndexByte(q, ';'); i > 0 {
+		q = strings.TrimSpace(q[:i])
+		changed = true
+	}
+	if strings.HasSuffix(q, ")") {
+		if i := strings.LastIndex(q, " ("); i > 0 {
+			q = strings.TrimSpace(q[:i])
+			changed = true
+		}
+	}
+	q = strings.TrimRight(strings.TrimSpace(q), ".,;:")
+	if !changed || q == "" {
+		return ""
+	}
+	return q
+}
+
+func studyTitleWords(s string) []string {
+	var words []string
+	var b strings.Builder
+	flush := func() {
+		if b.Len() == 0 {
+			return
+		}
+		words = append(words, b.String())
+		b.Reset()
+	}
+	for _, r := range strings.ToLower(s) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+			continue
+		}
+		flush()
+	}
+	flush()
+	return words
+}
+
+// searchStudyTitlesSameWords opens the one article whose words match once punctuation is ignored.
+// Armor, Arms and Armor; Arms are the same title. Two articles with those words stay unopened.
+func searchStudyTitlesSameWords(dbPath, table, query string) []StudyHit {
+	want := studyTitleWords(query)
+	if len(want) < 2 || !safeStudyTable(table) || dbPath == "" {
+		return nil
+	}
+	key := strings.Join(want, " ")
+	conn, err := OpenReadOnly(dbPath)
+	if err != nil {
+		return nil
+	}
+	rows, err := conn.Query(fmt.Sprintf(`SELECT path, entry FROM %s WHERE entry IS NOT NULL AND entry != ''`, table))
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var hits []StudyHit
+	seen := map[string]struct{}{}
+	for rows.Next() {
+		var hit StudyHit
+		if err := rows.Scan(&hit.Path, &hit.Title); err != nil || hit.Path == "" {
+			continue
+		}
+		if strings.Join(studyTitleWords(hit.Title), " ") != key {
+			continue
+		}
+		if _, ok := seen[hit.Path]; ok {
+			continue
+		}
+		seen[hit.Path] = struct{}{}
+		hit.Title = unescapeTitle(hit.Title)
+		hits = append(hits, hit)
+		if len(hits) > 1 {
+			return nil
+		}
+	}
+	return hits
+}
+
+func searchStudyTitlesQuery(dbPath, table, query string, limit int) []StudyHit {
 	out := []StudyHit{}
 	if !safeStudyTable(table) {
 		return out
@@ -2176,29 +2304,61 @@ func SearchStudyTitles(dbPath, table, query string, limit int) []StudyHit {
 	if query == "" || dbPath == "" {
 		return out
 	}
-	if limit <= 0 {
-		limit = 40
-	}
 	conn, err := OpenReadOnly(dbPath)
 	if err != nil {
 		return out
 	}
 	escaped := likeEscape(query)
-	rows, err := conn.Query(
-		fmt.Sprintf(`SELECT path, entry FROM %s
-			WHERE entry LIKE ? ESCAPE '\' OR path LIKE ? ESCAPE '\'
-			ORDER BY CASE
-				WHEN lower(entry) = lower(?) THEN 0
-				WHEN lower(entry) LIKE ? ESCAPE '\' THEN 1
-				ELSE 2
-			END, length(entry), entry
-			LIMIT ?`, table),
-		"%"+escaped+"%",
-		"%"+escaped+"%",
-		query,
-		escaped+"%",
-		limit,
-	)
+	q := fmt.Sprintf(`SELECT path, entry FROM %s
+		WHERE entry LIKE ? ESCAPE '\' OR path LIKE ? ESCAPE '\'
+		ORDER BY CASE
+			WHEN lower(entry) = lower(?) THEN 0
+			WHEN lower(entry) LIKE ? ESCAPE '\' THEN 1
+			ELSE 2
+		END, length(entry), entry`, table)
+	args := []any{"%" + escaped + "%", "%" + escaped + "%", query, escaped + "%"}
+	if limit > 0 {
+		q += ` LIMIT ?`
+		args = append(args, limit)
+	}
+	rows, err := conn.Query(q, args...)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var hit StudyHit
+		if err := rows.Scan(&hit.Path, &hit.Title); err != nil {
+			continue
+		}
+		hit.Title = unescapeTitle(hit.Title)
+		if hit.Path != "" {
+			out = append(out, hit)
+		}
+	}
+	return out
+}
+
+func searchStudyTitlesExact(dbPath, table, query string, limit int) []StudyHit {
+	out := []StudyHit{}
+	if !safeStudyTable(table) {
+		return out
+	}
+	query = strings.TrimSpace(query)
+	if query == "" || dbPath == "" {
+		return out
+	}
+	conn, err := OpenReadOnly(dbPath)
+	if err != nil {
+		return out
+	}
+	q := fmt.Sprintf(`SELECT path, entry FROM %s WHERE lower(entry) = lower(?) ORDER BY length(entry), entry`, table)
+	args := []any{query}
+	if limit > 0 {
+		q += ` LIMIT ?`
+		args = append(args, limit)
+	}
+	rows, err := conn.Query(q, args...)
 	if err != nil {
 		return out
 	}
@@ -2356,14 +2516,17 @@ func SearchBookChapters(bookDBPath, query string, limit int) []BookHit {
 	if bookDBPath == "" || parser.QueryTooShort(query) {
 		return out
 	}
-	if limit <= 0 || limit > 40 {
-		limit = 20
-	}
 	conn, err := OpenReadOnly(bookDBPath)
 	if err != nil {
 		return out
 	}
-	rows, err := conn.Query(`SELECT rowid, COALESCE(Chapter,''), Content FROM Reference WHERE Content LIKE ? ESCAPE '\' ORDER BY rowid LIMIT ?`, "%"+likeEscape(query)+"%", limit)
+	q := `SELECT rowid, COALESCE(Chapter,''), Content FROM Reference WHERE Content LIKE ? ESCAPE '\' ORDER BY rowid`
+	args := []any{"%" + likeEscape(query) + "%"}
+	if limit > 0 {
+		q += ` LIMIT ?`
+		args = append(args, limit)
+	}
+	rows, err := conn.Query(q, args...)
 	if err != nil {
 		return out
 	}
@@ -6097,9 +6260,6 @@ func FetchScopeChips(indexDB, lang string, book, chapter int) map[string][]Study
 		}
 		rows.Close()
 		sort.Slice(chips, func(i, j int) bool { return chips[i].Label < chips[j].Label })
-		if len(chips) > 500 {
-			chips = chips[:500]
-		}
 		if chips == nil {
 			chips = []StudyChip{}
 		}

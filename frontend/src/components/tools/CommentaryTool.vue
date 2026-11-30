@@ -11,6 +11,7 @@
         dense
         outlined
         options-dense
+        class="bm-one-line"
         style="min-width: 180px; max-width: 340px"
         @filter="filterComm"
         @update:model-value="chooseModule"
@@ -158,10 +159,10 @@ function applyQuery(raw: string) {
   const text = raw.trim()
   const idx = text.indexOf(':::')
   if (idx > 0) {
-    const head = text.slice(0, idx).trim()
-    const codes = store.resources.commentaries || []
-    if (codes.includes(head)) {
-      selectedComm.value = head
+    const head = text.slice(0, idx).trim().toLowerCase()
+    const match = (store.resources.commentaries || []).find((code) => code.toLowerCase() === head)
+    if (match) {
+      selectedComm.value = match
       return text.slice(idx + 3).trim()
     }
   }

@@ -54,6 +54,42 @@ func TestExtractAllReferences(t *testing.T) {
 	}
 }
 
+func TestRepeatedBookRange(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ExtractExhaustiveReferences("Eph 4:32-Eph 5:2")
+	want := [][3]int{{49, 4, 32}, {49, 5, 1}, {49, 5, 2}}
+	if len(got) != len(want) {
+		t.Fatalf("eph = %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("eph[%d] = %v", i, got[i])
+		}
+	}
+	cross := p.ExtractExhaustiveReferences("2Chr 36:22-Ezra 1:3")
+	if len(cross) != 2 || cross[0] != [3]int{14, 36, 22} || cross[1] != [3]int{15, 1, 3} {
+		t.Fatalf("cross = %v", cross)
+	}
+	treasury := p.ExtractExhaustiveReferences("2Co 5:19-21; Joh 1:1-3")
+	wantTreasury := [][3]int{{47, 5, 19}, {47, 5, 20}, {47, 5, 21}, {43, 1, 1}, {43, 1, 2}, {43, 1, 3}}
+	if len(treasury) != len(wantTreasury) {
+		t.Fatalf("treasury = %v", treasury)
+	}
+	for i := range wantTreasury {
+		if treasury[i] != wantTreasury[i] {
+			t.Fatalf("treasury[%d] = %v", i, treasury[i])
+		}
+	}
+	baasha := p.ExtractExhaustiveReferences("1King16:5-6")
+	if len(baasha) != 2 || baasha[0] != [3]int{11, 16, 5} || baasha[1] != [3]int{11, 16, 6} {
+		t.Fatalf("baasha = %v", baasha)
+	}
+	feast := p.ExpandRefs(p.ExtractAllReferences(`<ref onclick="bcv(14,30,23,30,22)">2Ch 30:23-22</ref>`, true))
+	if len(feast) != 2 || feast[0] != [3]int{14, 30, 22} || feast[1] != [3]int{14, 30, 23} {
+		t.Fatalf("feast = %v", feast)
+	}
+}
+
 func TestUnderscoreVerseRefs(t *testing.T) {
 	p := NewVerseParser("eng")
 	refs := p.ExtractAllReferences("Psa_57:5; 2Ch_14:3-15", false)
@@ -148,6 +184,27 @@ func TestParseTextLinksOneChapterBooks(t *testing.T) {
 	}
 	if strings.Contains(p.ParseText(`John 3 ends the story.`), "bcv(") {
 		t.Fatal("John 3 is a chapter, not a one-chapter verse")
+	}
+}
+
+func TestParseTextLinksFullBookTitles(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`See Wisdom of Solomon 7:25, Psalms of Solomon 7:9, Prayer of Azariah 1:6, Prayer of Manasseh 1:7, Epistle of Jeremiah 1:61, Additions to Esther 4:42, and Song of Solomon 1:9.`)
+	for _, want := range []string{
+		`bcv(89,7,25)`,
+		`bcv(90,7,9)`,
+		`bcv(72,1,6)`,
+		`bcv(85,1,7)`,
+		`bcv(79,1,61)`,
+		`bcv(78,4,42)`,
+		`bcv(22,1,9)`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, `bcv(19,`) {
+		t.Fatalf("Psalms of Solomon opened Psalms: %s", got)
 	}
 }
 

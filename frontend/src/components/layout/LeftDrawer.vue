@@ -49,10 +49,10 @@
           v-for="(bm, idx) in (store.settings.bookmarks || []).slice(0, 10)"
           :key="idx"
           clickable
-          @click="store.openInArea1(bm.bible || store.currentBible, bm.b, bm.c, bm.v || 1)"
+          @click="store.openInArea1(bibleCode(bm.bible) || store.currentBible, bm.b, bm.c, bm.v || 1)"
         >
           <q-item-section avatar><q-icon name="bookmark" size="xs" /></q-item-section>
-          <q-item-section>{{ bm.label }}</q-item-section>
+          <q-item-section>{{ store.bookmarkLabel(bm) }}</q-item-section>
         </q-item>
       </q-list>
     </q-scroll-area>
@@ -62,7 +62,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useAppStore } from '../../stores/appStore'
-import { verseComparisonBibles } from '../../utils/bibleOptions'
+import { bibleCode, verseComparisonBibles } from '../../utils/bibleOptions'
 
 const store = useAppStore()
 const bibleTargetArea = ref<1 | 2>(1)

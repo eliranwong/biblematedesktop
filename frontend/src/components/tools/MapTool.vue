@@ -30,7 +30,9 @@
         dense
         outlined
         options-dense
+        virtual-scroll
         :label="store.t('From')"
+        class="bm-one-line"
         style="min-width: 180px"
         @filter="filterFrom"
       />
@@ -44,7 +46,9 @@
         dense
         outlined
         options-dense
+        virtual-scroll
         :label="store.t('To')"
+        class="bm-one-line"
         style="min-width: 180px"
         @filter="filterTo"
       />
@@ -103,7 +107,7 @@ function catalogOptions(needle: string, selected: string) {
   const q = needle.trim().toLowerCase()
   let rows = catalog.value
   if (q) rows = rows.filter((p) => p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q))
-  const opts = rows.slice(0, 50).map((p) => ({ label: p.name, value: p.id }))
+  const opts = rows.map((p) => ({ label: p.name, value: p.id }))
   if (selected && !opts.some((o) => o.value === selected)) {
     const place = catalog.value.find((p) => p.id === selected)
     if (place) opts.unshift({ label: place.name, value: place.id })
@@ -188,12 +192,13 @@ async function search(replace = false) {
         $q.notify({ message: `${added.length} ${store.t('locations found')}`, type: 'positive' })
       }
     }
-    if (/^BL\d/i.test(q) && found.length === 2) {
+    const parts = q.split(/[,;]/).map((part) => part.trim()).filter(Boolean)
+    if (/^BL\d/i.test(q) && parts.length === 2 && found.length === 2) {
       fromId.value = found[0].id
       toId.value = found[1].id
-    } else {
-      if (!fromId.value && places.value[0]) fromId.value = places.value[0].id
-      if (!toId.value && places.value[1]) toId.value = places.value[1].id
+    } else if (replace) {
+      fromId.value = ''
+      toId.value = ''
     }
     await nextTick()
     draw()

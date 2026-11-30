@@ -1672,20 +1672,21 @@ func revealTopicTags(s string) string {
 	return referenceWorkRe.ReplaceAllString(s, "")
 }
 
-var studyOutlineHrefRe = regexp.MustCompile(`href="#(fn-[^"]+)"`)
-var studyOutlineNameRe = regexp.MustCompile(`(?:id|name)="(fn-[^"]*)"`)
+var studyOutlineHrefRe = regexp.MustCompile(`href="#((?:fn|hd)-[^"]+)"`)
+var studyOutlineNameRe = regexp.MustCompile(`(?:id|name)="((?:fn|hd)-[^"]*)"`)
 var quotedOutlineAttrRe = regexp.MustCompile(`(href|name)="((?:#)?(?:fn|hd)-)"([^"]*)"([^"]*)"`)
 
 // repairStudyOutlineAnchors points an outline item at the heading it names.
 // A missing "the" still matches. A quotation mark that cut the address, or a
 // subtitle that was left off the heading, still opens that section when only
 // one heading fits. A title that differs by one letter, or only by a period,
-// opens that same heading.
+// opens that same heading. An item stored on the heading mark matches the
+// note with the same words when only one heading fits.
 func repairStudyOutlineAnchors(s string) string {
 	if strings.Contains(s, `fn-"`) || strings.Contains(s, `hd-"`) {
 		s = quotedOutlineAttrRe.ReplaceAllString(s, `$1="$2$3$4"`)
 	}
-	if !strings.Contains(s, `href="#fn-`) {
+	if !strings.Contains(s, `href="#fn-`) && !strings.Contains(s, `href="#hd-`) {
 		return s
 	}
 	names := studyOutlineNameRe.FindAllStringSubmatch(s, -1)
@@ -1694,13 +1695,17 @@ func repairStudyOutlineAnchors(s string) string {
 	}
 	exact := map[string]struct{}{}
 	byKey := map[string][]string{}
+	byStem := map[string][]string{}
 	var headings []string
 	seenHeading := map[string]struct{}{}
 	for _, name := range names {
 		value := name[1]
 		exact[value] = struct{}{}
 		key := outlineAnchorKey(value)
-		if len(key) < 4 {
+		if stem := outlineStem(key); len(stem) >= 4 {
+			byStem[stem] = append(byStem[stem], value)
+		}
+		if !strings.HasPrefix(value, "fn-") || len(key) < 4 {
 			continue
 		}
 		byKey[key] = append(byKey[key], value)
@@ -1727,6 +1732,12 @@ func repairStudyOutlineAnchors(s string) string {
 		if target, ok := oneOutlineName(byKey[key]); ok && len(key) >= 4 && target != value {
 			repl[value] = target
 			continue
+		}
+		if stem := outlineStem(key); len(stem) >= 4 {
+			if target, ok := oneOutlineName(byStem[stem]); ok && target != value {
+				repl[value] = target
+				continue
+			}
 		}
 		if len(key) >= 18 {
 			var near []string
@@ -1834,6 +1845,16 @@ func outlineKeyDistance(a, b string) int {
 		prev = cur
 	}
 	return prev[len(br)]
+}
+
+func outlineStem(key string) string {
+	if strings.HasPrefix(key, "fn ") {
+		return key[3:]
+	}
+	if strings.HasPrefix(key, "hd ") {
+		return key[3:]
+	}
+	return ""
 }
 
 func outlineAnchorKey(s string) string {
@@ -2264,6 +2285,8 @@ func ApplyStudyDark(s string) string {
 		`color='brown'`, `color='pink'`,
 		`color='navy'`, `color='lightskyblue'`,
 		`<table bgcolor="#BFBFBF"`, `<table bgcolor="#424242"`,
+		`<table bgcolor="#f0f0f0"`, `<table bgcolor="#212121"`,
+		`<table bgcolor="#F0F0F0"`, `<table bgcolor="#212121"`,
 		`<td bgcolor="#FFFFFF">`, `<td bgcolor="#212121">`,
 		`<tr bgcolor="#FFFFFF">`, `<tr bgcolor="#212121">`,
 		`<tr bgcolor="#DFDFDF">`, `<tr bgcolor="#303030">`,

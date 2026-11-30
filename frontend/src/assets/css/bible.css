@@ -863,3 +863,21 @@ body.body--dark .bm-person.is-f {
   color: #e879f9;
   border-color: #d946ef;
 }
+/* A filterable menu stays one line. The empty caret is 1px so it does not wrap under the value. */
+.bm-one-line.q-field .q-field__bottom {
+  display: none;
+}
+.bm-one-line.q-select .q-field__native {
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.bm-one-line.q-select .q-field__input {
+  min-width: 1px !important;
+  width: auto;
+  align-self: center;
+}
+.bm-one-line.q-select .q-chip {
+  flex: 0 0 auto;
+}

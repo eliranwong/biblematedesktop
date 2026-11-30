@@ -76,3 +76,28 @@ func TestCleanChipLabelDropsVerseOffset(t *testing.T) {
 		t.Fatalf("Chinese God chip = %q", god)
 	}
 }
+
+func TestBookIndexKeepsEveryEntry(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	index := home + "/biblemate/data/indexes2.sqlite"
+	if _, err := os.Stat(index); err != nil {
+		t.Skip("index database not installed")
+	}
+	chips := FetchScopeChips(index, "eng", 1, 0)
+	dicts := chips["dictionaries"]
+	if len(dicts) < 4000 {
+		t.Fatalf("Genesis dictionaries = %d", len(dicts))
+	}
+	found := false
+	for _, chip := range dicts {
+		if chip.ID == "EAS3862" && chip.Label == "Zaavan" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("Zaavan was dropped from the Genesis dictionary index")
+	}
+	if len(chips["topics"]) < 2000 || len(chips["encyclopedia"]) < 4000 {
+		t.Fatalf("topics=%d encyclopedia=%d", len(chips["topics"]), len(chips["encyclopedia"]))
+	}
+}

@@ -179,7 +179,8 @@ const cited = computed(() => {
   const refs: string[] = []
   const re = /emitEvent\('(cr|bcv)',\s*\[(\d+)\s*,\s*(\d+)\s*,\s*(\d+)|(?:^|[^\w])(cr|bcv)\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/g
   let match: RegExpExecArray | null
-  while ((match = re.exec(tskeHtml.value || ''))) {
+  const html = tskeHtml.value || ''
+  while ((match = re.exec(html))) {
     const kind = match[1] || match[5]
     let book = Number(match[2] || match[6])
     const chapter = Number(match[3] || match[7])
@@ -187,10 +188,13 @@ const cited = computed(() => {
     if (kind === 'cr') book = Number(store.crBooks[String(book)] || book)
     const name = store.bookName(book)
     if (book < 1 || chapter < 1 || verse < 1 || !name || name.startsWith('Book ')) continue
-    const key = `${book}.${chapter}.${verse}`
+    const after = html.slice(match.index + match[0].length)
+    const label = (after.match(/^[^<]*>\s*([^<]+)/)?.[1] || '').trim()
+    const ranged = /\d\s*[-–]\s*\d/.test(label)
+    const key = ranged ? label.toLowerCase() : `${book}.${chapter}.${verse}`
     if (seen.has(key)) continue
     seen.add(key)
-    refs.push(`${store.bookName(book, true)} ${chapter}:${verse}`)
+    refs.push(ranged ? label : `${store.bookName(book, true)} ${chapter}:${verse}`)
   }
   return refs
 })

@@ -44,9 +44,13 @@
         </q-btn>
         <q-btn flat dense round icon="more_vert" size="sm" :title="store.t(chapterHasNote ? 'Chapter (note saved)' : 'Chapter')" :color="chapterHasNote ? 'secondary' : undefined">
           <q-menu>
-            <q-list dense style="min-width: 200px">
+            <q-list dense style="min-width: 240px">
+              <q-item clickable v-close-popup @click="openBookAnalysis">
+                <q-item-section>{{ store.t('Book Analysis') }}</q-item-section>
+              </q-item>
+              <q-separator />
               <q-item clickable v-close-popup @click="copyChapter">
-                <q-item-section>{{ store.t('Copy chapter') }}</q-item-section>
+                <q-item-section>{{ store.t('Copy Chapter') }}</q-item-section>
               </q-item>
               <q-item clickable v-close-popup @click="bookmarkChapter">
                 <q-item-section>{{ chapterBookmarked ? store.t('Remove chapter bookmark') : store.t('Bookmark Chapter') }}</q-item-section>
@@ -54,29 +58,43 @@
               <q-item clickable v-close-popup @click="addChapterToNotepad">
                 <q-item-section>{{ store.t('Add to Notepad') }}</q-item-section>
               </q-item>
-              <q-item clickable v-close-popup @click="openChapterTool('Audio', 'Audio')">
+              <q-item clickable v-close-popup @click="openChapterTool('Audio', 'Bible Audio')">
                 <q-item-section>{{ store.t('Bible Audio') }}</q-item-section>
               </q-item>
-              <q-item clickable v-close-popup @click="openChapterTool('Podcast', 'Podcast')">
+              <q-item clickable v-close-popup @click="openChapterTool('Podcast', 'Bible Podcast')">
                 <q-item-section>{{ store.t('Bible Podcast') }}</q-item-section>
               </q-item>
               <q-item clickable v-close-popup @click="openChapterTool('CompareChapter', 'Chapter Comparison')">
                 <q-item-section>{{ store.t('Chapter Comparison') }}</q-item-section>
               </q-item>
-              <q-item clickable v-close-popup @click="openChapterTool('Summary', 'Summary')">
+              <q-item clickable v-close-popup @click="openChapterTool('Summary', 'Chapter Summary')">
                 <q-item-section>{{ store.t('Chapter Summary') }}</q-item-section>
               </q-item>
               <q-item clickable v-close-popup @click="openChapterMap">
                 <q-item-section>{{ store.t('Chapter Map') }}</q-item-section>
               </q-item>
-              <q-item clickable v-close-popup @click="openChapterTool('ChapterIndex', 'Chapter Indexes')">
-                <q-item-section>{{ store.t('Chapter Indexes') }}</q-item-section>
-              </q-item>
               <q-item clickable v-close-popup @click="openChapterStudy">
                 <q-item-section>{{ store.t('Chapter Study (Multi-Tool)') }}</q-item-section>
               </q-item>
+              <q-separator />
+              <q-item clickable v-close-popup @click="openChapterTool('BookIndex', 'Book Indexes')">
+                <q-item-section>{{ store.t('Book Indexes') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterTool('ChapterIndex', 'Chapter Indexes')">
+                <q-item-section>{{ store.t('Chapter Indexes') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterTool('Indexes', 'Verse Indexes')">
+                <q-item-section>{{ store.t('Verse Indexes') }}</q-item-section>
+              </q-item>
+              <q-separator />
+              <q-item clickable v-close-popup @click="openBookNote">
+                <q-item-section>{{ store.t('Book Note') }}</q-item-section>
+              </q-item>
               <q-item clickable v-close-popup @click="openChapterNote">
                 <q-item-section>{{ store.t('Chapter Note') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openVerseNote">
+                <q-item-section>{{ store.t('Verse Note') }}</q-item-section>
               </q-item>
               <q-separator />
               <q-item-label header>{{ store.t('Search selection') }}</q-item-label>
@@ -234,7 +252,10 @@ function onNavigate(p: { bible: string; b: number; c: number; v: number }) {
 }
 
 function onVerseSelect(v: number) {
-  props.tab.v = v
+  store.selectVerse(props.tab.id, v)
+  if (props.area === 1 || !store.syncScrollEnabled) return
+  const bible = store.activeTab1
+  if (bible && bible.b === props.tab.b && bible.c === props.tab.c) store.selectVerse(bible.id, v)
 }
 
 function paneChapter() {
@@ -284,7 +305,31 @@ function openParallelInArea2() {
 function chapterPlain() {
   const tmp = document.createElement('div')
   tmp.innerHTML = htmlContent.value
-  return tmp.innerText.trim()
+  tmp.querySelectorAll('.bm-note-mark').forEach((el) => el.remove())
+  const verses = Array.from(tmp.querySelectorAll('verse'))
+  const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}`
+  if (!verses.length) {
+    const text = (tmp.innerText || '').replace(/[ \t]+\n/g, '\n').trim()
+    return text ? `# ${ref}\n\n${text}` : `# ${ref}`
+  }
+  const lines: string[] = []
+  for (const verse of verses) {
+    const vid = verse.querySelector('vid')
+    const n = (vid?.textContent || '').trim()
+    let heading = ''
+    if (vid) {
+      const range = document.createRange()
+      range.setStart(verse, 0)
+      range.setEndBefore(vid)
+      heading = range.toString().replace(/\s+/g, ' ').trim()
+      vid.remove()
+    }
+    const body = (verse.textContent || '').replace(/\s+/g, ' ').trim()
+    if (heading) lines.push(heading)
+    if (n && body) lines.push(`[${n}] ${body}`)
+    else if (body) lines.push(body)
+  }
+  return `# ${ref}\n\n${lines.join('\n')}`
 }
 
 async function copyChapter() {
@@ -312,26 +357,24 @@ async function addChapterToNotepad() {
   store.openInArea2('Notepad', { label: store.t('Notepad') }, true)
 }
 
-function openChapterTool(title: string, label: string) {
+function openChapterTool(title: string, label: string, extra: Record<string, unknown> = {}) {
   store.openInArea2(title, {
     bible: props.tab.bible,
     b: props.tab.b,
     c: props.tab.c,
     v: props.tab.v,
-    label,
+    label: store.t(label),
+    ...extra,
   }, true)
 }
 
+function openBookAnalysis() {
+  openChapterTool('Analysis', 'Book Analysis', { query: '' })
+}
+
 function openChapterMap() {
-  const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}:1-180`
-  store.openInArea2('Maps', {
-    bible: props.tab.bible,
-    b: props.tab.b,
-    c: props.tab.c,
-    v: props.tab.v,
-    query: ref,
-    label: `${store.t('Chapter Map')} ${ref}`,
-  }, true)
+  const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}`
+  openChapterTool('Maps', 'Chapter Map', { query: `${ref}:1-180` })
 }
 
 function openStudy() {
@@ -361,6 +404,15 @@ function openChapterNote() {
     c: props.tab.c,
     v: 0,
     label: `${store.bookName(props.tab.b)} ${props.tab.c} ${store.t('Chapter Note')}`,
+  })
+}
+
+function openVerseNote() {
+  store.focusNotes({
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v || 1,
+    label: `${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v || 1} ${store.t('Verse Note')}`,
   })
 }
 

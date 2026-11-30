@@ -11,9 +11,10 @@
         <QuickSearch />
         <q-btn flat dense round icon="bookmarks" :title="store.t('Bookmarks & History')" @click="store.libraryDialogOpen = true" class="q-ml-xs" />
 
-        <q-btn flat dense icon="menu_book" :label="store.t('Bible 1')" @click="openBiblePicker(1)" class="q-mr-xs" />
-        <q-btn flat dense icon="vertical_split" :label="store.t('Bible 2')" @click="openBiblePicker(2)" class="q-mr-xs" />
-        <q-btn flat dense icon="compare" :label="store.t('Compare')" @click="store.openInArea2('CompareChapter', {}, false)" class="q-mr-xs" />
+        <q-btn flat dense round icon="menu_book" :title="store.t('Bible')" @click="openBiblePicker(1)" class="q-mr-xs" />
+        <q-btn flat dense round icon="vertical_split" :title="store.t('Parallel Bible')" @click="openBiblePicker(2)" class="q-mr-xs" />
+        <q-btn flat dense round icon="compare" :title="store.t('Chapter Comparison')" @click="store.openInArea2('CompareChapter', {}, false)" class="q-mr-xs" />
+        <q-btn flat dense round icon="dashboard" :title="store.t('Multi-Tool Workspace')" @click="store.openInArea2('MultiTool', {}, false)" class="q-mr-xs" />
         <q-btn
           flat
           dense
@@ -109,7 +110,18 @@
               </div>
               <q-tab-panels v-model="store.activeArea1Tab" animated class="col">
                 <q-tab-panel v-for="t in store.area1Tabs" :key="t.id" :name="t.id" class="q-pa-none full-height">
-                  <BibleReaderView :tab="t" :area="1" />
+                  <div v-if="t.title === 'PickBible'" class="column full-height no-wrap q-pa-md">
+                    <div class="text-subtitle1 q-mb-sm">{{ store.t('Please select a Bible from the menu.') }}</div>
+                    <q-list dense class="col scroll" style="max-width: 420px">
+                      <template v-for="opt in bibleTabOptions" :key="'pick1-' + (opt.value || opt.label) + (opt.header ? '-h' : '')">
+                        <q-item-label v-if="opt.header" header class="text-weight-bold text-primary">{{ store.t(opt.label) }}</q-item-label>
+                        <q-item v-else clickable @click="store.fillBiblePick(t.id, opt.value || '')">
+                          <q-item-section>{{ opt.label }}</q-item-section>
+                        </q-item>
+                      </template>
+                    </q-list>
+                  </div>
+                  <BibleReaderView v-else :tab="t" :area="1" />
                 </q-tab-panel>
               </q-tab-panels>
             </div>
@@ -162,7 +174,15 @@
               </div>
               <q-tab-panels v-model="store.activeArea2Tab" class="col">
                 <q-tab-panel v-for="t in store.area2Tabs" :key="t.id + ':' + t.title" :name="t.id" class="q-pa-none full-height">
-                  <BibleReaderView v-if="['Bible', 'ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(t.title)" :tab="t" :area="2" />
+                  <div v-if="t.title === 'PickTool'" class="column full-height no-wrap q-pa-md">
+                    <div class="text-subtitle1 q-mb-sm">{{ store.t('Please select a tool from the menu.') }}</div>
+                    <q-list dense class="col scroll" style="max-width: 420px">
+                      <q-item v-for="id in toolOptions" :key="'pick2-' + id" clickable @click="chooseTool(t.id, id)">
+                        <q-item-section>{{ store.t(toolLabel[id] || id) }}</q-item-section>
+                      </q-item>
+                    </q-list>
+                  </div>
+                  <BibleReaderView v-else-if="['Bible', 'ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(t.title)" :tab="t" :area="2" />
                   <CommentaryTool v-else-if="t.title === 'Commentary'" :tab="t" />
                   <MorphologyTool v-else-if="t.title === 'Morphology'" :tab="t" />
                   <CrossReferencesTool v-else-if="t.title === 'Xrefs' || t.title === 'Treasury'" :tab="t" />
@@ -408,6 +428,26 @@ function addArea2Bible(bible: string) {
     v: bcv.v,
     label: `${bible} ${store.bookName(bcv.b)} ${bcv.c}`,
   }, true, false)
+}
+
+function chooseTool(id: string, title: string) {
+  if (title === 'VerseComparison') {
+    const bcv = store.currentBCV
+    const versions = verseComparisonBibles({
+      bibles: store.resources.bibles || [],
+      mode: store.settings.verse_comparison_mode,
+      custom: store.settings.verse_comparison_bibles || [],
+      active: store.currentBible,
+      primary: store.settings.primary_bible,
+    })
+    const ref = `${store.bookName(bcv.b, true)} ${bcv.c}:${bcv.v}`
+    store.fillToolPick(id, 'Verses', {
+      query: versions.length ? `${versions.join(',')}:::${ref}` : ref,
+      label: store.t('Verse Comparison'),
+    })
+    return
+  }
+  store.fillToolPick(id, title, { label: store.t(toolLabel[title] || title) })
 }
 
 function addArea2Tab(title: string) {

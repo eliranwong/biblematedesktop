@@ -143,6 +143,7 @@ const searchTools = new Set(['Lexicons', 'Dictionaries', 'Encyclopedias', 'Topic
 const followsBible = new Set([
   'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'Summary', 'Indexes', 'Notes', 'Notepad',
   'Podcast', 'Audio', 'Analysis', 'Timelines', 'BookIndex', 'ChapterIndex', 'CompareChapter',
+  'VerseComparison',
 ])
 let paneSeq = 0
 
@@ -184,7 +185,7 @@ function createPane(tool: string, src?: Partial<Pane> & { b?: number; c?: number
       b,
       c,
       v,
-      query: comparison ? (src?.query || comparisonQuery(b, c, v)) : src?.query,
+      query: comparison ? (sync || !src?.query ? comparisonQuery(b, c, v) : src.query) : src?.query,
     },
   }
 }
@@ -236,6 +237,9 @@ function copyPassage(pane: Pane) {
   pane.view.b = props.tab.b
   pane.view.c = props.tab.c
   pane.view.v = props.tab.v
+  if (pane.tool === 'VerseComparison') {
+    pane.view.query = comparisonQuery(props.tab.b, props.tab.c, props.tab.v)
+  }
 }
 
 function syncFromBible() {

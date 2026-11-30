@@ -14,6 +14,7 @@
         dense
         outlined
         options-dense
+        class="bm-one-line"
         style="width: 120px"
         @filter="filterDays"
       />

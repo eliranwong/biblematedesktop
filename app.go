@@ -631,9 +631,9 @@ func (a *App) ListLexiconTopics(lexicon, prefix string, offset, limit int) []db.
 	return db.ListLexiconTopics(p, prefix, offset, limit)
 }
 
-func (a *App) SearchLexiconTopics(lexicon, query string) []db.LexiconHit {
+func (a *App) SearchLexiconTopics(lexicon, query string, offset, limit int) []db.LexiconHit {
 	p := a.cfg.GetLexiconPath(lexicon, a.cfg.IsCustomAuthorized())
-	return db.SearchLexiconTopics(p, query, 40)
+	return db.SearchLexiconTopics(p, query, offset, limit)
 }
 
 // CollectionSearch is a topic list. Similar is true when none of the titles matched
@@ -764,19 +764,19 @@ func (a *App) ListDictionaryTitles(offset, limit int) []db.StudyHit {
 	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", "dictionary.db"), "Dictionary", offset, limit)
 }
 
-func (a *App) SearchDictionaryTitles(query string) StudySearch {
-	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "dictionary.db"), "Dictionary", query, 40)
+func (a *App) SearchDictionaryTitles(query string, limit int) StudySearch {
+	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "dictionary.db"), "Dictionary", query, limit)
 }
 
 func (a *App) ListEncyclopediaTitles(table string, offset, limit int) []db.StudyHit {
 	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", "encyclopedia.db"), table, offset, limit)
 }
 
-func (a *App) SearchEncyclopediaTitles(table, query string) StudySearch {
-	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "encyclopedia.db"), table, query, 40)
+func (a *App) SearchEncyclopediaTitles(table, query string, limit int) StudySearch {
+	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "encyclopedia.db"), table, query, limit)
 }
 
-func (a *App) SearchEXLBTitles(kind, query string) StudySearch {
+func (a *App) SearchEXLBTitles(kind, query string, limit int) StudySearch {
 	kind = strings.ToLower(strings.TrimSpace(kind))
 	switch kind {
 	case "exlbt", "exlbp", "exlbl":
@@ -784,7 +784,7 @@ func (a *App) SearchEXLBTitles(kind, query string) StudySearch {
 		return StudySearch{Hits: []db.StudyHit{}}
 	}
 	path, table := db.EXLBVectorPath(a.cfg.DataDir, kind, a.cfg.GetSettings().UiLanguage)
-	return a.studyTitleOrSimilar(path, table, query, 40)
+	return a.studyTitleOrSimilar(path, table, query, limit)
 }
 
 func (a *App) ListEXLBTitles(kind string, offset, limit int) []db.StudyHit {
@@ -1219,7 +1219,7 @@ func (a *App) GetBookChapters(bookName string) []db.BookChapter {
 
 func (a *App) SearchBook(bookName, query string) []db.BookHit {
 	books := a.cfg.DiscoverBooks(a.cfg.IsCustomAuthorized())
-	return db.SearchBookChapters(books[bookName], query, 20)
+	return db.SearchBookChapters(books[bookName], query, 0)
 }
 
 func (a *App) GetBookContent(bookName string, rowID int) string {

@@ -1,6 +1,7 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+    <div class="column bm-compare-toolbar">
+      <div class="row items-center no-wrap q-gutter-xs q-px-xs q-pt-xs">
       <q-btn flat dense round icon="chevron_left" size="sm" :title="store.t('Prev Chapter')" @click="shiftChapter(-1)" />
       <q-select
         :model-value="tab.b"
@@ -12,10 +13,17 @@
         dense
         outlined
         options-dense
-        style="min-width: 120px"
+        class="col bm-one-line"
+        style="min-width: 96px; max-width: 240px"
         @filter="filterBooks"
         @update:model-value="goBook"
-      />
+      >
+        <template #option="scope">
+          <q-item v-bind="scope.itemProps">
+            <q-item-section>{{ bookListLabel(scope.opt.label, store.bookName(scope.opt.value, true)) }}</q-item-section>
+          </q-item>
+        </template>
+      </q-select>
       <q-select
         :model-value="tab.c"
         :options="chapterOptions"
@@ -26,6 +34,10 @@
         @update:model-value="goChapter"
       />
       <q-btn flat dense round icon="chevron_right" size="sm" :title="store.t('Next Chapter')" @click="shiftChapter(1)" />
+      <q-toggle v-model="verseByVerse" dense :label="store.t('Verse-by-Verse')" @update:model-value="onMode" />
+      <q-toggle v-if="verseByVerse" v-model="showDiff" dense :label="store.t('Diff')" @update:model-value="persist" />
+      </div>
+      <div class="row items-center no-wrap q-gutter-xs q-px-xs q-pb-xs">
       <q-select
         v-model="selectedBibles"
         :options="filteredBibles"
@@ -38,7 +50,7 @@
         dense
         outlined
         options-dense
-        style="min-width: 220px; max-width: 480px"
+        class="col bm-version-picks"
         @filter="filterBibles"
         @update:model-value="onBibles"
       >
@@ -46,12 +58,10 @@
           <q-chip removable dense :tabindex="scope.tabindex" @remove="scope.removeAtIndex(scope.index)">{{ optionCode(scope.opt) }}</q-chip>
         </template>
       </q-select>
-      <q-toggle v-model="verseByVerse" dense :label="store.t('Verse-by-Verse')" @update:model-value="onMode" />
-      <q-toggle v-if="verseByVerse" v-model="showDiff" dense :label="store.t('Diff')" @update:model-value="persist" />
-      <q-space />
       <q-btn flat dense no-caps icon="download" :label="store.t('Export Verses')" @click="exportAs('txt')" />
       <q-btn flat dense no-caps icon="description" label="DOCX" @click="exportAs('docx')" />
       <q-btn flat dense no-caps icon="table_chart" :label="store.t('Export Table')" @click="exportAs('xlsx')" />
+      </div>
     </div>
 
     <div class="col bm-compare-scroll">
@@ -99,7 +109,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { activeTranslation, chapterComparisonBibles, labeledBibleOptions, optionCode, originalBibleOrder } from '../../utils/bibleOptions'
+import { activeTranslation, bookListLabel, bookMatches, chapterComparisonBibles, labeledBibleOptions, optionCode, originalBibleOrder } from '../../utils/bibleOptions'
 import { wordDiff } from '../../utils/wordDiff'
 
 const props = defineProps<{ tab: TabItem }>()
@@ -246,8 +256,7 @@ const bookOptions = computed(() =>
 const filteredBooks = ref<{ label: string; value: number }[]>([])
 function filterBooks(val: string, update: (fn: () => void) => void) {
   update(() => {
-    const q = val.trim().toLowerCase()
-    filteredBooks.value = q ? bookOptions.value.filter((book) => book.label.toLowerCase().includes(q)) : bookOptions.value
+    filteredBooks.value = bookOptions.value.filter((book) => bookMatches(store.booksData.abbrev, book.value, val))
   })
 }
 watch(bookOptions, (books) => {
@@ -421,6 +430,49 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.bm-compare-toolbar {
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+}
+.bm-compare-toolbar .row {
+  overflow-x: auto;
+}
+.bm-version-picks {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bm-version-picks :deep(.q-field__bottom) {
+  display: none;
+}
+.bm-version-picks :deep(.q-field--auto-height .q-field__control),
+.bm-version-picks :deep(.q-field--auto-height .q-field__native),
+.bm-version-picks :deep(.q-field--dense .q-field__control),
+.bm-version-picks :deep(.q-field--dense .q-field__marginal) {
+  min-height: 32px;
+  height: 32px;
+  max-height: 32px;
+}
+.bm-version-picks :deep(.q-field__native) {
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.bm-version-picks :deep(.q-field__input) {
+  min-width: 1px !important;
+  width: 8px;
+  flex: 0 0 8px;
+}
+.bm-version-picks :deep(.q-field--focused .q-field__input) {
+  min-width: 36px !important;
+  width: 36px;
+  flex: 1 0 36px;
+}
+.bm-version-picks :deep(.q-chip) {
+  height: 20px;
+  font-size: 12px;
+  margin: 1px 2px;
+  flex: 0 0 auto;
+}
 .bm-compare-scroll {
   overflow: auto;
   min-height: 0;

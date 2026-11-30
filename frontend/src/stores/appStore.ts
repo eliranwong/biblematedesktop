@@ -89,6 +89,12 @@ function highestTabNumber(tabs: { id: string }[], prefix: string) {
 // Saved tabs can share an id after one is closed. Quasar then shows the first
 // pane with that id, so a new Agents tab can display whichever tool already
 // owned the id.
+function wantedTabCount(raw: unknown) {
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n <= 0) return 3
+  return Math.min(10, Math.max(1, Math.round(n)))
+}
+
 function assignUniqueTabIds(tabs: TabItem[], prefix: string) {
   const seen = new Set<string>()
   let n = highestTabNumber(tabs, prefix)
@@ -195,31 +201,37 @@ export const useAppStore = defineStore('app', {
 
       const savedTabs1 = settings.tabs_state?.area1 as TabItem[] | undefined
       const savedTabs2 = settings.tabs_state?.area2 as TabItem[] | undefined
+      const bibleCount = wantedTabCount(settings.default_number_of_tabs1)
+      const toolCount = wantedTabCount(settings.default_number_of_tabs2)
       if (savedTabs1 && savedTabs1.length > 0) {
         this.area1Tabs = savedTabs1
-        this.tabCounter1 = assignUniqueTabIds(this.area1Tabs, 'tab1_')
-        this.activeArea1Tab = this.area1Tabs[0].id
       } else {
         const pb = settings.primary_bible || 'NET'
-        this.area1Tabs = [
+        const starters: TabItem[] = [
           { id: 'tab1_1', label: `${pb} Gen 1`, title: 'Bible', bible: pb, b: 1, c: 1, v: 1 },
           { id: 'tab1_2', label: 'ORB Gen 1', title: 'ORB', bible: 'ORB', b: 1, c: 1, v: 1 },
           { id: 'tab1_3', label: 'OIB Gen 1', title: 'OIB', bible: 'OIB', b: 1, c: 1, v: 1 },
         ]
+        this.area1Tabs = starters.slice(0, bibleCount)
       }
+      this.tabCounter1 = assignUniqueTabIds(this.area1Tabs, 'tab1_')
+      this.activeArea1Tab = this.area1Tabs[0].id
       if (savedTabs2 && savedTabs2.length > 0) {
         const legacy = new Set(['Chat', 'Partner', 'Agent', 'Workspace'])
         this.area2Tabs = savedTabs2.map((t) => (legacy.has(t.title) ? { ...t, title: 'Agents', label: 'BibleMate Agents' } : t))
-        this.tabCounter2 = assignUniqueTabIds(this.area2Tabs, 'tab2_')
-        this.activeArea2Tab = this.area2Tabs[0].id
       } else {
-        this.area2Tabs = [
+        const starters: TabItem[] = [
           { id: 'tab2_1', label: 'Commentary', title: 'Commentary', b: 1, c: 1, v: 1 },
           { id: 'tab2_2', label: 'Agents', title: 'Agents', b: 1, c: 1, v: 1 },
           { id: 'tab2_3', label: 'Search', title: 'Verses', b: 1, c: 1, v: 1 },
         ]
+        this.area2Tabs = starters.slice(0, toolCount)
       }
+      this.tabCounter2 = assignUniqueTabIds(this.area2Tabs, 'tab2_')
+      this.activeArea2Tab = this.area2Tabs[0].id
+      const added = this.ensureDefaultTabs()
       this.ready = true
+      if (added) void this.saveSettings()
       this.updateTitle()
     },
 
@@ -341,6 +353,8 @@ export const useAppStore = defineStore('app', {
     },
 
     tabCaption(tab: TabItem): string {
+      if (tab.title === 'PickBible') return this.t('Bible Translation')
+      if (tab.title === 'PickTool') return this.t('Tool')
       if (['Bible', 'ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(tab.title) && tab.b > 0) {
         const version = tab.bible || tab.title
         return `${version} ${this.bookName(tab.b)} ${tab.c}`
@@ -590,6 +604,59 @@ export const useAppStore = defineStore('app', {
       )
     },
 
+    ensureDefaultTabs() {
+      const bibleCount = wantedTabCount(this.settings.default_number_of_tabs1)
+      const toolCount = wantedTabCount(this.settings.default_number_of_tabs2)
+      const before = this.area1Tabs.length + this.area2Tabs.length
+      while (this.area1Tabs.length < bibleCount) {
+        this.area1Tabs.push({ id: this.nextTabId(1), label: 'Bible', title: 'PickBible', b: 0, c: 0, v: 0 })
+      }
+      while (this.area2Tabs.length < toolCount) {
+        this.area2Tabs.push({ id: this.nextTabId(2), label: 'Tool', title: 'PickTool', b: 0, c: 0, v: 0 })
+      }
+      return this.area1Tabs.length + this.area2Tabs.length > before
+    },
+
+    fillBiblePick(id: string, bible: string) {
+      const idx = this.area1Tabs.findIndex((t) => t.id === id)
+      if (idx < 0 || !bible) return
+      const src = this.area1Tabs.find((t) => t.b > 0) || this.activeTab1
+      const b = src?.b || 1
+      const c = src?.c || 1
+      const v = src?.v || 1
+      const readers = ['ORB', 'OIB', 'OPB', 'ODB', 'OLB']
+      const title = readers.includes(bible) ? bible : 'Bible'
+      this.area1Tabs[idx] = {
+        id,
+        title,
+        bible,
+        b,
+        c,
+        v,
+        label: `${bible} ${this.bookName(b)} ${c}`,
+      }
+      this.activeArea1Tab = id
+      this.saveSettings()
+    },
+
+    fillToolPick(id: string, title: string, extra?: { query?: string; label?: string }) {
+      const idx = this.area2Tabs.findIndex((t) => t.id === id)
+      if (idx < 0 || !title) return
+      const src = this.activeTab1
+      this.area2Tabs[idx] = {
+        id,
+        title,
+        label: extra?.label || title,
+        bible: this.windowBible(),
+        b: src?.b || 1,
+        c: src?.c || 1,
+        v: src?.v || 1,
+        query: extra?.query,
+      }
+      this.activeArea2Tab = id
+      this.saveSettings()
+    },
+
     nextTabId(area: 1 | 2) {
       const tabs = area === 1 ? this.area1Tabs : this.area2Tabs
       const prefix = area === 1 ? 'tab1_' : 'tab2_'
@@ -667,13 +734,16 @@ export const useAppStore = defineStore('app', {
       // A caller that names a Bible, such as a word search or a comparison, keeps it.
       // Opening a tool from the menu uses the Bible showing in the Bible window.
       const bible = 'bible' in opts ? opts.bible : this.windowBible()
-      if (newTab || this.area2Tabs.length === 0) {
+      const reader = title === 'Bible' || title === 'ORB' || title === 'OIB' || title === 'OPB' || title === 'ODB' || title === 'OLB'
+      const emptyIdx = newTab && !reader ? this.area2Tabs.findIndex((t) => t.title === 'PickTool') : -1
+      if ((newTab || this.area2Tabs.length === 0) && emptyIdx < 0) {
         const id = this.nextTabId(2)
         this.area2Tabs.push({ id, label, title, b, c, v, bible, query: opts.query })
         this.activeArea2Tab = id
       } else {
-        const idx = this.area2Tabs.findIndex((t) => t.id === this.activeArea2Tab)
+        const idx = emptyIdx >= 0 ? emptyIdx : this.area2Tabs.findIndex((t) => t.id === this.activeArea2Tab)
         if (idx >= 0) {
+          this.activeArea2Tab = this.area2Tabs[idx].id
           this.area2Tabs[idx] = {
             ...this.area2Tabs[idx],
             label,
@@ -743,6 +813,13 @@ export const useAppStore = defineStore('app', {
       if (!color) delete this.settings.verse_highlights[key]
       else this.settings.verse_highlights[key] = color
       this.saveSettings()
+    },
+
+    bookmarkLabel(bm: { bible?: unknown; b?: number; c?: number; v?: number; chapter?: boolean; label?: string }) {
+      const code = bibleCode(bm?.bible)
+      if (!bm?.b || !bm?.c) return bm?.label || code
+      const ref = bm.chapter ? `${this.bookName(bm.b)} ${bm.c}` : `${this.bookName(bm.b)} ${bm.c}:${bm.v || 1}`
+      return code ? `${code} ${ref}` : ref
     },
 
     isBookmarked(b: number, c: number, v: number, bible?: string) {

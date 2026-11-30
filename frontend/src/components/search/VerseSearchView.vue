@@ -1,12 +1,13 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+    <div class="column bm-verse-toolbar">
+      <div class="row items-center no-wrap q-gutter-xs q-px-xs q-pt-xs">
       <q-input
         v-model="query"
         dense
         outlined
         :placeholder="store.t('Search for words or refs')"
-        class="col"
+        class="col bm-search-field"
         @keyup.enter="runSearch"
         @keyup.up="restoreLast"
       >
@@ -14,25 +15,6 @@
           <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
         </template>
       </q-input>
-      <q-select
-        v-model="selectedBibles"
-        :options="filteredBibles"
-        multiple
-        use-chips
-        emit-value
-        map-options
-        use-input
-        input-debounce="0"
-        dense
-        outlined
-        options-dense
-        style="min-width: 140px; max-width: 280px"
-        @filter="filterBibles"
-      >
-        <template #selected-item="scope">
-          <q-chip removable dense :tabindex="scope.tabindex" @remove="scope.removeAtIndex(scope.index)">{{ optionCode(scope.opt) }}</q-chip>
-        </template>
-      </q-select>
       <q-select
         v-model="searchMode"
         :options="[
@@ -46,7 +28,6 @@
         outlined
         style="width: 100px"
       />
-      <q-checkbox v-model="caseSensitive" dense :label="store.t('Case-sensitive')" />
       <q-btn color="primary" dense icon="search" :title="store.t('Search')" @click="runSearch" :loading="loading" />
       <q-btn flat dense round icon="download" size="sm" :title="store.t('Download')">
         <q-menu>
@@ -75,6 +56,29 @@
           </q-list>
         </q-menu>
       </q-btn>
+      </div>
+      <div class="row items-center no-wrap q-gutter-xs q-px-xs q-pb-xs">
+      <q-select
+        v-model="selectedBibles"
+        :options="filteredBibles"
+        multiple
+        use-chips
+        emit-value
+        map-options
+        use-input
+        input-debounce="0"
+        dense
+        outlined
+        options-dense
+        class="col bm-version-picks"
+        @filter="filterBibles"
+      >
+        <template #selected-item="scope">
+          <q-chip removable dense :tabindex="scope.tabindex" @remove="scope.removeAtIndex(scope.index)">{{ optionCode(scope.opt) }}</q-chip>
+        </template>
+      </q-select>
+      <q-checkbox v-model="caseSensitive" dense :label="store.t('Case-sensitive')" />
+      </div>
     </div>
 
     <div v-if="hasHits" class="row items-center q-px-sm q-py-xs q-gutter-xs">
@@ -108,10 +112,20 @@
         options-dense
         input-debounce="0"
         :label="store.t('Select Book')"
+        class="bm-one-line"
         style="min-width: 120px; max-width: 220px"
         @filter="filterBooks"
         @update:model-value="onBooksPicked"
-      />
+      >
+        <template #option="scope">
+          <q-item v-bind="scope.itemProps">
+            <q-item-section side>
+              <q-icon :name="scope.selected ? 'check_box' : 'check_box_outline_blank'" />
+            </q-item-section>
+            <q-item-section>{{ bookListLabel(scope.opt.label, store.bookName(scope.opt.value, true)) }}</q-item-section>
+          </q-item>
+        </template>
+      </q-select>
       <q-btn v-if="bookFilter" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
       <q-btn v-if="chartBars.length" flat dense round icon="image" :title="store.t('Export image')" @click="exportChart" />
       <q-toggle v-if="canDiff" v-model="diffMode" dense :label="store.t('Highlight Differences')" />
@@ -230,7 +244,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { labeledBibleOptions, optionCode, originalBibleOrder, readerTitle, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
+import { bookListLabel, bookMatches, labeledBibleOptions, optionCode, originalBibleOrder, readerTitle, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
 import { downloadBarChart } from '../../utils/chartImage'
 import { wordDiff } from '../../utils/wordDiff'
 
@@ -442,11 +456,52 @@ function highlightQuery(html: string, q: string) {
   } catch {
     return html
   }
-  return html.split(/(<[^>]+>)/).map((part) => {
-    if (part.startsWith('<')) return part
-    re.lastIndex = 0
-    return part.replace(re, (m) => `<mark class="bm-hit">${m}</mark>`)
-  }).join('')
+  const host = document.createElement('div')
+  host.innerHTML = html
+  const nodes: Text[] = []
+  const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT)
+  let current: Node | null
+  while ((current = walker.nextNode())) nodes.push(current as Text)
+  if (!nodes.length) return html
+  const full = nodes.map((node) => node.data).join('')
+  const ranges: { start: number; end: number }[] = []
+  re.lastIndex = 0
+  let found: RegExpExecArray | null
+  while ((found = re.exec(full))) {
+    if (!found[0]) {
+      re.lastIndex += 1
+      continue
+    }
+    const start = found.index
+    const end = start + found[0].length
+    const prev = ranges[ranges.length - 1]
+    if (prev && start <= prev.end) prev.end = Math.max(prev.end, end)
+    else ranges.push({ start, end })
+  }
+  if (!ranges.length) return html
+  for (let i = ranges.length - 1; i >= 0; i--) wrapTextRange(nodes, ranges[i].start, ranges[i].end)
+  return host.innerHTML
+}
+
+function wrapTextRange(nodes: Text[], start: number, end: number) {
+  let offset = 0
+  for (const node of nodes) {
+    const len = node.data.length
+    const nodeStart = offset
+    offset += len
+    const parent = node.parentNode
+    if (end <= nodeStart || start >= offset || !parent) continue
+    const localStart = Math.max(0, start - nodeStart)
+    const localEnd = Math.min(len, end - nodeStart)
+    let target = node
+    if (localStart > 0) target = target.splitText(localStart)
+    const cut = localEnd - localStart
+    if (cut < target.data.length) target.splitText(cut)
+    const mark = document.createElement('mark')
+    mark.className = 'bm-hit'
+    parent.insertBefore(mark, target)
+    mark.appendChild(target)
+  }
 }
 
 function displayHtml(row: VerseHit) {
@@ -511,9 +566,8 @@ bookChoices.value = allBookChoices()
 
 function filterBooks(val: string, update: (fn: () => void) => void) {
   update(() => {
-    const q = val.trim().toLowerCase()
     const all = allBookChoices()
-    bookChoices.value = q ? all.filter((opt) => opt.label.toLowerCase().includes(q)) : all
+    bookChoices.value = all.filter((opt) => bookMatches(store.booksData.abbrev, opt.value, val))
   })
 }
 
@@ -536,8 +590,8 @@ function scopeBooks() {
 
 function bookIdsByName() {
   const map = new Map<string, number>()
-  const lang = store.settings.ui_language || 'eng'
-  const tables = [store.booksData.abbrev[lang], store.booksData.abbrev.eng]
+  const abbrev = store.booksData.abbrev || {}
+  const tables = [abbrev.eng, abbrev.tc, abbrev.sc, abbrev[store.settings.ui_language || 'eng']]
   for (const table of tables) {
     if (!table) continue
     for (const [id, pair] of Object.entries(table)) {
@@ -549,6 +603,11 @@ function bookIdsByName() {
     }
   }
   return map
+}
+
+function installedBible(token: string) {
+  const want = token.toLowerCase()
+  return bibleOptions.value.find((code) => code.toLowerCase() === want) || ''
 }
 
 function applyIncomingQuery(raw: string) {
@@ -563,7 +622,6 @@ function applyIncomingQuery(raw: string) {
     return
   }
   const head = raw.slice(0, idx).split(',').map((s) => s.trim()).filter(Boolean)
-  const installed = new Set(bibleOptions.value)
   const names = bookIdsByName()
   const bibles: string[] = []
   const books: number[] = []
@@ -572,10 +630,11 @@ function applyIncomingQuery(raw: string) {
   let known = head.length > 0
   for (const token of head) {
     const key = token.toLowerCase()
+    const bible = installedBible(token)
     if (key === 'ot') ot = true
     else if (key === 'nt') nt = true
     else if (key === 'all') { ot = true; nt = true }
-    else if (installed.has(token)) bibles.push(token)
+    else if (bible) bibles.push(bible)
     else if (names.has(key)) books.push(names.get(key) as number)
     else known = false
   }
@@ -877,5 +936,52 @@ onMounted(() => {
   background: #f9a8d4;
   color: #1f2937;
   border-radius: 3px;
+}
+.bm-verse-toolbar {
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+}
+.bm-verse-toolbar .row {
+  overflow-x: auto;
+}
+.bm-search-field {
+  flex: 1 1 auto;
+  min-width: 180px;
+}
+.bm-version-picks {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bm-version-picks :deep(.q-field__bottom) {
+  display: none;
+}
+.bm-version-picks :deep(.q-field--auto-height .q-field__control),
+.bm-version-picks :deep(.q-field--auto-height .q-field__native),
+.bm-version-picks :deep(.q-field--dense .q-field__control),
+.bm-version-picks :deep(.q-field--dense .q-field__marginal) {
+  min-height: 32px;
+  height: 32px;
+  max-height: 32px;
+}
+.bm-version-picks :deep(.q-field__native) {
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.bm-version-picks :deep(.q-field__input) {
+  min-width: 1px !important;
+  width: 8px;
+  flex: 0 0 8px;
+}
+.bm-version-picks :deep(.q-field--focused .q-field__input) {
+  min-width: 36px !important;
+  width: 36px;
+  flex: 1 0 36px;
+}
+.bm-version-picks :deep(.q-chip) {
+  height: 20px;
+  font-size: 12px;
+  margin: 1px 2px;
+  flex: 0 0 auto;
 }
 </style>

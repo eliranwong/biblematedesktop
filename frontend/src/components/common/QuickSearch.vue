@@ -78,12 +78,24 @@ const toolTitles: Record<string, string> = {
 
 const catalog = computed(() => {
   const books: string[] = []
-  for (let i = 1; i <= 132; i++) {
-    const short = store.bookName(i)
-    const full = store.bookName(i, true)
-    if (!short || short.startsWith('Book ')) continue
-    books.push(short)
-    if (full && full !== short) books.push(full)
+  const seen = new Set<string>()
+  const add = (name: string) => {
+    const trimmed = name.trim()
+    const key = trimmed.toLowerCase()
+    if (!trimmed || trimmed.startsWith('Book ') || seen.has(key)) return
+    seen.add(key)
+    books.push(trimmed)
+  }
+  for (const names of Object.values(store.booksData.abbrev || {})) {
+    for (const pair of Object.values(names || {})) {
+      for (const name of pair || []) add(name)
+    }
+  }
+  if (!books.length) {
+    for (let i = 1; i <= 132; i++) {
+      add(store.bookName(i))
+      add(store.bookName(i, true))
+    }
   }
   return [
     ...(store.resources.bibles || []),
@@ -113,6 +125,11 @@ watch(suggestions, (items) => {
 
 function bookNumber(name: string) {
   const key = name.trim().toLowerCase()
+  for (const names of Object.values(store.booksData.abbrev || {})) {
+    for (const [id, pair] of Object.entries(names || {})) {
+      if ((pair || []).some((item) => item.trim().toLowerCase() === key)) return Number(id)
+    }
+  }
   for (let i = 1; i <= 132; i++) {
     if (store.bookName(i).toLowerCase() === key || store.bookName(i, true).toLowerCase() === key) return i
   }
@@ -123,14 +140,19 @@ async function findRefs(query: string) {
   return (await callGo<{ b: number; c: number; v: number }[]>('FindReferences', query)) || []
 }
 
+function canonicalBible(token: string) {
+  const want = token.trim().toLowerCase()
+  return (store.resources.bibles || []).find((code) => code.toLowerCase() === want) || ''
+}
+
 async function run() {
   const raw = text.value.trim()
   if (!raw) return
   menu.value = false
-  const bibles = new Set(store.resources.bibles || [])
-  if (bibles.has(raw)) {
+  const typedBible = canonicalBible(raw)
+  if (typedBible) {
     const here = store.currentBCV
-    store.openInArea1(raw, here.b, here.c, here.v)
+    store.openInArea1(typedBible, here.b, here.c, here.v)
     text.value = ''
     return
   }
@@ -143,8 +165,9 @@ async function run() {
       let version = store.settings.secondary_bible || 'KJV'
       let passage = rest
       const nested = rest.indexOf(':::')
-      if (nested > 0 && bibles.has(rest.slice(0, nested).trim())) {
-        version = rest.slice(0, nested).trim()
+      const nestedBible = nested > 0 ? canonicalBible(rest.slice(0, nested)) : ''
+      if (nestedBible) {
+        version = nestedBible
         passage = rest.slice(nested + 3).trim()
       }
       const refs = await findRefs(passage)
@@ -173,10 +196,11 @@ async function run() {
       text.value = ''
       return
     }
-    if (bibles.has(head)) {
+    const headBible = canonicalBible(head)
+    if (headBible) {
       const refs = await findRefs(rest)
       if (refs.length === 1) {
-        store.openInArea1(head, refs[0].b, refs[0].c, refs[0].v)
+        store.openInArea1(headBible, refs[0].b, refs[0].c, refs[0].v)
         text.value = ''
         return
       }

@@ -24,10 +24,6 @@
           <q-item-section avatar><q-icon name="headphones" /></q-item-section>
           <q-item-section>{{ store.t('Bible Audio') }}</q-item-section>
         </q-item>
-        <q-item clickable v-close-popup @click="openTool('Podcast')">
-          <q-item-section avatar><q-icon name="podcasts" /></q-item-section>
-          <q-item-section>{{ store.t('Bible Podcast') }}</q-item-section>
-        </q-item>
         <q-item clickable v-close-popup @click="openTool('Xrefs')">
           <q-item-section avatar><q-icon name="link" /></q-item-section>
           <q-item-section>{{ store.t('Cross-references') }}</q-item-section>
@@ -50,19 +46,11 @@
         </q-item>
         <q-item clickable v-close-popup @click="compareVerse">
           <q-item-section avatar><q-icon name="compare" /></q-item-section>
-          <q-item-section>{{ store.t('Compare Translations') }}</q-item-section>
+          <q-item-section>{{ store.t('Verse Comparison') }}</q-item-section>
         </q-item>
         <q-item clickable v-close-popup @click="openTool('Indexes')">
           <q-item-section avatar><q-icon name="list_alt" /></q-item-section>
           <q-item-section>{{ store.t('Verse Indexes') }}</q-item-section>
-        </q-item>
-        <q-item clickable v-close-popup @click="openTool('Summary')">
-          <q-item-section avatar><q-icon name="summarize" /></q-item-section>
-          <q-item-section>{{ store.t('Chapter Summary') }}</q-item-section>
-        </q-item>
-        <q-item clickable v-close-popup @click="openMap">
-          <q-item-section avatar><q-icon name="map" /></q-item-section>
-          <q-item-section>{{ store.t('Chapter Map') }}</q-item-section>
         </q-item>
         <q-item clickable v-close-popup @click="openTool('Notes')">
           <q-item-section avatar><q-icon name="edit_note" /></q-item-section>
@@ -194,12 +182,8 @@ function compareVerse() {
   store.openInArea2('Verses', passageOpts({
     bible: bibles[0] || sourceBible.value,
     query: bibles.length ? `${bibles.join(',')}:::${ref}` : ref,
-    label: `${store.t('Compare Translations')} ${ref}`,
+    label: `${store.t('Verse Comparison')} ${ref}`,
   }), true)
-}
-
-function openMap() {
-  store.openInArea2('Maps', passageOpts({ query: reference(), label: `${store.t('Chapter Map')} ${reference()}` }), true)
 }
 
 function quoteInAgents() {

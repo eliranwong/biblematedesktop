@@ -151,6 +151,11 @@ function queryFor(w: MorphWord) {
 }
 
 function searchIn(w: MorphWord, bible: string) {
+  const tags = codes(w)
+  if (!formId(w) || tags.every((_, i) => !isOn(w, i))) {
+    $q.notify({ message: store.t('Select morphology to search for first!'), type: 'warning' })
+    return
+  }
   const q = queryFor(w)
   store.openInArea2('Verses', { query: q, bible, label: formId(w) }, true)
 }

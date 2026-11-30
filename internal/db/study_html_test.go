@@ -300,6 +300,10 @@ func TestApplyStudyDarkInk(t *testing.T) {
 	if strings.Contains(strings.ToLower(clarke), "#ffffb4") || !strings.Contains(clarke, "background:#3a3414") {
 		t.Fatal("Clarke yellow chart cell stays bright")
 	}
+	cba := ApplyStudyDark(`<table bgcolor="#f0f0f0" border="1"><tr><td>God (or He) created</td></tr></table>`)
+	if strings.Contains(strings.ToLower(cba), "#f0f0f0") || !strings.Contains(cba, `bgcolor="#212121"`) || !strings.Contains(cba, "God (or He) created") {
+		t.Fatalf("companion table: %s", cba)
+	}
 }
 
 func TestCharacterDetailsPromptRemoved(t *testing.T) {
@@ -621,7 +625,7 @@ func TestInstalledLexiconImage(t *testing.T) {
 	if !strings.Contains(root, `emitEvent('lex', ['BDB:::אבה'])`) {
 		t.Fatal("BDB1 did not link its Hebrew cross-reference")
 	}
-	hits := SearchLexiconTopics(home+"/biblemate/data/lexicons/BDB.lexicon", "אבה", 5)
+	hits := SearchLexiconTopics(home+"/biblemate/data/lexicons/BDB.lexicon", "אבה", 0, 5)
 	found := false
 	for _, hit := range hits {
 		if hit.Topic == "BDB1" {
@@ -649,7 +653,7 @@ func TestInstalledLexiconImage(t *testing.T) {
 	if !strings.Contains(love, `emitEvent('lex', ['SECE:::25.43'])`) {
 		t.Fatal("SECE G26 did not link its Louw-Nida domain")
 	}
-	hits = SearchLexiconTopics(sece, "25.43", 10)
+	hits = SearchLexiconTopics(sece, "25.43", 0, 10)
 	found = false
 	for _, hit := range hits {
 		if hit.Topic == "G26" {
@@ -868,6 +872,26 @@ func TestStudyOutlineAnchorIgnoresAnArticle(t *testing.T) {
 	damascus := FetchDataEntry(enc, "ISB", "ISBE2504")
 	if !strings.Contains(damascus, `href="#fn-name"`) {
 		t.Fatal("Damascus outline still misses Name")
+	}
+	altar := PrepareStudyHTML(`<a href="#fn-the altar of josh 22">The Altar of Josh 22</a><a name="hd-the altar of josh 22">The Altar of Josh 22</a>`)
+	if !strings.Contains(altar, `href="#hd-the altar of josh 22"`) {
+		t.Fatalf("altar outline = %s", altar)
+	}
+	crossed := PrepareStudyHTML(`<a href="#fn-the inner garments">Inner</a><a name="hd-the outer garments">Outer</a>`)
+	if strings.Contains(crossed, `href="#hd-the outer garments"`) {
+		t.Fatalf("crossed garments = %s", crossed)
+	}
+	both := PrepareStudyHTML(`<a href="#fn-altar views">x</a><a name="hd-the altar views">a</a><a name="hd-altar views">b</a>`)
+	if strings.Contains(both, `href="#hd-`) {
+		t.Fatalf("two headings = %s", both)
+	}
+	josh := FetchDataEntry(enc, "ISB", "ISBE424")
+	if !strings.Contains(josh, `href="#hd-the altar of josh 22"`) || !strings.Contains(josh, `href="#hd-the altar of ahaz"`) {
+		t.Fatal("altar outline still misses its heading")
+	}
+	views := FetchDataEntry(enc, "ISB", "ISBE561")
+	if !strings.Contains(views, `href="#hd-mediaeval views"`) || !strings.Contains(views, `href="#fn-medieval views"`) {
+		t.Fatal("Mediaeval Views still misses its heading")
 	}
 }
 

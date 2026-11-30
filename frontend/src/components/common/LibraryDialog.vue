@@ -17,7 +17,7 @@
           <q-list v-if="bookmarks.length" dense separator>
             <q-item v-for="(bm, idx) in bookmarks" :key="idx" clickable @click="openBookmark(bm)">
               <q-item-section avatar><q-icon name="bookmark" color="primary" /></q-item-section>
-              <q-item-section>{{ bm.label }}</q-item-section>
+              <q-item-section>{{ store.bookmarkLabel(bm) }}</q-item-section>
               <q-item-section side>
                 <q-btn flat dense round icon="delete" color="negative" @click.stop="store.removeBookmark(idx)" />
               </q-item-section>

@@ -53,7 +53,7 @@ func loadBooks() {
 		// Add common English/Chinese abbreviations
 		extra := map[string]int{
 			"ge": 1, "gn": 1, "gen": 1, "ex": 2, "exo": 2, "le": 3, "lv": 3, "lev": 3, "nm": 4, "nu": 4, "dt": 5, "deu": 5,
-			"jos": 6, "jdg": 7, "jg": 7, "ru": 8, "rth": 8, "1sa": 9, "2sa": 10, "1ki": 11, "1kin": 11, "2ki": 12, "2kin": 12, "1ch": 13, "1 chr": 13, "2ch": 14, "2 chr": 14,
+			"jos": 6, "jdg": 7, "jg": 7, "ru": 8, "rth": 8, "1sa": 9, "2sa": 10, "1ki": 11, "1kin": 11, "1king": 11, "2ki": 12, "2kin": 12, "2king": 12, "1ch": 13, "1 chr": 13, "2ch": 14, "2 chr": 14,
 			"ezr": 15, "ne": 16, "est": 17, "jb": 18, "ps": 19, "psa": 19, "psal": 19, "psalm": 19, "pr": 20, "pro": 20,
 			"ec": 21, "ecc": 21, "eccles": 21, "sos": 22, "ss": 22, "son": 22, "cant": 22, "canticles": 22, "song solomon": 22, "song of solomon": 22, "is": 23, "isa": 23, "je": 24, "jer": 24, "la": 25,
 			"eze": 26, "ezk": 26, "da": 27, "dn": 27, "ho": 28, "jl": 29, "joe": 29, "am": 30, "amo": 30, "lamo": 25, "ob": 31, "oba": 31, "jnh": 32, "jon": 32,
@@ -325,7 +325,8 @@ func (p *VerseParser) ExtractAllReferences(input string, tagged bool) []VerseRef
 				}
 			}
 			m := refSegRe.FindStringSubmatch(sp)
-			if m == nil {
+			loc := refSegRe.FindStringSubmatchIndex(sp)
+			if m == nil || loc == nil {
 				continue
 			}
 			c1, _ := strconv.Atoi(m[1])
@@ -355,9 +356,46 @@ func (p *VerseParser) ExtractAllReferences(input string, tagged bool) []VerseRef
 			} else {
 				refs = append(refs, VerseRef{Book: bookNum, Chapter: c1, Verse: v1})
 			}
+			refs, lastChap = attachRepeatedBook(refs, bookNum, sp, loc[1], lastChap)
 		}
 	}
 	return refs
+}
+
+// attachRepeatedBook reads a range that names the book again, such as
+// "Eph 4:32-Eph 5:2". The same book becomes one range. A different book,
+// such as "2Chr 36:22-Ezra 1:3", keeps the second verse beside the first.
+func attachRepeatedBook(refs []VerseRef, bookNum int, sp string, matchEnd, lastChap int) ([]VerseRef, int) {
+	if matchEnd < 0 || matchEnd >= len(sp) || len(refs) == 0 {
+		return refs, lastChap
+	}
+	suffix := strings.TrimSpace(sp[matchEnd:])
+	if suffix == "" || suffix[0] != '-' {
+		return refs, lastChap
+	}
+	endBook, endRest := matchLeadingBook(strings.TrimLeft(suffix, "- \t"))
+	if endBook <= 0 {
+		return refs, lastChap
+	}
+	end := refSegRe.FindStringSubmatch(strings.TrimSpace(endRest))
+	if end == nil || end[2] == "" {
+		return refs, lastChap
+	}
+	c2, _ := strconv.Atoi(end[1])
+	v2, _ := strconv.Atoi(end[2])
+	if c2 <= 0 || !realVerse(endBook, c2, v2) {
+		return refs, lastChap
+	}
+	last := &refs[len(refs)-1]
+	if endBook == bookNum && last.Book == bookNum && !last.IsRange() {
+		last.EndChapter = c2
+		last.EndVerse = v2
+		return refs, c2
+	}
+	if endBook != bookNum {
+		refs = append(refs, VerseRef{Book: endBook, Chapter: c2, Verse: v2})
+	}
+	return refs, lastChap
 }
 
 // verseContinuation is a bare chapter or verse after a book, such as "21:5"
@@ -552,20 +590,27 @@ func (p *VerseParser) ExpandRefs(refs []VerseRef) [][3]int {
 		if cEnd == 0 {
 			cEnd = r.Chapter
 		}
-		for c := r.Chapter; c <= cEnd; c++ {
+		startC, startV := r.Chapter, r.Verse
+		endV := r.EndVerse
+		// A stored range such as 2Ch 30:23-22 names the verses in reverse order.
+		if endV > 0 && startV > 0 && (cEnd < startC || (cEnd == startC && endV < startV)) {
+			startC, cEnd = cEnd, startC
+			startV, endV = endV, startV
+		}
+		for c := startC; c <= cEnd; c++ {
 			vStart := 1
-			if c == r.Chapter {
-				vStart = r.Verse
+			if c == startC {
+				vStart = startV
 			}
 			vEnd := GetVersesCount(r.Book, c)
 			if vEnd == 0 {
-				vEnd = r.EndVerse
+				vEnd = endV
 			}
-			if c == cEnd && r.EndVerse > 0 && r.EndVerse < vEnd {
-				vEnd = r.EndVerse
+			if c == cEnd && endV > 0 && endV < vEnd {
+				vEnd = endV
 			}
-			if c == r.Chapter && c == cEnd && r.EndVerse > 0 {
-				vEnd = r.EndVerse
+			if c == startC && c == cEnd && endV > 0 {
+				vEnd = endV
 			}
 			for v := vStart; v <= vEnd; v++ {
 				add(r.Book, c, v)
@@ -579,7 +624,16 @@ func (p *VerseParser) ExtractExhaustiveReferences(input string) [][3]int {
 	return p.ExpandRefs(p.ExtractAllReferences(input, false))
 }
 
-var plainRefRe = regexp.MustCompile(`(?i)\b(?:also)?((?:song\s+(?:of\s+)?(?:solomon|songs)|(?:[1-4]\s*|(?:III|II|IV|I)\s+)?[A-Za-z]+))(?:\s+|_)(\d+):(\d+)(?:\s*[-–]\s*(\d+)(?::(\d+))?)?`)
+var plainRefRe = regexp.MustCompile(`(?i)\b(?:also)?((?:` +
+	`wisdom\s+of\s+solomon|` +
+	`psalms\s+of\s+solomon|` +
+	`prayer\s+of\s+(?:azariah|manasseh)|` +
+	`epistle\s+of\s+jeremiah|` +
+	`additions\s+to\s+(?:esther|daniel)|` +
+	`bel\s+and\s+the\s+dragon|` +
+	`song\s+(?:of\s+)?(?:solomon|songs)|` +
+	`(?:[1-4]\s*|(?:III|II|IV|I)\s+)?[A-Za-z]+` +
+	`))(?:\s+|_)(\d+):(\d+)(?:\s*[-–]\s*(\d+)(?::(\d+))?)?`)
 
 // ParseText tags plain-text verse references into clickable <ref onclick="bcv(b,c,v)"> links.
 // Matches already inside a tag or an existing reference are left alone.

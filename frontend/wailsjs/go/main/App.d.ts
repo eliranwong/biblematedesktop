@@ -227,17 +227,17 @@ export function SearchBook(arg1:string,arg2:string):Promise<Array<db.BookHit>>;
 
 export function SearchDictionary(arg1:string):Promise<Array<string>>;
 
-export function SearchDictionaryTitles(arg1:string):Promise<main.StudySearch>;
+export function SearchDictionaryTitles(arg1:string,arg2:number):Promise<main.StudySearch>;
 
 export function SearchEXLB(arg1:string,arg2:string):Promise<Array<string>>;
 
-export function SearchEXLBTitles(arg1:string,arg2:string):Promise<main.StudySearch>;
+export function SearchEXLBTitles(arg1:string,arg2:string,arg3:number):Promise<main.StudySearch>;
 
 export function SearchEncyclopedia(arg1:string,arg2:string):Promise<Array<string>>;
 
-export function SearchEncyclopediaTitles(arg1:string,arg2:string):Promise<main.StudySearch>;
+export function SearchEncyclopediaTitles(arg1:string,arg2:string,arg3:number):Promise<main.StudySearch>;
 
-export function SearchLexiconTopics(arg1:string,arg2:string):Promise<Array<db.LexiconHit>>;
+export function SearchLexiconTopics(arg1:string,arg2:string,arg3:number,arg4:number):Promise<Array<db.LexiconHit>>;
 
 export function SearchMapLocations(arg1:string):Promise<Array<main.MapPlace>>;
 

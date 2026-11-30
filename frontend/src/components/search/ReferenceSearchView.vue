@@ -14,6 +14,7 @@
         dense
         outlined
         options-dense
+        class="bm-one-line"
         style="min-width: 180px; max-width: 360px"
         @filter="filterEncs"
         @update:model-value="chooseEncyclopedia"
@@ -65,6 +66,7 @@
     <div v-else class="row col no-wrap" style="min-height: 0">
       <div v-show="showEntries" class="column" style="width: 280px; min-width: 200px; min-height: 0; border-right: 1px solid rgba(128,128,128,0.25)">
         <q-scroll-area class="col">
+          <div v-if="query.trim() && items.length" class="text-caption text-grey q-px-sm q-pt-xs">{{ items.length }} {{ store.t('results') }}</div>
           <q-list dense separator>
             <q-item
               v-for="item in items"
@@ -229,7 +231,22 @@ const verseQuery = computed(() => {
 })
 
 function installedLexicon(name: string) {
-  return (store.resources.lexicons || []).includes(name) ? name : ''
+  const want = name.trim().toLowerCase()
+  return (store.resources.lexicons || []).find((code) => code.toLowerCase() === want) || ''
+}
+
+function strongLexicon(q: string) {
+  const id = q.trim()
+  const upper = id.toUpperCase()
+  if (/^E\d/.test(upper)) return installedLexicon('Morphology')
+  if (upper.startsWith('BDBE')) return installedLexicon('BDBE')
+  if (upper.startsWith('BDB')) return installedLexicon('BDB')
+  for (const prefix of ['BDAG', 'HALOT', 'CHALOT', 'LSJ']) {
+    if (upper.startsWith(prefix)) return installedLexicon(prefix)
+  }
+  if (/^H\d/.test(upper)) return installedLexicon(store.settings.hebrew_lexicon || 'TBESH')
+  if (/^G\d/.test(upper)) return installedLexicon(store.settings.greek_lexicon || 'TBESG')
+  return ''
 }
 
 function initialLexicon() {
@@ -247,28 +264,16 @@ function rememberLexicon(name: string) {
 
 // Opening a Strong's number from the Bible uses the lexicon chosen in Settings.
 function openingLexicon(q: string) {
-  if (q.startsWith('E')) return installedLexicon('Morphology')
-  if (q.startsWith('BDB') && !q.startsWith('BDBE')) return installedLexicon('BDB')
-  for (const prefix of ['BDBE', 'BDAG', 'HALOT', 'CHALOT', 'LSJ']) {
-    if (q.startsWith(prefix)) return installedLexicon(prefix)
-  }
-  if (q.startsWith('H')) return installedLexicon(store.settings.hebrew_lexicon || 'Morphology')
-  if (q.startsWith('G')) return installedLexicon(store.settings.greek_lexicon || 'Morphology')
-  return ''
+  return strongLexicon(q)
 }
 
-// A search after that stays on the lexicon the user picked, except for the same
-// id rules the web app uses when you press Enter.
+// Pressing Enter follows the same id rules, including a lower-case number.
 function enterLexicon(q: string, current: string) {
   const morph = new Set(['Morphology', 'ConcordanceMorphology', 'ConcordanceBook'])
-  if (q.startsWith('E') && !morph.has(current)) return installedLexicon('Morphology')
-  if (q.startsWith('G') && current === 'BDB') return installedLexicon(store.settings.greek_lexicon || 'Morphology')
-  if (q.startsWith('BDB') && !q.startsWith('BDBE')) return installedLexicon('BDB')
-  for (const prefix of ['BDBE', 'BDAG', 'HALOT', 'CHALOT', 'LSJ']) {
-    if (q.startsWith(prefix)) return installedLexicon(prefix)
-  }
-  if (q.startsWith('H') && morph.has(current)) return installedLexicon('BDB')
-  return ''
+  const next = strongLexicon(q)
+  if (!next || next === current) return ''
+  if (next === 'Morphology' && morph.has(current)) return ''
+  return next
 }
 
 const canExport = computed(() => (props.tab.title === 'Names' ? items.value.length > 0 : !!detailHtml.value.trim()))
@@ -343,7 +348,10 @@ function appendHits(list: { key: string; label: string; extra?: string }[]) {
 async function moreEntries() {
   const offset = items.value.length
   if (props.tab.title === 'Lexicons') {
-    const list = (await callGo<{ topic: string; label: string }[]>('ListLexiconTopics', selectedLex.value, '', offset, lexiconPage)) || []
+    const term = query.value.trim()
+    const list = term
+      ? (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, term, offset, lexiconPage)) || []
+      : (await callGo<{ topic: string; label: string }[]>('ListLexiconTopics', selectedLex.value, '', offset, lexiconPage)) || []
     appendHits(list.map((x) => ({ key: x.topic, label: x.label || x.topic })))
     browseMore.value = list.length === lexiconPage
     return
@@ -388,7 +396,8 @@ async function searchLexicon(mode: 'open' | 'enter' | 'browse') {
   let q = query.value.trim()
   if (mode !== 'browse' && q.includes(':::')) {
     const [lx, tp] = q.split(':::')
-    if (lx) selectedLex.value = lx
+    const named = lx ? installedLexicon(lx) : ''
+    if (named) selectedLex.value = named
     query.value = tp || ''
     q = query.value.trim()
   } else if (mode === 'open' && q) {
@@ -405,8 +414,9 @@ async function searchLexicon(mode: 'open' | 'enter' | 'browse') {
     browseMore.value = list.length === lexiconPage
     return
   }
-  const list = (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, query.value)) || []
+  const list = (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, query.value, 0, lexiconPage)) || []
   items.value = list.map((x) => ({ key: x.topic, label: x.label || x.topic }))
+  browseMore.value = list.length === lexiconPage
   if (list.length > 0) await selectItem(items.value[0])
 }
 
@@ -422,21 +432,21 @@ async function loadSuggestions(raw: string) {
   }
   let rows: SuggestItem[] = []
   if (props.tab.title === 'Lexicons') {
-    const list = (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, term)) || []
+    const list = (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, term, 0, 12)) || []
     rows = list.slice(0, 12).map((x) => ({ key: x.topic, label: x.label || x.topic }))
   } else if (props.tab.title === 'Dictionaries') {
-    const found = (await callGo<StudySearch>('SearchDictionaryTitles', term)) || {}
+    const found = (await callGo<StudySearch>('SearchDictionaryTitles', term, 12)) || {}
     if (!found.similar) {
       rows = (found.hits || []).slice(0, 12).map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
     }
   } else if (props.tab.title === 'Encyclopedias') {
-    const found = (await callGo<StudySearch>('SearchEncyclopediaTitles', selectedEnc.value, term)) || {}
+    const found = (await callGo<StudySearch>('SearchEncyclopediaTitles', selectedEnc.value, term, 12)) || {}
     if (!found.similar) {
       rows = (found.hits || []).slice(0, 12).map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
     }
   } else {
     const tbl = props.tab.title === 'Topics' ? 'exlbt' : props.tab.title === 'Characters' ? 'exlbp' : 'exlbl'
-    const found = (await callGo<StudySearch>('SearchEXLBTitles', tbl, term)) || {}
+    const found = (await callGo<StudySearch>('SearchEXLBTitles', tbl, term, 12)) || {}
     if (!found.similar) {
       rows = (found.hits || []).slice(0, 12).map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path, extra: tbl }))
     }
@@ -517,7 +527,7 @@ async function search() {
         activeKey.value = term
         break
       }
-      const found = (await callGo<StudySearch>('SearchDictionaryTitles', term)) || {}
+      const found = (await callGo<StudySearch>('SearchDictionaryTitles', term, 0)) || {}
       const hits = found.hits || []
       items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
       noteSimilar(!!found.similar && hits.length > 0)
@@ -551,7 +561,7 @@ async function search() {
         activeKey.value = term
         break
       }
-      const found = (await callGo<StudySearch>('SearchEncyclopediaTitles', table, term)) || {}
+      const found = (await callGo<StudySearch>('SearchEncyclopediaTitles', table, term, 0)) || {}
       const hits = found.hits || []
       items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
       noteSimilar(!!found.similar && hits.length > 0)
@@ -570,7 +580,7 @@ async function search() {
         break
       }
       const direct = q ? await callGo<string>('GetEXLBEntry', tbl, q) : ''
-      const found = q ? (await callGo<StudySearch>('SearchEXLBTitles', tbl, q)) || {} : {}
+      const found = q ? (await callGo<StudySearch>('SearchEXLBTitles', tbl, q, 0)) || {} : {}
       const hits = found.hits || []
       items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path, extra: tbl }))
       if (direct) {
