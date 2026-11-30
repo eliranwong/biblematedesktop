@@ -3,11 +3,11 @@
 import {update} from '../models';
 import {main} from '../models';
 import {notes} from '../models';
+import {config} from '../models';
 import {ai} from '../models';
 import {db} from '../models';
 import {parser} from '../models';
 import {staticdata} from '../models';
-import {config} from '../models';
 import {mcp_tools} from '../models';
 import {i18n} from '../models';
 import {install} from '../models';
@@ -30,6 +30,8 @@ export function CommentaryPassages(arg1:string):Promise<Array<Record<string, num
 export function CompareVerse(arg1:Array<string>,arg2:number,arg3:number,arg4:number):Promise<Array<main.VerseCompareRow>>;
 
 export function ConnectGoogleDrive():Promise<notes.SyncStatus>;
+
+export function DefaultSettings():Promise<config.UserSettings>;
 
 export function EncodeQR(arg1:string):Promise<string>;
 

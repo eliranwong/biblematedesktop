@@ -38,6 +38,10 @@ export function ConnectGoogleDrive() {
   return window['go']['main']['App']['ConnectGoogleDrive']();
 }
 
+export function DefaultSettings() {
+  return window['go']['main']['App']['DefaultSettings']();
+}
+
 export function EncodeQR(arg1) {
   return window['go']['main']['App']['EncodeQR'](arg1);
 }

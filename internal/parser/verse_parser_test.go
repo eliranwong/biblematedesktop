@@ -170,6 +170,27 @@ func TestParseTextLinksRomanBookNumbers(t *testing.T) {
 	}
 }
 
+func TestParseTextLinksVulgateKings(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`4 Kings 2:7. 3 Kings 8:11. III Kings 17:1-6. IV Kings 9:32.`)
+	for _, want := range []string{`bcv(12,2,7)`, `bcv(11,8,11)`, `bcv(11,17,1)`, `bcv(12,9,32)`} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if !strings.Contains(got, `>4 Kings 2:7</ref>`) || !strings.Contains(got, `>III Kings 17:1-6</ref>`) {
+		t.Fatalf("labels changed: %s", got)
+	}
+	one := p.ParseText(`I Kings 1:52 and 1 Kings 8:11 and 2 Kings 2:7.`)
+	if !strings.Contains(one, `bcv(11,1,52)`) || !strings.Contains(one, `bcv(11,8,11)`) || !strings.Contains(one, `bcv(12,2,7)`) {
+		t.Fatalf("modern Kings changed: %s", one)
+	}
+	plain := p.ParseText(`lifted up his head out of prison (3 Kings 25:27-30).`)
+	if strings.Contains(plain, "bcv(") {
+		t.Fatalf("3 Kings 25 should stay plain: %s", plain)
+	}
+}
+
 func TestParseTextLinksOneChapterBooks(t *testing.T) {
 	p := NewVerseParser("eng")
 	got := p.ParseText(`See Jude 14, Philemon 24, 2 John 7, and Obadiah 17.`)

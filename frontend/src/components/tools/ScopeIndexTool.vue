@@ -37,18 +37,30 @@
       <q-btn flat dense no-caps icon="edit_note" :label="store.t('Notes')" @click="openBookTool('Notes', { c: 0, v: 0 })" />
     </div>
     <q-scroll-area class="col q-pa-sm">
-      <q-card v-if="pins.length" flat bordered class="q-mb-sm">
-        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">
-          {{ store.t(isChapter ? 'Chapter Map' : 'Book Map') }} ({{ pins.length }})
-        </q-card-section>
+      <q-expansion-item
+        v-if="pins.length"
+        v-model="mapOpen"
+        icon="map"
+        :label="`${store.t(isChapter ? 'Chapter Map' : 'Book Map')} (${pins.length})`"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+      >
         <div ref="mapEl" class="bm-leaflet" style="height: 320px" />
         <div class="text-caption text-grey q-pa-xs">{{ store.t('Click a place to open its article.') }}</div>
-      </q-card>
-      <q-card v-for="group in visibleGroups" :key="group.key" flat bordered class="q-mb-sm">
-        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">
-          {{ store.t(group.label) }} ({{ group.shown }}<template v-if="group.shown !== group.total"> / {{ group.total }}</template>)
-        </q-card-section>
-        <q-card-section>
+      </q-expansion-item>
+      <q-expansion-item
+        v-for="group in visibleGroups"
+        :key="group.key"
+        :model-value="!!sectionOpen[group.key]"
+        :icon="group.icon"
+        :label="groupHeading(group)"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen[group.key] = $event"
+      >
+        <div class="q-pa-sm">
           <div v-for="section in group.sections" :key="section.title || group.key" class="q-mb-xs">
             <div v-if="section.title" class="text-caption text-weight-bold text-secondary">{{ section.title }}</div>
             <q-chip
@@ -64,16 +76,16 @@
             </q-chip>
           </div>
           <div v-if="group.chips.length === 0" class="text-grey">{{ store.t('No entries found for this category.') }}</div>
-        </q-card-section>
-      </q-card>
+        </div>
+      </q-expansion-item>
 
       <q-expansion-item
         v-if="peopleGraph.people.length"
         icon="hub"
         :label="`${store.t('People Relationship Graph')} (${peopleGraph.people.length})`"
-        header-class="text-weight-bold text-secondary"
-        class="q-mb-sm rounded-borders"
-        style="border: 1px solid rgba(128,128,128,0.35)"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
       >
         <RelationGraph :nodes="peopleGraph.people" :links="peopleLinks" @select="openPersonId" />
         <div class="q-pa-sm">
@@ -105,22 +117,46 @@
         </div>
       </q-expansion-item>
 
-      <q-card v-if="isChapter && chapterCollections.promises.length" flat bordered class="q-mb-sm">
-        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">{{ store.t('Promises') }} ({{ chapterCollections.promises.length }})</q-card-section>
-        <q-card-section>
+      <q-expansion-item
+        v-if="isChapter && chapterCollections.promises.length"
+        :model-value="!!sectionOpen.promises"
+        icon="verified"
+        :label="`${store.t('Promises')} (${chapterCollections.promises.length})`"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen.promises = $event"
+      >
+        <div class="q-pa-sm">
           <q-chip v-for="item in chapterCollections.promises" :key="'p' + item.key" clickable outline color="primary" icon="verified" @click="openCollection('Promises', item)">{{ item.topic }}</q-chip>
-        </q-card-section>
-      </q-card>
-      <q-card v-if="isChapter && chapterCollections.parallels.length" flat bordered class="q-mb-sm">
-        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">{{ store.t('Parallels') }} ({{ chapterCollections.parallels.length }})</q-card-section>
-        <q-card-section>
+        </div>
+      </q-expansion-item>
+      <q-expansion-item
+        v-if="isChapter && chapterCollections.parallels.length"
+        :model-value="!!sectionOpen.parallels"
+        icon="compare_arrows"
+        :label="`${store.t('Parallels')} (${chapterCollections.parallels.length})`"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen.parallels = $event"
+      >
+        <div class="q-pa-sm">
           <q-chip v-for="item in chapterCollections.parallels" :key="'a' + item.key" clickable outline color="primary" icon="compare_arrows" @click="openCollection('Parallels', item)">{{ item.topic }}</q-chip>
-        </q-card-section>
-      </q-card>
+        </div>
+      </q-expansion-item>
 
-      <q-card v-if="vocab.top.length || vocab.rare.length" flat bordered class="q-mb-sm">
-        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">{{ store.t(isChapter ? 'Chapter Vocabulary & Rare Words' : 'Book Vocabulary & Rare Words') }}</q-card-section>
-        <q-card-section>
+      <q-expansion-item
+        v-if="vocab.top.length || vocab.rare.length"
+        :model-value="!!sectionOpen.vocab"
+        icon="analytics"
+        :label="store.t(isChapter ? 'Chapter Vocabulary & Rare Words' : 'Book Vocabulary & Rare Words')"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen.vocab = $event"
+      >
+        <div class="q-pa-sm">
           <div class="text-caption text-weight-bold q-mb-xs">{{ store.t(isChapter ? 'Top Chapter Lemmas' : 'Top Book Lemmas') }}</div>
           <q-chip
             v-for="word in vocab.top"
@@ -142,16 +178,21 @@
           >
             {{ word.lexeme || word.entry }} [{{ rarity(word.rare_count) }}]<template v-if="word.gloss"> — {{ word.gloss }}</template>
           </q-chip>
-        </q-card-section>
-      </q-card>
+        </div>
+      </q-expansion-item>
 
-      <q-card v-if="vocab.version" flat bordered class="q-mb-sm">
-        <q-card-section class="q-py-xs text-weight-bold bg-primary text-white row items-center">
-          <span>{{ store.t(isChapter ? 'Chapter Translation Vocabulary' : 'Book Translation Vocabulary') }}</span>
-          <q-space />
-          <q-toggle v-model="hideCommon" dense color="white" :label="store.t('Hide common words')" />
-        </q-card-section>
-        <q-card-section>
+      <q-expansion-item
+        v-if="vocab.version"
+        :model-value="!!sectionOpen.translation"
+        icon="translate"
+        :label="store.t(isChapter ? 'Chapter Translation Vocabulary' : 'Book Translation Vocabulary')"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen.translation = $event"
+      >
+        <div class="q-pa-sm">
+          <q-toggle v-model="hideCommon" dense color="primary" :label="store.t('Hide common words')" class="q-mb-sm" />
           <div v-if="!vocab.matched" class="text-caption text-grey q-mb-xs">
             {{ store.t('Showing') }} {{ vocab.version }} ({{ store.windowBible() }} {{ store.t('is not in tagged translations') }})
           </div>
@@ -178,8 +219,8 @@
             {{ word.word }} [{{ rarity(word.rare_count) }}]
             <q-tooltip>{{ wordTip(word) }}</q-tooltip>
           </q-chip>
-        </q-card-section>
-      </q-card>
+        </div>
+      </q-expansion-item>
     </q-scroll-area>
   </div>
 </template>
@@ -310,6 +351,13 @@ async function drawPlaceMap() {
 }
 
 const chipFilter = ref('')
+const mapOpen = ref(false)
+const sectionOpen = ref<Record<string, boolean>>({})
+
+function groupHeading(group: { label: string; shown: number; total: number }) {
+  const count = group.shown === group.total ? String(group.shown) : `${group.shown} / ${group.total}`
+  return `${store.t(group.label)} (${count})`
+}
 const locations = computed(() => data.value.locations || [])
 function moduleOf(kind: string, id: string) {
   if (kind === 'encyclopedia') return id.split(':::')[0] || 'Encyclopedia'
@@ -468,7 +516,9 @@ async function load() {
   peopleFilter.value = ''
   const ids = (data.value.locations || []).map((chip) => chip.id)
   pins.value = ids.length ? (await callGo<Pin[]>('GetLocationPoints', ids)) || [] : []
-  await drawPlaceMap()
+  sectionOpen.value = {}
+  mapOpen.value = false
+  clearPlaceMap()
 }
 
 function rarity(count?: number) {
@@ -543,7 +593,28 @@ function openMap() {
   store.openInArea2('Maps', { query: ids, label: store.t('Chapter Map') }, true)
 }
 
+watch(mapOpen, async (open) => {
+  if (!open) return
+  await nextTick()
+  await drawPlaceMap()
+})
+
+watch(chipFilter, () => {
+  if (!chipFilter.value.trim()) return
+  const next = { ...sectionOpen.value }
+  for (const group of visibleGroups.value) next[group.key] = true
+  sectionOpen.value = next
+})
+
 watch(() => [props.tab.title, props.tab.b, props.tab.c, store.windowBible()], load)
 onMounted(load)
 onUnmounted(clearPlaceMap)
 </script>
+
+<style scoped>
+.bm-index-section {
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 4px;
+  overflow: hidden;
+}
+</style>

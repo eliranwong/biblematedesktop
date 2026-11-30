@@ -54,6 +54,16 @@
           <q-item-section avatar><q-icon name="bookmark" size="xs" /></q-item-section>
           <q-item-section>{{ store.bookmarkLabel(bm) }}</q-item-section>
         </q-item>
+
+        <q-separator class="q-my-sm" />
+        <q-item clickable @click="openLink(sourceURL)">
+          <q-item-section avatar><q-icon name="code" size="xs" /></q-item-section>
+          <q-item-section>{{ store.t('Source code') }}</q-item-section>
+        </q-item>
+        <q-item clickable @click="openLink(docsURL)">
+          <q-item-section avatar><q-icon name="menu_book" size="xs" /></q-item-section>
+          <q-item-section>{{ store.t('Documentation') }}</q-item-section>
+        </q-item>
       </q-list>
     </q-scroll-area>
   </q-drawer>
@@ -61,10 +71,17 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { callGo } from '../../bridge/wails'
 import { useAppStore } from '../../stores/appStore'
 import { bibleCode, verseComparisonBibles } from '../../utils/bibleOptions'
 
 const store = useAppStore()
+const sourceURL = 'https://github.com/eliranwong/biblematedesktop'
+const docsURL = 'https://github.com/eliranwong/biblematedesktop/tree/main/docs'
+
+function openLink(url: string) {
+  void callGo('OpenExternalURL', url)
+}
 const bibleTargetArea = ref<1 | 2>(1)
 
 const bibleModes = [

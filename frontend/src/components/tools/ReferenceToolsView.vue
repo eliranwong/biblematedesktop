@@ -252,10 +252,18 @@
       <div v-else-if="tab.title === 'Study'" ref="studyHost" class="bm-study-html bm-study" v-html="htmlContent" />
 
       <!-- Indexes -->
-      <div v-else-if="tab.title === 'Indexes'" class="q-gutter-md">
-        <q-card v-for="card in indexCards" :key="card.key" flat bordered>
-          <q-card-section class="q-py-xs text-weight-bold bg-primary text-white">{{ indexTitle(card.key) }}</q-card-section>
-          <q-card-section v-if="indexChips(card.key, card.val).length">
+      <div v-else-if="tab.title === 'Indexes'" class="bm-index-list">
+        <q-expansion-item
+          v-for="card in indexCards"
+          :key="card.key"
+          :icon="indexIcon(card.key)"
+          :label="indexHeading(card)"
+          :default-opened="indexBase(card.key) === 'exlbt'"
+          header-class="bg-primary text-white text-weight-bold"
+          expand-icon-class="text-white"
+          class="bm-index-section"
+        >
+          <div v-if="indexChips(card.key, card.val).length" class="q-pa-sm">
             <q-chip
               v-for="chip in indexChips(card.key, card.val)"
               :key="chip.id"
@@ -265,17 +273,33 @@
               text-color="white"
               @click="openIndexChip(chip)"
             >{{ chip.label }}</q-chip>
-          </q-card-section>
-          <q-card-section v-else class="bm-study-html" v-html="card.val" />
-        </q-card>
-        <div v-if="verseCollections.promises.length" class="q-mt-sm">
-          <div class="text-subtitle2 q-mb-xs">{{ store.t('Promises') }}</div>
-          <q-chip v-for="item in verseCollections.promises" :key="'p' + item.key" clickable dense outline color="primary" @click="openCollection('Promises', item)">{{ item.topic }}</q-chip>
-        </div>
-        <div v-if="verseCollections.parallels.length" class="q-mt-sm">
-          <div class="text-subtitle2 q-mb-xs">{{ store.t('Parallels') }}</div>
-          <q-chip v-for="item in verseCollections.parallels" :key="'a' + item.key" clickable dense outline color="primary" @click="openCollection('Parallels', item)">{{ item.topic }}</q-chip>
-        </div>
+          </div>
+          <div v-else class="bm-study-html q-pa-sm" v-html="card.val" />
+        </q-expansion-item>
+        <q-expansion-item
+          v-if="verseCollections.promises.length"
+          icon="verified"
+          :label="`${store.t('Promises')} (${verseCollections.promises.length})`"
+          header-class="bg-primary text-white text-weight-bold"
+          expand-icon-class="text-white"
+          class="bm-index-section"
+        >
+          <div class="q-pa-sm">
+            <q-chip v-for="item in verseCollections.promises" :key="'p' + item.key" clickable dense outline color="primary" @click="openCollection('Promises', item)">{{ item.topic }}</q-chip>
+          </div>
+        </q-expansion-item>
+        <q-expansion-item
+          v-if="verseCollections.parallels.length"
+          icon="compare_arrows"
+          :label="`${store.t('Parallels')} (${verseCollections.parallels.length})`"
+          header-class="bg-primary text-white text-weight-bold"
+          expand-icon-class="text-white"
+          class="bm-index-section"
+        >
+          <div class="q-pa-sm">
+            <q-chip v-for="item in verseCollections.parallels" :key="'a' + item.key" clickable dense outline color="primary" @click="openCollection('Parallels', item)">{{ item.topic }}</q-chip>
+          </div>
+        </q-expansion-item>
         <div class="row items-center q-gutter-xs q-mt-md">
           <span class="text-caption text-secondary">{{ store.t('Verse Tools') }}</span>
           <q-btn flat dense no-caps icon="link" :label="store.t('Cross-references')" @click="openVerseTool('Xrefs')" />
@@ -1182,8 +1206,11 @@ const indexCards = computed(() => {
     })
 })
 
+function indexBase(key: string) {
+  return key.replace(/_(tc|sc)$/, '')
+}
+
 function indexTitle(key: string) {
-  const base = key.replace(/_(tc|sc)$/, '')
   const names: Record<string, string> = {
     dictionaries: 'Bible Dictionaries',
     encyclopedia: 'Bible Encyclopedia',
@@ -1191,7 +1218,23 @@ function indexTitle(key: string) {
     exlbt: 'Bible Topics',
     exlbl: 'Bible Locations',
   }
-  return store.t(names[base] || key)
+  return store.t(names[indexBase(key)] || key)
+}
+
+function indexIcon(key: string) {
+  const icons: Record<string, string> = {
+    dictionaries: 'dictionary',
+    encyclopedia: 'school',
+    exlbp: 'person',
+    exlbt: 'topic',
+    exlbl: 'place',
+  }
+  return icons[indexBase(key)] || 'list'
+}
+
+function indexHeading(card: { key: string; val: string }) {
+  const chips = indexChips(card.key, card.val)
+  return chips.length ? `${indexTitle(card.key)} (${chips.length})` : indexTitle(card.key)
 }
 
 function openVerseTool(title: string, extra: Partial<TabItem> = {}) {
@@ -1319,6 +1362,16 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.bm-index-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bm-index-section {
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 4px;
+  overflow: hidden;
+}
 .bm-chronology {
   padding: 12px 8px 12px 12px;
 }

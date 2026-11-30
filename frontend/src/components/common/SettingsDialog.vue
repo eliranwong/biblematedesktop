@@ -1,7 +1,7 @@
 <template>
   <q-dialog v-model="store.settingsDialogOpen" @hide="onHide">
-    <q-card style="min-width: 580px; max-width: 92vw">
-      <q-card-section class="row items-center">
+    <q-card class="bm-settings-card">
+      <q-card-section class="row items-center bm-settings-head">
         <div class="text-h6">{{ store.t('Settings') }}</div>
         <q-space />
         <q-btn icon="close" flat round dense @click="cancel" />
@@ -9,9 +9,9 @@
 
       <q-separator />
 
-      <q-card-section style="max-height: 70vh" class="scroll q-gutter-md">
-        <div class="row q-col-gutter-md">
-          <div class="col-6">
+      <q-card-section class="bm-settings-body">
+        <div class="bm-grid">
+          <div class="bm-span-6">
             <q-select
               v-model="store.settings.ui_language"
               :options="[
@@ -26,7 +26,7 @@
               :label="store.t('Language')"
             />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <div class="row items-center">
               <div class="text-caption">{{ store.t('Font Size (%)') }}</div>
               <q-space />
@@ -34,7 +34,7 @@
             </div>
             <q-slider :model-value="fontSize" :min="50" :max="200" :step="5" label color="primary" @update:model-value="store.settings.font_size = $event" />
           </div>
-          <div class="col-4">
+          <div class="bm-span-4">
             <q-input :model-value="colorValue('primary_color', '#827e67')" :label="store.t('Primary')" dense outlined @update:model-value="store.settings.primary_color = String($event || '')">
               <template #prepend>
                 <div class="bm-swatch" :style="{ background: colorValue('primary_color', '#827e67') }" />
@@ -48,7 +48,7 @@
               </template>
             </q-input>
           </div>
-          <div class="col-4">
+          <div class="bm-span-4">
             <q-input :model-value="colorValue('secondary_color', '#c7c279')" :label="store.t('Secondary')" dense outlined @update:model-value="store.settings.secondary_color = String($event || '')">
               <template #prepend>
                 <div class="bm-swatch" :style="{ background: colorValue('secondary_color', '#c7c279') }" />
@@ -62,7 +62,7 @@
               </template>
             </q-input>
           </div>
-          <div class="col-4">
+          <div class="bm-span-4">
             <q-input :model-value="colorValue('negative_color', '#ff384f')" :label="store.t('Negative')" dense outlined @update:model-value="store.settings.negative_color = String($event || '')">
               <template #prepend>
                 <div class="bm-swatch" :style="{ background: colorValue('negative_color', '#ff384f') }" />
@@ -78,42 +78,42 @@
           </div>
         </div>
 
-        <div class="row q-col-gutter-md items-center">
-          <div class="col-4">
+        <div class="bm-grid items-center">
+          <div class="bm-span-4">
             <q-toggle v-model="store.settings.dark_mode" :label="store.t('Dark Mode')" />
           </div>
-          <div class="col-4">
+          <div class="bm-span-4">
             <q-toggle v-model="store.settings.hover_tooltip" :label="store.t('Hover Tooltip')" />
           </div>
-          <div class="col-4">
+          <div class="bm-span-4">
             <q-toggle v-model="store.settings.notes" :label="store.t('Note marks')" />
           </div>
-          <div class="col-4">
+          <div class="bm-span-4">
             <q-toggle v-model="store.settings.show_tabs" :label="store.t('Show Tabs')" />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <div class="text-caption">{{ store.t('Bible Tabs') }}: {{ bibleTabCount }}</div>
             <q-slider :model-value="bibleTabCount" :min="1" :max="10" :step="1" label color="primary" @update:model-value="store.settings.default_number_of_tabs1 = $event" />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <div class="text-caption">{{ store.t('Tool Tabs') }}: {{ toolTabCount }}</div>
             <q-slider :model-value="toolTabCount" :min="1" :max="10" :step="1" label color="primary" @update:model-value="store.settings.default_number_of_tabs2 = $event" />
           </div>
-          <div class="col-4">
+          <div class="bm-span-4">
             <q-toggle :model-value="fullscreen" :label="store.t('Fullscreen')" @update:model-value="setFullscreen" />
           </div>
         </div>
 
         <q-separator />
         <div class="text-subtitle2">{{ store.t('Bible & Study Resources') }}</div>
-        <div class="row q-col-gutter-md">
-          <div class="col-6">
+        <div class="bm-grid">
+          <div class="bm-span-6">
             <q-select v-model="store.settings.primary_bible" :options="store.resources.bibles" outlined dense :label="store.t('Primary Bible')" />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <q-select v-model="store.settings.secondary_bible" :options="store.resources.bibles" outlined dense :label="store.t('Secondary Bible')" />
           </div>
-          <div class="col-12">
+          <div class="bm-span-12">
             <div class="text-caption q-mb-xs">{{ store.t('Verse Comparison') }}</div>
             <q-option-group
               v-model="store.settings.verse_comparison_mode"
@@ -136,7 +136,7 @@
               @update:model-value="store.settings.verse_comparison_bibles = $event"
             />
           </div>
-          <div class="col-12">
+          <div class="bm-span-12">
             <div class="text-caption q-mb-xs">{{ store.t('Chapter Comparison') }}</div>
             <q-option-group
               v-model="store.settings.chapter_comparison_mode"
@@ -159,7 +159,7 @@
               @update:model-value="store.settings.chapter_comparison_bibles = $event"
             />
           </div>
-          <div class="col-12">
+          <div class="bm-span-12">
             <q-select
               :model-value="store.settings.favorite_commentaries || []"
               :options="commentaryOptions"
@@ -175,28 +175,28 @@
               @update:model-value="store.settings.favorite_commentaries = $event"
             />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <q-select v-model="store.settings.hebrew_lexicon" :options="store.resources.lexicons" outlined dense :label="store.t('Hebrew Lexicon')" />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <q-select v-model="store.settings.greek_lexicon" :options="store.resources.lexicons" outlined dense :label="store.t('Greek Lexicon')" />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <q-select v-model="store.settings.opb_ot_trans1" :options="store.resources.clauses" outlined dense :label="store.t('OPB OT Translation 1')" />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <q-select v-model="store.settings.opb_ot_trans2" :options="store.resources.clauses" outlined dense :label="store.t('OPB OT Translation 2')" />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <q-select v-model="store.settings.opb_nt_trans1" :options="store.resources.clauses" outlined dense :label="store.t('OPB NT Translation 1')" />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <q-select v-model="store.settings.opb_nt_trans2" :options="store.resources.clauses" outlined dense :label="store.t('OPB NT Translation 2')" />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <q-select v-model="store.settings.odb_ot_trans" :options="translationBibles" outlined dense :label="store.t('ODB OT Translation')" />
           </div>
-          <div class="col-6">
+          <div class="bm-span-6">
             <q-select v-model="store.settings.odb_nt_trans" :options="translationBibles" outlined dense :label="store.t('ODB NT Translation')" />
           </div>
         </div>
@@ -239,21 +239,26 @@
         <div class="text-subtitle2">{{ store.t('Data & Local HTTP API') }}</div>
         <q-toggle v-model="store.settings.check_library_on_launch" :label="store.t('Check for library updates at launch')" />
         <q-toggle v-model="store.settings.check_app_on_launch" :label="store.t('Check for app updates at launch')" />
-        <div class="row q-gutter-sm">
+        <div class="bm-inline">
           <q-btn outline no-caps color="secondary" :label="store.t('Check for library updates')" @click="store.askLibrary()" />
           <q-btn outline no-caps color="secondary" :label="store.t('Check for app updates')" @click="store.askAppUpdate()" />
           <q-btn outline no-caps color="primary" :label="store.t('More Bible audio')" @click="openAudio" />
         </div>
         <q-input v-model="store.settings.data_dir_override" outlined dense :label="store.t('Custom Data Folder (leave blank for ~/biblemate/data)')" />
-        <div class="row items-center q-gutter-md">
+        <div class="bm-inline">
           <q-toggle v-model="store.settings.enable_local_http_api" :label="store.t('Enable Local HTTP API (restart required)')" />
           <q-input v-model.number="store.settings.http_port" type="number" outlined dense :label="store.t('Port')" style="width: 110px" />
         </div>
       </q-card-section>
 
       <q-separator />
-      <q-card-actions align="right">
-        <q-btn flat :label="store.t('Rescan Data')" color="secondary" @click="store.rescanResources()" />
+      <div class="bm-settings-links">
+        <q-btn flat dense no-caps color="primary" icon="code" :label="store.t('Source code')" @click="openLink(sourceURL)" />
+        <q-btn flat dense no-caps color="primary" icon="menu_book" :label="store.t('Documentation')" @click="openLink(docsURL)" />
+      </div>
+      <q-card-actions align="right" class="bm-settings-actions">
+        <q-btn flat no-caps :label="store.t('Rescan Data')" color="secondary" @click="store.rescanResources()" />
+        <q-btn flat no-caps :label="store.t('Reset All Preferences')" color="secondary" @click="confirmReset" />
         <q-space />
         <q-btn flat :label="store.t('Cancel')" @click="cancel" />
         <q-btn color="primary" :label="store.t('Save')" @click="saveAndClose" />
@@ -286,6 +291,42 @@ import { useAppStore } from '../../stores/appStore'
 const store = useAppStore()
 const $q = useQuasar()
 const fullscreen = ref(false)
+const sourceURL = 'https://github.com/eliranwong/biblematedesktop'
+const docsURL = 'https://github.com/eliranwong/biblematedesktop/tree/main/docs'
+const keptOnReset = ['bookmarks', 'reading_history', 'verse_highlights', 'reading_plan_completed', 'google_client_id', 'google_client_secret', 'multitool_custom_presets']
+
+function openLink(url: string) {
+  void callGo('OpenExternalURL', url)
+}
+
+function confirmReset() {
+  $q.dialog({
+    title: store.t('Reset All Preferences'),
+    message: `${store.t('Clear all preferences and restore the default settings?')} ${store.t('Bookmarks, highlights, notes, and reading progress stay.')}`,
+    cancel: { label: store.t('Cancel'), flat: true },
+    ok: { label: store.t('Reset All Preferences'), color: 'primary' },
+    persistent: true,
+  }).onOk(() => { void resetSettings() })
+}
+
+async function resetSettings() {
+  const previous = store.settings
+  try {
+    const defaults = await callGo<Record<string, any>>('DefaultSettings')
+    const next: Record<string, any> = { ...defaults }
+    for (const key of keptOnReset) next[key] = previous[key]
+    for (const key of Object.keys(store.settings)) {
+      if (!(key in next)) delete store.settings[key]
+    }
+    Object.assign(store.settings, next)
+    store.applyTheme()
+    await store.saveSettings()
+    snapshot = JSON.parse(JSON.stringify(store.settings))
+    $q.notify({ message: store.t('Settings restored'), type: 'positive', timeout: 1500 })
+  } catch {
+    $q.notify({ message: store.t('Could not save settings'), type: 'negative' })
+  }
+}
 const audioOpen = ref(false)
 const audioLabel = ref('')
 const audioOptions = ref<{ label: string; value: string }[]>([])
@@ -396,10 +437,63 @@ async function saveAndClose() {
 </script>
 
 <style scoped>
+.bm-settings-card {
+  width: min(680px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bm-settings-head,
+.bm-settings-actions,
+.bm-settings-links {
+  flex: 0 0 auto;
+}
+.bm-settings-actions {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.bm-settings-head {
+  padding: 16px 24px;
+}
+.bm-settings-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 24px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.bm-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px 20px;
+  min-width: 0;
+}
+.bm-span-12 { grid-column: span 12; min-width: 0; }
+.bm-span-6 { grid-column: span 6; min-width: 0; }
+.bm-span-4 { grid-column: span 4; min-width: 0; }
+.bm-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.bm-settings-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 4px 16px 0;
+}
 .bm-swatch {
   width: 16px;
   height: 16px;
   border-radius: 50%;
   border: 1px solid rgba(128, 128, 128, 0.5);
+}
+@media (max-width: 640px) {
+  .bm-span-6,
+  .bm-span-4 { grid-column: span 12; }
 }
 </style>

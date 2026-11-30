@@ -53,7 +53,7 @@ func loadBooks() {
 		// Add common English/Chinese abbreviations
 		extra := map[string]int{
 			"ge": 1, "gn": 1, "gen": 1, "ex": 2, "exo": 2, "le": 3, "lv": 3, "lev": 3, "nm": 4, "nu": 4, "dt": 5, "deu": 5,
-			"jos": 6, "jdg": 7, "jg": 7, "ru": 8, "rth": 8, "1sa": 9, "2sa": 10, "1ki": 11, "1kin": 11, "1king": 11, "2ki": 12, "2kin": 12, "2king": 12, "1ch": 13, "1 chr": 13, "2ch": 14, "2 chr": 14,
+			"jos": 6, "jdg": 7, "jg": 7, "ru": 8, "rth": 8, "1sa": 9, "2sa": 10, "1ki": 11, "1kin": 11, "1king": 11, "2ki": 12, "2kin": 12, "2king": 12, "3ki": 11, "3kin": 11, "3king": 11, "3kings": 11, "3kgs": 11, "4ki": 12, "4kin": 12, "4king": 12, "4kings": 12, "4kgs": 12, "1ch": 13, "1 chr": 13, "2ch": 14, "2 chr": 14,
 			"ezr": 15, "ne": 16, "est": 17, "jb": 18, "ps": 19, "psa": 19, "psal": 19, "psalm": 19, "pr": 20, "pro": 20,
 			"ec": 21, "ecc": 21, "eccles": 21, "sos": 22, "ss": 22, "son": 22, "cant": 22, "canticles": 22, "song solomon": 22, "song of solomon": 22, "is": 23, "isa": 23, "je": 24, "jer": 24, "la": 25,
 			"eze": 26, "ezk": 26, "da": 27, "dn": 27, "ho": 28, "jl": 29, "joe": 29, "am": 30, "amo": 30, "lamo": 25, "ob": 31, "oba": 31, "jnh": 32, "jon": 32,

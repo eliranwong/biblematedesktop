@@ -183,6 +183,10 @@ func (a *App) GetSettings() config.UserSettings {
 	return a.cfg.GetSettings()
 }
 
+func (a *App) DefaultSettings() config.UserSettings {
+	return config.DefaultUserSettings()
+}
+
 func (a *App) SaveSettings(s config.UserSettings) error {
 	err := a.cfg.SaveSettings(s)
 	a.cfg.ScanResources()
