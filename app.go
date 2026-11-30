@@ -1098,6 +1098,11 @@ func (a *App) GetScopeIndex(book, chapter int) map[string][]db.StudyChip {
 	return db.FetchScopeChips(filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), s.UiLanguage, book, chapter)
 }
 
+func (a *App) GetScopeIndexSection(book, chapter int, section string) []db.StudyChip {
+	s := a.cfg.GetSettings()
+	return db.FetchScopeSection(filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), s.UiLanguage, book, chapter, section)
+}
+
 func (a *App) ListPeople() []db.FamilyPerson {
 	s := a.cfg.GetSettings()
 	return db.ListPeople(filepath.Join(a.cfg.DataDir, "data", "biblePeople.data"), s.UiLanguage)
@@ -1190,6 +1195,11 @@ func (a *App) GetPeopleRelationships(query string) []db.PeopleRelation {
 func (a *App) GetIndexes(b, c, v int) map[string]string {
 	s := a.cfg.GetSettings()
 	return db.FetchIndexes(filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), b, c, v, s.UiLanguage)
+}
+
+func (a *App) GetIndexSection(b, c, v int, section string) string {
+	s := a.cfg.GetSettings()
+	return db.FetchIndexSection(filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), s.UiLanguage, b, c, v, section)
 }
 
 func (a *App) GetChapterCollections(b, c int) map[string][]db.CollectionTopic {

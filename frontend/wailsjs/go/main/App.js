@@ -194,6 +194,10 @@ export function GetHighlightPalette() {
   return window['go']['main']['App']['GetHighlightPalette']();
 }
 
+export function GetIndexSection(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['GetIndexSection'](arg1, arg2, arg3, arg4);
+}
+
 export function GetIndexes(arg1, arg2, arg3) {
   return window['go']['main']['App']['GetIndexes'](arg1, arg2, arg3);
 }
@@ -268,6 +272,10 @@ export function GetResources() {
 
 export function GetScopeIndex(arg1, arg2) {
   return window['go']['main']['App']['GetScopeIndex'](arg1, arg2);
+}
+
+export function GetScopeIndexSection(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GetScopeIndexSection'](arg1, arg2, arg3);
 }
 
 export function GetScopePeopleGraph(arg1, arg2) {
@@ -406,6 +414,10 @@ export function ReadWorkspaceFile(arg1) {
   return window['go']['main']['App']['ReadWorkspaceFile'](arg1);
 }
 
+export function RenderJourneyMap(arg1) {
+  return window['go']['main']['App']['RenderJourneyMap'](arg1);
+}
+
 export function RescanResources() {
   return window['go']['main']['App']['RescanResources']();
 }
@@ -428,6 +440,10 @@ export function SaveNote(arg1, arg2, arg3, arg4) {
 
 export function SaveNotepad(arg1) {
   return window['go']['main']['App']['SaveNotepad'](arg1);
+}
+
+export function SavePNG(arg1, arg2) {
+  return window['go']['main']['App']['SavePNG'](arg1, arg2);
 }
 
 export function SaveSettings(arg1) {

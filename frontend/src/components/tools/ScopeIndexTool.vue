@@ -8,7 +8,7 @@
       <q-btn flat dense round icon="chevron_right" @click="step(1)" />
       <q-input v-model="chipFilter" dense outlined clearable class="col" style="max-width: 220px" :placeholder="store.t('Type to filter')" />
       <q-space />
-      <q-btn v-if="locations.length" flat dense no-caps icon="map" :label="store.t('Map these')" @click="openMap" />
+      <q-btn flat dense no-caps icon="map" :label="store.t('Map these')" @click="openMap" />
       <q-btn flat dense no-caps icon="download" :label="store.t('Export Study Sheet')">
         <q-menu>
           <q-list dense>
@@ -38,16 +38,21 @@
     </div>
     <q-scroll-area class="col q-pa-sm">
       <q-expansion-item
-        v-if="pins.length"
         v-model="mapOpen"
         icon="map"
-        :label="`${store.t(isChapter ? 'Chapter Map' : 'Book Map')} (${pins.length})`"
+        :label="mapLabel"
         header-class="bg-primary text-white text-weight-bold"
         expand-icon-class="text-white"
         class="bm-index-section q-mb-sm"
       >
-        <div ref="mapEl" class="bm-leaflet" style="height: 320px" />
-        <div class="text-caption text-grey q-pa-xs">{{ store.t('Click a place to open its article.') }}</div>
+        <div v-if="mapOpen">
+          <div v-if="mapBusy" class="text-grey q-pa-sm">{{ store.t('Loading...') }}</div>
+          <template v-else-if="pins.length">
+            <div ref="mapEl" class="bm-leaflet" style="height: 320px" />
+            <div class="text-caption text-grey q-pa-xs">{{ store.t('Click a place to open its article.') }}</div>
+          </template>
+          <div v-else class="text-grey q-pa-sm">{{ store.t('No entries found for this category.') }}</div>
+        </div>
       </q-expansion-item>
       <q-expansion-item
         v-for="group in visibleGroups"
@@ -58,9 +63,11 @@
         header-class="bg-primary text-white text-weight-bold"
         expand-icon-class="text-white"
         class="bm-index-section q-mb-sm"
-        @update:model-value="sectionOpen[group.key] = $event"
+        @update:model-value="openSection(group.key, $event)"
       >
-        <div class="q-pa-sm">
+        <div v-if="sectionOpen[group.key]" class="q-pa-sm">
+          <div v-if="!sectionLoaded[group.key]" class="text-grey">{{ store.t('Loading...') }}</div>
+          <template v-else>
           <div v-for="section in group.sections" :key="section.title || group.key" class="q-mb-xs">
             <div v-if="section.title" class="text-caption text-weight-bold text-secondary">{{ section.title }}</div>
             <q-chip
@@ -76,17 +83,21 @@
             </q-chip>
           </div>
           <div v-if="group.chips.length === 0" class="text-grey">{{ store.t('No entries found for this category.') }}</div>
+          </template>
         </div>
       </q-expansion-item>
 
       <q-expansion-item
-        v-if="peopleGraph.people.length"
+        :model-value="!!sectionOpen.graph"
         icon="hub"
-        :label="`${store.t('People Relationship Graph')} (${peopleGraph.people.length})`"
+        :label="graphLabel"
         header-class="bg-primary text-white text-weight-bold"
         expand-icon-class="text-white"
         class="bm-index-section q-mb-sm"
+        @update:model-value="openGraph"
       >
+        <div v-if="sectionOpen.graph && !graphLoaded" class="text-grey q-pa-sm">{{ store.t('Loading...') }}</div>
+        <template v-else-if="sectionOpen.graph && peopleGraph.people.length">
         <RelationGraph :nodes="peopleGraph.people" :links="peopleLinks" @select="openPersonId" />
         <div class="q-pa-sm">
           <q-input v-model="peopleFilter" dense outlined clearable :placeholder="store.t('Filter people or relationships')" class="q-mb-sm" />
@@ -115,6 +126,8 @@
           </q-list>
           <div v-else class="text-grey">{{ store.t('No relationship is recorded between these people.') }}</div>
         </div>
+        </template>
+        <div v-else-if="sectionOpen.graph" class="text-grey q-pa-sm">{{ store.t('No relationship is recorded between these people.') }}</div>
       </q-expansion-item>
 
       <q-expansion-item
@@ -127,7 +140,7 @@
         class="bm-index-section q-mb-sm"
         @update:model-value="sectionOpen.promises = $event"
       >
-        <div class="q-pa-sm">
+        <div v-if="sectionOpen.promises" class="q-pa-sm">
           <q-chip v-for="item in chapterCollections.promises" :key="'p' + item.key" clickable outline color="primary" icon="verified" @click="openCollection('Promises', item)">{{ item.topic }}</q-chip>
         </div>
       </q-expansion-item>
@@ -141,22 +154,24 @@
         class="bm-index-section q-mb-sm"
         @update:model-value="sectionOpen.parallels = $event"
       >
-        <div class="q-pa-sm">
+        <div v-if="sectionOpen.parallels" class="q-pa-sm">
           <q-chip v-for="item in chapterCollections.parallels" :key="'a' + item.key" clickable outline color="primary" icon="compare_arrows" @click="openCollection('Parallels', item)">{{ item.topic }}</q-chip>
         </div>
       </q-expansion-item>
 
       <q-expansion-item
-        v-if="vocab.top.length || vocab.rare.length"
+        v-if="!vocabLoaded || vocab.top.length || vocab.rare.length"
         :model-value="!!sectionOpen.vocab"
         icon="analytics"
         :label="store.t(isChapter ? 'Chapter Vocabulary & Rare Words' : 'Book Vocabulary & Rare Words')"
         header-class="bg-primary text-white text-weight-bold"
         expand-icon-class="text-white"
         class="bm-index-section q-mb-sm"
-        @update:model-value="sectionOpen.vocab = $event"
+        @update:model-value="openVocab"
       >
-        <div class="q-pa-sm">
+        <div v-if="sectionOpen.vocab" class="q-pa-sm">
+          <div v-if="!vocabLoaded" class="text-grey">{{ store.t('Loading...') }}</div>
+          <template v-else>
           <div class="text-caption text-weight-bold q-mb-xs">{{ store.t(isChapter ? 'Top Chapter Lemmas' : 'Top Book Lemmas') }}</div>
           <q-chip
             v-for="word in vocab.top"
@@ -178,20 +193,23 @@
           >
             {{ word.lexeme || word.entry }} [{{ rarity(word.rare_count) }}]<template v-if="word.gloss"> — {{ word.gloss }}</template>
           </q-chip>
+          </template>
         </div>
       </q-expansion-item>
 
       <q-expansion-item
-        v-if="vocab.version"
+        v-if="!vocabLoaded || vocab.version"
         :model-value="!!sectionOpen.translation"
         icon="translate"
         :label="store.t(isChapter ? 'Chapter Translation Vocabulary' : 'Book Translation Vocabulary')"
         header-class="bg-primary text-white text-weight-bold"
         expand-icon-class="text-white"
         class="bm-index-section q-mb-sm"
-        @update:model-value="sectionOpen.translation = $event"
+        @update:model-value="openTranslation"
       >
-        <div class="q-pa-sm">
+        <div v-if="sectionOpen.translation" class="q-pa-sm">
+          <div v-if="!vocabLoaded" class="text-grey">{{ store.t('Loading...') }}</div>
+          <template v-else>
           <q-toggle v-model="hideCommon" dense color="primary" :label="store.t('Hide common words')" class="q-mb-sm" />
           <div v-if="!vocab.matched" class="text-caption text-grey q-mb-xs">
             {{ store.t('Showing') }} {{ vocab.version }} ({{ store.windowBible() }} {{ store.t('is not in tagged translations') }})
@@ -219,6 +237,7 @@
             {{ word.word }} [{{ rarity(word.rare_count) }}]
             <q-tooltip>{{ wordTip(word) }}</q-tooltip>
           </q-chip>
+          </template>
         </div>
       </q-expansion-item>
     </q-scroll-area>
@@ -352,9 +371,30 @@ async function drawPlaceMap() {
 
 const chipFilter = ref('')
 const mapOpen = ref(false)
-const sectionOpen = ref<Record<string, boolean>>({})
+const mapBusy = ref(false)
+const sectionOpen = ref<Record<string, boolean>>({ topics: true })
+const sectionLoaded = ref<Record<string, boolean>>({})
+const vocabLoaded = ref(false)
+const graphLoaded = ref(false)
+const indexKeys = ['people', 'locations', 'topics', 'dictionaries', 'encyclopedia']
+let indexGeneration = 0
+const sectionJobs = new Map<string, Promise<void>>()
 
-function groupHeading(group: { label: string; shown: number; total: number }) {
+const mapLabel = computed(() => {
+  const name = store.t(isChapter.value ? 'Chapter Map' : 'Book Map')
+  if (!sectionLoaded.value.locations) return name
+  const count = pins.value.length || locations.value.length
+  return `${name} (${count})`
+})
+
+const graphLabel = computed(() => {
+  const name = store.t('People Relationship Graph')
+  if (!graphLoaded.value) return name
+  return `${name} (${peopleGraph.value.people.length})`
+})
+
+function groupHeading(group: { key: string; label: string; shown: number; total: number }) {
+  if (!sectionLoaded.value[group.key]) return store.t(group.label)
   const count = group.shown === group.total ? String(group.shown) : `${group.shown} / ${group.total}`
   return `${store.t(group.label)} (${count})`
 }
@@ -369,7 +409,7 @@ const groups = computed(() => {
     { key: 'people', label: 'Bible People', icon: 'person', chips: data.value.people || [] },
     { key: 'locations', label: 'Bible Locations', icon: 'place', chips: data.value.locations || [] },
     { key: 'topics', label: 'Bible Topics', icon: 'topic', chips: data.value.topics || [] },
-    { key: 'dictionaries', label: 'Bible Dictionaries', icon: 'dictionary', chips: data.value.dictionaries || [] },
+    { key: 'dictionaries', label: 'Bible Dictionaries', icon: 'import_contacts', chips: data.value.dictionaries || [] },
     { key: 'encyclopedia', label: 'Bible Encyclopedia', icon: 'school', chips: data.value.encyclopedia || [] },
   ]
   return raw.map((group) => {
@@ -391,6 +431,9 @@ const groups = computed(() => {
 const visibleGroups = computed(() => {
   const q = chipFilter.value.trim().toLowerCase()
   return groups.value.flatMap((group) => {
+    if (q && !sectionLoaded.value[group.key]) {
+      return [{ ...group, sections: [], total: 0, shown: 0 }]
+    }
     const sections = q
       ? group.sections
           .map((section) => ({
@@ -489,36 +532,114 @@ function sheetText() {
   return lines.join('\n')
 }
 
+async function ensureStudyLists() {
+  await Promise.all([...indexKeys.map((key) => ensureSection(key)), ensureVocab()])
+  if (isChapter.value) await ensureCollections()
+}
+
 async function copySheet() {
+  await ensureStudyLists()
   await navigator.clipboard.writeText(sheetText())
   $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
 }
 
 async function exportSheet() {
+  await ensureStudyLists()
   const title = isChapter.value ? `${store.bookName(props.tab.b, true)} ${props.tab.c}` : store.bookName(props.tab.b, true)
   const saved = await callGo<string>('ExportTXT', `StudySheet_${title.replace(/\s+/g, '_')}`, sheetText())
   if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 
+function scopeChapter() {
+  return isChapter.value ? props.tab.c : 0
+}
+
+async function ensureSection(key: string) {
+  if (sectionLoaded.value[key]) return
+  const pending = sectionJobs.get(key)
+  if (pending) return pending
+  const gen = indexGeneration
+  const book = props.tab.b
+  const chapter = scopeChapter()
+  const job = (async () => {
+    const chips = (await callGo<Chip[]>('GetScopeIndexSection', book, chapter, key)) || []
+    if (gen !== indexGeneration) return
+    data.value = { ...data.value, [key]: chips }
+    sectionLoaded.value = { ...sectionLoaded.value, [key]: true }
+  })()
+  sectionJobs.set(key, job)
+  try {
+    await job
+  } finally {
+    if (sectionJobs.get(key) === job) sectionJobs.delete(key)
+  }
+}
+
+async function ensureVocab() {
+  if (vocabLoaded.value) return
+  const gen = indexGeneration
+  const words = (await callGo<Vocab>('GetScopeVocabulary', props.tab.b, scopeChapter(), store.windowBible())) || emptyVocab()
+  if (gen !== indexGeneration) return
+  vocab.value = words
+  vocabLoaded.value = true
+}
+
+async function ensureGraph() {
+  if (graphLoaded.value) return
+  const gen = indexGeneration
+  const graph = (await callGo<ScopePeopleGraph>('GetScopePeopleGraph', props.tab.b, scopeChapter())) || { people: [], edges: [] }
+  if (gen !== indexGeneration) return
+  peopleGraph.value = graph.people ? graph : { people: [], edges: [] }
+  graphLoaded.value = true
+}
+
+async function ensureCollections() {
+  if (!isChapter.value) return
+  const gen = indexGeneration
+  const collections = (await callGo<{ promises: CollectionTopic[]; parallels: CollectionTopic[] }>('GetChapterCollections', props.tab.b, props.tab.c)) || { promises: [], parallels: [] }
+  if (gen !== indexGeneration) return
+  chapterCollections.value = collections
+}
+
+function openSection(key: string, open: boolean) {
+  sectionOpen.value = { ...sectionOpen.value, [key]: open }
+  if (open) void ensureSection(key)
+}
+
+function openVocab(open: boolean) {
+  sectionOpen.value = { ...sectionOpen.value, vocab: open }
+  if (open) void ensureVocab()
+}
+
+function openTranslation(open: boolean) {
+  sectionOpen.value = { ...sectionOpen.value, translation: open }
+  if (open) void ensureVocab()
+}
+
+async function openGraph(open: boolean) {
+  sectionOpen.value = { ...sectionOpen.value, graph: open }
+  if (open) await ensureGraph()
+}
+
 async function load() {
+  indexGeneration += 1
+  sectionJobs.clear()
   passage.value = isChapter.value ? `${store.bookName(props.tab.b, true)} ${props.tab.c}` : store.bookName(props.tab.b, true)
-  const chapter = isChapter.value ? props.tab.c : 0
-  const [chips, words, graph, collections] = await Promise.all([
-    callGo<Record<string, Chip[]>>('GetScopeIndex', props.tab.b, chapter),
-    callGo<Vocab>('GetScopeVocabulary', props.tab.b, chapter, store.windowBible()),
-    callGo<ScopePeopleGraph>('GetScopePeopleGraph', props.tab.b, chapter),
-    isChapter.value ? callGo<{ promises: CollectionTopic[]; parallels: CollectionTopic[] }>('GetChapterCollections', props.tab.b, props.tab.c) : Promise.resolve(null),
-  ])
-  data.value = chips || {}
-  vocab.value = words || emptyVocab()
-  peopleGraph.value = graph?.people ? graph : { people: [], edges: [] }
-  chapterCollections.value = collections || { promises: [], parallels: [] }
+  data.value = {}
+  sectionLoaded.value = {}
+  vocab.value = emptyVocab()
+  vocabLoaded.value = false
+  graphLoaded.value = false
+  peopleGraph.value = { people: [], edges: [] }
   peopleFilter.value = ''
-  const ids = (data.value.locations || []).map((chip) => chip.id)
-  pins.value = ids.length ? (await callGo<Pin[]>('GetLocationPoints', ids)) || [] : []
-  sectionOpen.value = {}
+  pins.value = []
+  mapBusy.value = false
+  chapterCollections.value = { promises: [], parallels: [] }
+  sectionOpen.value = { topics: true }
   mapOpen.value = false
   clearPlaceMap()
+  void ensureSection('topics')
+  if (isChapter.value) void ensureCollections()
 }
 
 function rarity(count?: number) {
@@ -588,21 +709,38 @@ function openChapterNote() {
   openChapterTool('Notes', { v: 0, label: `${store.bookName(props.tab.b)} ${props.tab.c} ${store.t('Chapter Note')}` })
 }
 
-function openMap() {
+async function openMap() {
+  await ensureSection('locations')
+  if (!locations.value.length) {
+    $q.notify({ message: store.t('No entries found for this category.'), type: 'info' })
+    return
+  }
   const ids = locations.value.map((c) => c.id).join(', ')
   store.openInArea2('Maps', { query: ids, label: store.t('Chapter Map') }, true)
 }
 
 watch(mapOpen, async (open) => {
   if (!open) return
+  const gen = indexGeneration
+  mapBusy.value = true
+  await ensureSection('locations')
+  if (gen !== indexGeneration || !mapOpen.value) return
+  const ids = locations.value.map((chip) => chip.id)
+  pins.value = ids.length ? (await callGo<Pin[]>('GetLocationPoints', ids)) || [] : []
+  if (gen !== indexGeneration || !mapOpen.value) return
+  mapBusy.value = false
   await nextTick()
   await drawPlaceMap()
 })
 
-watch(chipFilter, () => {
+watch(chipFilter, async () => {
+  if (!chipFilter.value.trim()) return
+  await Promise.all(indexKeys.map((key) => ensureSection(key)))
   if (!chipFilter.value.trim()) return
   const next = { ...sectionOpen.value }
-  for (const group of visibleGroups.value) next[group.key] = true
+  for (const group of visibleGroups.value) {
+    if (group.shown > 0) next[group.key] = true
+  }
   sectionOpen.value = next
 })
 

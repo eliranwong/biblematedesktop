@@ -97,6 +97,13 @@ func TestBookIndexKeepsEveryEntry(t *testing.T) {
 	if !found {
 		t.Fatal("Zaavan was dropped from the Genesis dictionary index")
 	}
+	topics := FetchScopeSection(index, "eng", 43, 3, "topics")
+	if len(topics) == 0 || len(topics) != len(FetchScopeChips(index, "eng", 43, 3)["topics"]) {
+		t.Fatalf("topic section = %d", len(topics))
+	}
+	if len(FetchScopeSection(index, "eng", 43, 3, "missing")) != 0 {
+		t.Fatal("an unknown section returned chips")
+	}
 	if len(chips["topics"]) < 2000 || len(chips["encyclopedia"]) < 4000 {
 		t.Fatalf("topics=%d encyclopedia=%d", len(chips["topics"]), len(chips["encyclopedia"]))
 	}

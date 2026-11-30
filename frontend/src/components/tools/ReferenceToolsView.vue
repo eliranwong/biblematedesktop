@@ -254,37 +254,44 @@
       <!-- Indexes -->
       <div v-else-if="tab.title === 'Indexes'" class="bm-index-list">
         <q-expansion-item
-          v-for="card in indexCards"
-          :key="card.key"
-          :icon="indexIcon(card.key)"
-          :label="indexHeading(card)"
-          :default-opened="indexBase(card.key) === 'exlbt'"
+          v-for="section in verseIndexSections"
+          :key="section.key"
+          :icon="section.icon"
+          :label="verseIndexHeading(section.key)"
+          :model-value="!!verseOpen[section.key]"
           header-class="bg-primary text-white text-weight-bold"
           expand-icon-class="text-white"
           class="bm-index-section"
+          @update:model-value="openVerseSection(section.key, $event)"
         >
-          <div v-if="indexChips(card.key, card.val).length" class="q-pa-sm">
-            <q-chip
-              v-for="chip in indexChips(card.key, card.val)"
-              :key="chip.id"
-              clickable
-              dense
-              color="primary"
-              text-color="white"
-              @click="openIndexChip(chip)"
-            >{{ chip.label }}</q-chip>
+          <div v-if="verseOpen[section.key]" class="q-pa-sm">
+            <div v-if="!verseLoaded[section.key]" class="text-grey">{{ store.t('Loading...') }}</div>
+            <template v-else-if="verseChips(section.key).length">
+              <q-chip
+                v-for="chip in verseChips(section.key)"
+                :key="chip.id"
+                clickable
+                dense
+                color="primary"
+                text-color="white"
+                @click="openIndexChip(chip)"
+              >{{ chip.label }}</q-chip>
+            </template>
+            <div v-else-if="verseHtml[section.key]" class="bm-study-html" v-html="verseHtml[section.key]" />
+            <div v-else class="text-grey">{{ store.t('No entries found for this category.') }}</div>
           </div>
-          <div v-else class="bm-study-html q-pa-sm" v-html="card.val" />
         </q-expansion-item>
         <q-expansion-item
           v-if="verseCollections.promises.length"
           icon="verified"
           :label="`${store.t('Promises')} (${verseCollections.promises.length})`"
+          :model-value="!!verseOpen.promises"
           header-class="bg-primary text-white text-weight-bold"
           expand-icon-class="text-white"
           class="bm-index-section"
+          @update:model-value="verseOpen.promises = $event"
         >
-          <div class="q-pa-sm">
+          <div v-if="verseOpen.promises" class="q-pa-sm">
             <q-chip v-for="item in verseCollections.promises" :key="'p' + item.key" clickable dense outline color="primary" @click="openCollection('Promises', item)">{{ item.topic }}</q-chip>
           </div>
         </q-expansion-item>
@@ -292,11 +299,13 @@
           v-if="verseCollections.parallels.length"
           icon="compare_arrows"
           :label="`${store.t('Parallels')} (${verseCollections.parallels.length})`"
+          :model-value="!!verseOpen.parallels"
           header-class="bg-primary text-white text-weight-bold"
           expand-icon-class="text-white"
           class="bm-index-section"
+          @update:model-value="verseOpen.parallels = $event"
         >
-          <div class="q-pa-sm">
+          <div v-if="verseOpen.parallels" class="q-pa-sm">
             <q-chip v-for="item in verseCollections.parallels" :key="'a' + item.key" clickable dense outline color="primary" @click="openCollection('Parallels', item)">{{ item.topic }}</q-chip>
           </div>
         </q-expansion-item>
@@ -510,8 +519,19 @@ const analysisSections = [
   { label: 'Practical Living', icon: 'volunteer_activism' },
   { label: 'Summary', icon: 'summarize' },
 ]
-const indexes = ref<Record<string, string>>({})
 const passage = ref('')
+const verseIndexSections = [
+  { key: 'exlbp', icon: 'person' },
+  { key: 'exlbl', icon: 'place' },
+  { key: 'exlbt', icon: 'topic' },
+  { key: 'dictionaries', icon: 'import_contacts' },
+  { key: 'encyclopedia', icon: 'school' },
+]
+const verseHtml = ref<Record<string, string>>({})
+const verseLoaded = ref<Record<string, boolean>>({})
+const verseOpen = ref<Record<string, boolean>>({ exlbt: true })
+let verseGeneration = 0
+const verseJobs = new Map<string, Promise<void>>()
 const summarySource = ref('')
 interface CollectionHit { tool: number; number: number; topic: string; key: string }
 interface IndexChip { fn: string; id: string; label: string }
@@ -1137,8 +1157,7 @@ async function load() {
       break
     case 'Indexes':
       passage.value = `${store.bookName(props.tab.b, true)} ${props.tab.c}:${props.tab.v}`
-      indexes.value = (await callGo<Record<string, string>>('GetIndexes', props.tab.b, props.tab.c, props.tab.v)) || {}
-      verseCollections.value = (await callGo<{ promises: CollectionHit[]; parallels: CollectionHit[] }>('GetVerseCollections', props.tab.b, props.tab.c, props.tab.v)) || { promises: [], parallels: [] }
+      resetVerseIndexes()
       break
     case 'Summary': {
       passage.value = `${store.bookName(props.tab.b, true)} ${props.tab.c}`
@@ -1192,20 +1211,6 @@ function focusAnalysis() {
   sectionOpen.value = analysisParts.value.map((_, i) => i === open)
 }
 
-const indexCards = computed(() => {
-  const order = ['exlbp', 'exlbl', 'exlbt', 'dictionaries', 'encyclopedia']
-  return Object.entries(indexes.value)
-    .map(([key, val]) => ({ key, val }))
-    .sort((a, b) => {
-      const rank = (key: string) => {
-        const base = key.replace(/_(tc|sc)$/, '')
-        const at = order.indexOf(base)
-        return at < 0 ? order.length : at
-      }
-      return rank(a.key) - rank(b.key)
-    })
-})
-
 function indexBase(key: string) {
   return key.replace(/_(tc|sc)$/, '')
 }
@@ -1221,20 +1226,59 @@ function indexTitle(key: string) {
   return store.t(names[indexBase(key)] || key)
 }
 
-function indexIcon(key: string) {
-  const icons: Record<string, string> = {
-    dictionaries: 'dictionary',
-    encyclopedia: 'school',
-    exlbp: 'person',
-    exlbt: 'topic',
-    exlbl: 'place',
-  }
-  return icons[indexBase(key)] || 'list'
+function verseChips(key: string) {
+  return indexChips(key, verseHtml.value[key] || '')
 }
 
-function indexHeading(card: { key: string; val: string }) {
-  const chips = indexChips(card.key, card.val)
-  return chips.length ? `${indexTitle(card.key)} (${chips.length})` : indexTitle(card.key)
+function verseIndexHeading(key: string) {
+  const title = indexTitle(key)
+  if (!verseLoaded.value[key]) return title
+  const chips = verseChips(key)
+  return chips.length ? `${title} (${chips.length})` : title
+}
+
+function resetVerseIndexes() {
+  verseGeneration += 1
+  verseJobs.clear()
+  verseHtml.value = {}
+  verseLoaded.value = {}
+  verseOpen.value = { exlbt: true }
+  verseCollections.value = { promises: [], parallels: [] }
+  const gen = verseGeneration
+  void ensureVerseSection('exlbt', gen)
+  void loadVerseCollections(gen)
+}
+
+async function ensureVerseSection(key: string, gen = verseGeneration) {
+  if (verseLoaded.value[key]) return
+  const pending = verseJobs.get(key)
+  if (pending) return pending
+  const book = props.tab.b
+  const chapter = props.tab.c
+  const verse = props.tab.v
+  const job = (async () => {
+    const html = (await callGo<string>('GetIndexSection', book, chapter, verse, key)) || ''
+    if (gen !== verseGeneration) return
+    verseHtml.value = { ...verseHtml.value, [key]: html }
+    verseLoaded.value = { ...verseLoaded.value, [key]: true }
+  })()
+  verseJobs.set(key, job)
+  try {
+    await job
+  } finally {
+    if (verseJobs.get(key) === job) verseJobs.delete(key)
+  }
+}
+
+async function loadVerseCollections(gen: number) {
+  const collections = (await callGo<{ promises: CollectionHit[]; parallels: CollectionHit[] }>('GetVerseCollections', props.tab.b, props.tab.c, props.tab.v)) || { promises: [], parallels: [] }
+  if (gen !== verseGeneration) return
+  verseCollections.value = collections
+}
+
+function openVerseSection(key: string, open: boolean) {
+  verseOpen.value = { ...verseOpen.value, [key]: open }
+  if (open) void ensureVerseSection(key)
 }
 
 function openVerseTool(title: string, extra: Partial<TabItem> = {}) {

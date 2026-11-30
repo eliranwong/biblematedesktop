@@ -109,6 +109,8 @@ export function GetFamilyGraph(arg1:number):Promise<db.FamilyGraph>;
 
 export function GetHighlightPalette():Promise<Record<string, config.HighlightStyle>>;
 
+export function GetIndexSection(arg1:number,arg2:number,arg3:number,arg4:string):Promise<string>;
+
 export function GetIndexes(arg1:number,arg2:number,arg3:number):Promise<Record<string, string>>;
 
 export function GetLexiconEntry(arg1:string,arg2:string):Promise<string>;
@@ -146,6 +148,8 @@ export function GetReadingPlan():Promise<Record<string, Array<string>>>;
 export function GetResources():Promise<Record<string, any>>;
 
 export function GetScopeIndex(arg1:number,arg2:number):Promise<Record<string, Array<db.StudyChip>>>;
+
+export function GetScopeIndexSection(arg1:number,arg2:number,arg3:string):Promise<Array<db.StudyChip>>;
 
 export function GetScopePeopleGraph(arg1:number,arg2:number):Promise<db.ScopePeopleGraph>;
 
@@ -215,6 +219,8 @@ export function ReadAgentFileLink(arg1:string):Promise<main.WorkspaceDoc>;
 
 export function ReadWorkspaceFile(arg1:string):Promise<main.WorkspaceDoc>;
 
+export function RenderJourneyMap(arg1:Array<main.MapPlace>):Promise<main.JourneyPicture>;
+
 export function RescanResources():Promise<Record<string, any>>;
 
 export function ResolveAgentLink(arg1:string,arg2:string):Promise<main.AgentLink>;
@@ -226,6 +232,8 @@ export function RunAgentLookup(arg1:string):Promise<ai.AgentLookup>;
 export function SaveNote(arg1:number,arg2:number,arg3:number,arg4:string):Promise<void>;
 
 export function SaveNotepad(arg1:string):Promise<void>;
+
+export function SavePNG(arg1:string,arg2:string):Promise<string>;
 
 export function SaveSettings(arg1:config.UserSettings):Promise<void>;
 

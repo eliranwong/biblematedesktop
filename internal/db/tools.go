@@ -5826,25 +5826,54 @@ func PrepareBookHTML(content string, dark bool) string {
 }
 
 func FetchIndexes(indexDBPath string, b, c, v int, lang string) map[string]string {
-	conn, err := OpenReadOnly(indexDBPath)
-	if err != nil {
+	out := map[string]string{}
+	for _, section := range []string{"dictionaries", "encyclopedia", "exlbp", "exlbt", "exlbl"} {
+		if info := FetchIndexSection(indexDBPath, lang, b, c, v, section); info != "" {
+			out[verseIndexTable(lang, section)] = info
+		}
+	}
+	if len(out) == 0 {
 		return nil
 	}
+	return out
+}
+
+func verseIndexTable(lang, section string) string {
 	suffix := ""
 	if lang == "tc" {
 		suffix = "_tc"
 	} else if lang == "sc" {
 		suffix = "_sc"
 	}
-	tables := []string{"dictionaries", "encyclopedia", "exlbp" + suffix, "exlbt" + suffix, "exlbl" + suffix}
-	out := map[string]string{}
-	for _, tbl := range tables {
-		var info string
-		if err := conn.QueryRow(fmt.Sprintf("SELECT Information FROM %s WHERE Book=? AND Chapter=? AND Verse=? LIMIT 1", tbl), b, c, v).Scan(&info); err == nil && info != "" {
-			out[tbl] = normalizeStudyHTML(info)
-		}
+	switch section {
+	case "exlbp", "exlbl", "exlbt":
+		return section + suffix
+	case "dictionaries", "encyclopedia":
+		return section
+	default:
+		return ""
 	}
-	return out
+}
+
+// FetchIndexSection reads one verse-index table. The page asks for Bible Topics
+// first and reads another list when that heading is opened.
+func FetchIndexSection(indexDBPath, lang string, b, c, v int, section string) string {
+	tbl := verseIndexTable(lang, section)
+	if tbl == "" || indexDBPath == "" || b <= 0 {
+		return ""
+	}
+	conn, err := OpenReadOnly(indexDBPath)
+	if err != nil {
+		return ""
+	}
+	var info string
+	if err := conn.QueryRow(
+		fmt.Sprintf("SELECT Information FROM %s WHERE Book=? AND Chapter=? AND Verse=? LIMIT 1", tbl),
+		b, c, v,
+	).Scan(&info); err != nil || info == "" {
+		return ""
+	}
+	return normalizeStudyHTML(info)
 }
 
 func FetchBookAnalysis(dbPath string, b int) []string {
@@ -6248,80 +6277,92 @@ type StudyChip struct {
 // FetchScopeChips returns unique people, location, topic, dictionary, and encyclopedia
 // links for a book (chapter <= 0) or a single chapter.
 func FetchScopeChips(indexDB, lang string, book, chapter int) map[string][]StudyChip {
-	empty := map[string][]StudyChip{
-		"people": {}, "locations": {}, "topics": {}, "dictionaries": {}, "encyclopedia": {},
+	out := map[string][]StudyChip{}
+	for _, key := range []string{"people", "locations", "topics", "dictionaries", "encyclopedia"} {
+		out[key] = FetchScopeSection(indexDB, lang, book, chapter, key)
 	}
-	if indexDB == "" || book <= 0 {
-		return empty
-	}
-	conn, err := OpenReadOnly(indexDB)
-	if err != nil {
-		return empty
-	}
+	return out
+}
+
+func scopeIndexTable(lang, section string) (string, bool) {
 	suffix := ""
 	if lang == "tc" || lang == "sc" {
 		suffix = "_" + lang
 	}
-	tables := map[string]string{
-		"people":       "exlbp" + suffix,
-		"locations":    "exlbl" + suffix,
-		"topics":       "exlbt" + suffix,
-		"dictionaries": "dictionaries",
-		"encyclopedia": "encyclopedia",
+	switch section {
+	case "people":
+		return "exlbp" + suffix, true
+	case "locations":
+		return "exlbl" + suffix, true
+	case "topics":
+		return "exlbt" + suffix, true
+	case "dictionaries":
+		return "dictionaries", true
+	case "encyclopedia":
+		return "encyclopedia", true
+	default:
+		return "", false
 	}
-	for key, tbl := range tables {
-		q := fmt.Sprintf(`SELECT Information FROM %s WHERE Book=?`, tbl)
-		args := []any{book}
-		if chapter > 0 {
-			q += ` AND Chapter=?`
-			args = append(args, chapter)
-		}
-		rows, err := conn.Query(q, args...)
-		if err != nil {
+}
+
+// FetchScopeSection reads one index list. The book and chapter pages ask for a
+// list when its heading is opened, instead of reading every list first.
+func FetchScopeSection(indexDB, lang string, book, chapter int, section string) []StudyChip {
+	chips := []StudyChip{}
+	tbl, ok := scopeIndexTable(lang, section)
+	if !ok || indexDB == "" || book <= 0 {
+		return chips
+	}
+	conn, err := OpenReadOnly(indexDB)
+	if err != nil {
+		return chips
+	}
+	q := fmt.Sprintf(`SELECT Information FROM %s WHERE Book=?`, tbl)
+	args := []any{book}
+	if chapter > 0 {
+		q += ` AND Chapter=?`
+		args = append(args, chapter)
+	}
+	rows, err := conn.Query(q, args...)
+	if err != nil {
+		return chips
+	}
+	defer rows.Close()
+	seen := map[string]bool{}
+	for rows.Next() {
+		var info string
+		if err := rows.Scan(&info); err != nil {
 			continue
 		}
-		seen := map[string]bool{}
-		var chips []StudyChip
-		for rows.Next() {
-			var info string
-			if err := rows.Scan(&info); err != nil {
-				continue
-			}
-			if key == "encyclopedia" {
-				for _, m := range encycChipRe.FindAllStringSubmatch(info, -1) {
-					label := cleanChipLabel(m[3])
-					if label == "" {
-						continue
-					}
-					id := m[1] + ":::" + m[2]
-					if seen[id] {
-						continue
-					}
-					seen[id] = true
-					chips = append(chips, StudyChip{ID: id, Label: label})
-				}
-				continue
-			}
-			for _, m := range chipRefRe.FindAllStringSubmatch(info, -1) {
-				label := cleanChipLabel(m[2])
-				if key == "people" {
-					label = primaryName(label)
-				}
-				if label == "" || seen[m[1]] {
+		if section == "encyclopedia" {
+			for _, m := range encycChipRe.FindAllStringSubmatch(info, -1) {
+				label := cleanChipLabel(m[3])
+				if label == "" {
 					continue
 				}
-				seen[m[1]] = true
-				chips = append(chips, StudyChip{ID: m[1], Label: label})
+				id := m[1] + ":::" + m[2]
+				if seen[id] {
+					continue
+				}
+				seen[id] = true
+				chips = append(chips, StudyChip{ID: id, Label: label})
 			}
+			continue
 		}
-		rows.Close()
-		sort.Slice(chips, func(i, j int) bool { return chips[i].Label < chips[j].Label })
-		if chips == nil {
-			chips = []StudyChip{}
+		for _, m := range chipRefRe.FindAllStringSubmatch(info, -1) {
+			label := cleanChipLabel(m[2])
+			if section == "people" {
+				label = primaryName(label)
+			}
+			if label == "" || seen[m[1]] {
+				continue
+			}
+			seen[m[1]] = true
+			chips = append(chips, StudyChip{ID: m[1], Label: label})
 		}
-		empty[key] = chips
 	}
-	return empty
+	sort.Slice(chips, func(i, j int) bool { return chips[i].Label < chips[j].Label })
+	return chips
 }
 
 func cleanChipLabel(s string) string {

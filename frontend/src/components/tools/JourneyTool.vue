@@ -16,7 +16,7 @@
           dense
           outlined
           :placeholder="store.t('Search for a place or a passage')"
-          @focus="suggestOpen = true"
+          @focus="showSuggestions"
           @blur="hideSuggestions"
           @keyup.enter="onEnter"
           @keyup.esc="query = ''"
@@ -155,10 +155,16 @@ function formatKm(km: number) {
   return unit.value === 'mi' ? `${(km * 0.621371).toFixed(2)} ${store.t('miles')}` : `${km.toFixed(2)} ${store.t('km')}`
 }
 
+let hideTimer = 0
 function hideSuggestions() {
-  window.setTimeout(() => {
+  window.clearTimeout(hideTimer)
+  hideTimer = window.setTimeout(() => {
     suggestOpen.value = false
   }, 160)
+}
+function showSuggestions() {
+  window.clearTimeout(hideTimer)
+  suggestOpen.value = true
 }
 
 function remember() {
@@ -461,6 +467,9 @@ onUnmounted(() => {
   map = null
 })
 
+watch(query, (q) => {
+  if (q.trim()) showSuggestions()
+})
 watch(stops, () => {
   draw()
   if (!restoring) remember()

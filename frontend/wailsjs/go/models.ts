@@ -712,6 +712,20 @@ export namespace db {
 		}
 	}
 	
+	export class StudyChip {
+	    id: string;
+	    label: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StudyChip(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.label = source["label"];
+	    }
+	}
 	export class StudyHit {
 	    path: string;
 	    title: string;
@@ -977,6 +991,61 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class JourneyPin {
+	    x: number;
+	    y: number;
+	    n: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new JourneyPin(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.n = source["n"];
+	    }
+	}
+	export class JourneyPicture {
+	    png: string;
+	    width: number;
+	    height: number;
+	    pins: JourneyPin[];
+	    tiles: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new JourneyPicture(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.png = source["png"];
+	        this.width = source["width"];
+	        this.height = source["height"];
+	        this.pins = this.convertValues(source["pins"], JourneyPin);
+	        this.tiles = source["tiles"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class LocationArticle {
 	    html: string;
 	    name: string;
