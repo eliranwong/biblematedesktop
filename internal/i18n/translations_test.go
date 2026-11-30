@@ -32,6 +32,15 @@ func TestDrawerLabels(t *testing.T) {
 	if got := Get("sc", "Forward"); got != "前进" {
 		t.Fatalf("forward = %s", got)
 	}
+	if got := Get("tc", "Please select a Bible from the menu."); got != "請從選單選擇一本聖經。" {
+		t.Fatalf("pick bible = %s", got)
+	}
+	if got := Get("sc", "Please select a tool from the menu."); got != "请从菜单选择一个工具。" {
+		t.Fatalf("pick tool = %s", got)
+	}
+	if got := Get("tc", "Tool"); got != "工具" || Get("tc", "Bible Tabs") != "聖經標籤頁" || Get("sc", "Checking Bible data…") != "正在检查圣经资料…" {
+		t.Fatalf("tab labels bible=%s tool=%s check=%s", Get("tc", "Bible Tabs"), Get("tc", "Tool"), Get("sc", "Checking Bible data…"))
+	}
 	settings := map[string][2]string{
 		"Primary Bible":                         {"主要譯本", "主要译本"},
 		"Secondary Bible":                       {"對照譯本", "对照译本"},
@@ -39,6 +48,7 @@ func TestDrawerLabels(t *testing.T) {
 		"Greek Lexicon":                         {"希臘文詞典", "希腊文词典"},
 		"Hover Tooltip":                         {"懸停提示", "悬停提示"},
 		"Show Tabs":                             {"顯示分頁", "显示分页"},
+		"Check for library updates at launch":   {"啟動時檢查資料更新", "启动时检查资料更新"},
 		"Font Size (%)":                         {"字體大小（%）", "字体大小（%）"},
 		"Bible Version":                         {"聖經譯本", "圣经译本"},
 		"Previous Chapter":                      {"上一章", "上一章"},

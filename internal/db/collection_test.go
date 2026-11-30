@@ -55,6 +55,34 @@ func TestPromiseTopicsResolveVerses(t *testing.T) {
 	if hope != "HOPE" || strings.Count(hopePassages, "; ") < 1 {
 		t.Fatalf("HOPE should join both stored topics, got %q passages %d", hope, strings.Count(hopePassages, "; ")+1)
 	}
+	_, barabbas := FetchCollectionEntry(coll, "PARALLEL", "3.465")
+	barabbasRefs := parser.NewVerseParser("eng").ExpandRefs(parser.NewVerseParser("eng").ExtractAllReferences(barabbas, true))
+	citesOmitted := false
+	for _, r := range barabbasRefs {
+		if r == [3]int{42, 23, 17} {
+			citesOmitted = true
+		}
+	}
+	if !citesOmitted {
+		t.Fatal("Jesus or Barabbas should cite Luke 23:17")
+	}
+	net := home + "/biblemate/data/bibles/NET.bible"
+	if _, err := os.Stat(net); err == nil {
+		books, chapters := CountPresentVerses(net, barabbasRefs)
+		listed := FetchVersesByRef(net, "NET", "eng", barabbasRefs)
+		sum := 0
+		for _, n := range books {
+			sum += n
+		}
+		if chapters["42:23"] != 6 || sum != len(listed) {
+			t.Fatalf("NET Barabbas count chapter=%d total=%d listed=%d", chapters["42:23"], sum, len(listed))
+		}
+		for _, row := range listed {
+			if row.Book == 42 && row.Chapter == 23 && row.Verse == 17 {
+				t.Fatal("NET list included Luke 23:17")
+			}
+		}
+	}
 	_, parallel := FetchCollectionEntry(coll, "PARALLEL", "0.1")
 	expanded := parser.NewVerseParser("eng").ExpandRefs(parser.NewVerseParser("eng").ExtractAllReferences(parallel, true))
 	if len(expanded) < 4 {

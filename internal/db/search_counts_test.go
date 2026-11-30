@@ -32,6 +32,144 @@ func TestLiteralSearchRespectsCase(t *testing.T) {
 	}
 }
 
+func TestApostropheSearchMatchesEitherMark(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "APOS.bible")
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`CREATE TABLE Verses (Book INT, Chapter INT, Verse INT, Scripture TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`INSERT INTO Verses VALUES (1,2,21,'the man’s side'), (1,2,22,'the man''s rib'), (43,3,16,'For God so loved'), (19,23,1,'score 100 today'), (19,23,2,'score 100%')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close()
+
+	for _, query := range []string{"man's", "man’s"} {
+		got := SearchBibleContent(query, []string{path}, nil, 1, 5, false, 20, "eng", false, "", nil)
+		if len(got.Results) != 2 {
+			t.Fatalf("%s hits = %+v", query, got.Results)
+		}
+	}
+	percent := SearchBibleContent("100%", []string{path}, nil, 1, 5, false, 20, "eng", false, "", nil)
+	if len(percent.Results) != 1 || !strings.Contains(percent.Results[0].Content, "100%") {
+		t.Fatalf("a percent sign is not a wildcard: %+v", percent.Results)
+	}
+}
+
+func TestReferenceSearchCountsOnlyBiblesThatHaveTheVerse(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "MISS.bible")
+	present := filepath.Join(dir, "HAVE.bible")
+	for _, path := range []string{missing, present} {
+		conn, err := sql.Open("sqlite", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := conn.Exec(`CREATE TABLE Verses (Book INT, Chapter INT, Verse INT, Scripture TEXT)`); err != nil {
+			t.Fatal(err)
+		}
+		if path == present {
+			if _, err := conn.Exec(`INSERT INTO Verses VALUES (40,17,21,'Howbeit this kind goeth not out but by prayer and fasting.')`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := conn.Exec(`INSERT INTO Verses VALUES (43,3,16,'For God so loved'), (43,3,17,'For God sent not his Son')`); err != nil {
+			t.Fatal(err)
+		}
+		_ = conn.Close()
+	}
+
+	got := SearchBibleContent("Matthew 17:21", []string{missing, present}, nil, 1, 5, false, 20, "eng", false, "", nil)
+	if len(got.Results) != 1 || got.Results[0].Bible != "HAVE" || got.BookCounts[40] != 1 {
+		t.Fatalf("missing verse counted a Bible that does not have it: results=%+v counts=%v", got.Results, got.BookCounts)
+	}
+	span := SearchBibleContent("Matthew 17:21-21", []string{missing, present}, nil, 1, 5, false, 20, "eng", false, "", nil)
+	if len(span.Results) != 1 || span.BookCounts[40] != 1 {
+		t.Fatalf("empty range still counted: results=%+v counts=%v", span.Results, span.BookCounts)
+	}
+	both := SearchBibleContent("John 3:16-17", []string{missing, present}, nil, 1, 5, false, 20, "eng", false, "", nil)
+	if len(both.Results) != 2 || both.BookCounts[43] != 2 {
+		t.Fatalf("a range present in both Bibles = results %d counts %v", len(both.Results), both.BookCounts)
+	}
+}
+
+func TestIndexedVerseCountSkipsMissingAndRepeated(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "IDX.bible")
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`CREATE TABLE Verses (Book INT, Chapter INT, Verse INT, Scripture TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`INSERT INTO Verses VALUES (40,1,1,'first'), (40,1,2,'second')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close()
+
+	refs := [][3]int{{40, 1, 1}, {40, 1, 1}, {40, 1, 3}, {40, 1, 2}}
+	got := LoadIndexedVerses([]string{path}, refs, "eng", 20)
+	if got.BookCounts[40] != 2 || got.ChapterCounts["40:1"] != 2 || len(got.Results) != 2 || got.LimitReached {
+		t.Fatalf("repeated and missing verses: results=%d counts=%v chapters=%v limited=%v", len(got.Results), got.BookCounts, got.ChapterCounts, got.LimitReached)
+	}
+	capped := LoadIndexedVerses([]string{path}, refs, "eng", 1)
+	if !capped.LimitReached || len(capped.Results) != 1 || capped.BookCounts[40] != 2 {
+		t.Fatalf("the chart keeps every verse while the list stops: results=%d counts=%v limited=%v", len(capped.Results), capped.BookCounts, capped.LimitReached)
+	}
+}
+
+func TestLivePersonSearchSkipsOmittedVerse(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	people := home + "/biblemate/data/data/biblePeople.data"
+	index := home + "/biblemate/data/indexes2.sqlite"
+	net := home + "/biblemate/data/bibles/NET.bible"
+	for _, path := range []string{people, index, net} {
+		if _, err := os.Stat(path); err != nil {
+			t.Skip("study data not installed")
+		}
+	}
+	refs, ok, _ := IndexEntryRefs(people, index, "BP2740", "eng", 0)
+	if !ok || len(refs) != 17 {
+		t.Fatalf("Silas verses = %d ok=%v", len(refs), ok)
+	}
+	got := LoadIndexedVerses([]string{net}, refs, "eng", 5)
+	total := 0
+	for _, n := range got.BookCounts {
+		total += n
+	}
+	if total != 16 || got.ChapterCounts["44:15"] != 4 || len(got.Results) != 4 || !got.LimitReached {
+		t.Fatalf("Acts 15:34 was counted for the NET: total=%d chapter=%d list=%d limited=%v", total, got.ChapterCounts["44:15"], len(got.Results), got.LimitReached)
+	}
+	for _, row := range got.Results {
+		if row.Book == 44 && row.Chapter == 15 && row.Verse == 34 {
+			t.Fatal("the NET list includes Acts 15:34")
+		}
+	}
+}
+
+func TestLiveApostropheSearch(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/bibles/NET.bible"
+	if _, err := os.Stat(path); err != nil {
+		t.Skip("NET bible not installed")
+	}
+	got := SearchBibleContent("man's", []string{path}, nil, 1, 5, false, 5, "eng", false, "", nil)
+	if len(got.Results) == 0 {
+		t.Fatal("a straight apostrophe did not find the NET wording")
+	}
+	kjv := home + "/biblemate/data/bibles/KJV.bible"
+	if _, err := os.Stat(kjv); err != nil {
+		return
+	}
+	curly := SearchBibleContent("man’s", []string{kjv}, nil, 1, 5, false, 5, "eng", false, "", nil)
+	if len(curly.Results) == 0 {
+		t.Fatal("a curly apostrophe did not find the KJV wording")
+	}
+}
+
 func TestSearchBibleBookCounts(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	path := home + "/biblemate/data/bibles/NET.bible"

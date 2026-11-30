@@ -138,6 +138,7 @@ import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
 import { downloadBarChart } from '../../utils/chartImage'
 import { verseComparisonBibles } from '../../utils/bibleOptions'
+import { containsFolded } from '../../utils/textFold'
 
 interface XrefVerse {
   ref: string
@@ -164,13 +165,13 @@ const bookFilter = ref<number | null>(null)
 const chapterFilter = ref<number | null>(null)
 
 const visible = computed(() => {
-  const q = (filterText.value || '').trim().toLowerCase()
+  const q = (filterText.value || '').trim()
   return verses.value.filter((v) => {
     if (bookFilter.value != null && v.b !== bookFilter.value) return false
     if (chapterFilter.value != null && v.c !== chapterFilter.value) return false
     if (!q) return true
-    const plain = v.content.replace(/<[^>]+>/g, ' ').toLowerCase()
-    return v.ref.toLowerCase().includes(q) || plain.includes(q)
+    const plain = v.content.replace(/<[^>]+>/g, ' ')
+    return containsFolded(v.ref, q) || containsFolded(plain, q)
   })
 })
 

@@ -71,6 +71,39 @@ func TestChronologyReferences(t *testing.T) {
 	if len(ezek) != 1 || ezek[0].Book != 26 || ezek[0].Chapter != 1 || ezek[0].EndChapter != 5 {
 		t.Fatalf("ezekiel = %+v", ezek)
 	}
+	acts := p.ExtractAllReferences("Acts 3:1 --4:31", false)
+	if len(acts) != 1 || acts[0].Book != 44 || acts[0].Chapter != 3 || acts[0].Verse != 1 || acts[0].EndChapter != 4 || acts[0].EndVerse != 31 {
+		t.Fatalf("acts range = %+v", acts)
+	}
+	through := p.ExtractAllReferences("Ezek 32:1 --39:29", false)
+	if len(through) != 1 || through[0].Book != 26 || through[0].Chapter != 32 || through[0].Verse != 1 || through[0].EndChapter != 39 || through[0].EndVerse != 29 {
+		t.Fatalf("ezekiel through = %+v", through)
+	}
+	isaiah := p.ExtractAllReferences("2 Chr 29:3 / Isaiah 14:28-32", false)
+	if len(isaiah) != 2 || isaiah[0].Book != 14 || isaiah[0].Chapter != 29 || isaiah[0].Verse != 3 || isaiah[1].Book != 23 || isaiah[1].Chapter != 14 || isaiah[1].Verse != 28 || isaiah[1].EndVerse != 32 {
+		t.Fatalf("slash = %+v", isaiah)
+	}
+	fall := p.ExtractAllReferences("2 Kgs 25:8; Jer 39:2; 52:5, 12 / Ezek 26 --28; 30:20--31:18; Jer 44", false)
+	want := []VerseRef{
+		{Book: 12, Chapter: 25, Verse: 8},
+		{Book: 24, Chapter: 39, Verse: 2},
+		{Book: 24, Chapter: 52, Verse: 5},
+		{Book: 24, Chapter: 52, Verse: 12},
+		{Book: 26, Chapter: 26, Verse: 1, EndChapter: 28},
+		{Book: 26, Chapter: 30, Verse: 20, EndChapter: 31, EndVerse: 18},
+		{Book: 24, Chapter: 44, Verse: 1},
+	}
+	if len(fall) != len(want) {
+		t.Fatalf("fall = %+v", fall)
+	}
+	for i, ref := range want {
+		if fall[i] != ref {
+			t.Fatalf("fall[%d] = %+v, want %+v", i, fall[i], ref)
+		}
+	}
+	if len(p.ExtractAllReferences("10 Tishri/October 23", false)) != 0 || len(p.ExtractAllReferences("Ezra 4:24 /Haggai/ Zech 1:1-6", false)) != 2 {
+		t.Fatalf("haggai slash = %+v", p.ExtractAllReferences("Ezra 4:24 /Haggai/ Zech 1:1-6", false))
+	}
 	one("25 Kislev; 1 Mac 4:52", 81, 4, 52)
 	one("1 Maccabees 4:52", 81, 4, 52)
 	rom := p.ExtractAllReferences("cf. Rom 15:24, 28", false)

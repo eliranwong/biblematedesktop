@@ -174,6 +174,7 @@ type UserSettings struct {
 	LayoutSwapButton           bool              `json:"layout_swap_button"`
 	BibleSelectButton          bool              `json:"bible_select_button"`
 	ShowTabs                   bool              `json:"show_tabs"`
+	CheckLibraryOnLaunch       bool              `json:"check_library_on_launch"`
 	LoopAudio                  bool              `json:"loop_audio"`
 	LoopPodcast                bool              `json:"loop_podcast"`
 	MediaRate                  float64           `json:"media_rate"`
@@ -241,6 +242,7 @@ func DefaultUserSettings() UserSettings {
 		LayoutSwapButton:        true,
 		BibleSelectButton:       true,
 		ShowTabs:                true,
+		CheckLibraryOnLaunch:    true,
 		LoopAudio:               true,
 		LoopPodcast:             true,
 		MediaRate:               1,

@@ -22,6 +22,49 @@ func TestXrefChartSkipsTheLookedUpVerse(t *testing.T) {
 	}
 }
 
+func TestCitedVerseCountSkipsOmittedVerse(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	xrefPath := filepath.Join(home, "biblemate", "data", "cross-reference.sqlite")
+	netPath := filepath.Join(home, "biblemate", "data", "bibles", "NET.bible")
+	if _, err := os.Stat(xrefPath); err != nil {
+		t.Skip("cross-reference database not installed")
+	}
+	if _, err := os.Stat(netPath); err != nil {
+		t.Skip("NET not installed")
+	}
+	info := FetchXrefs(xrefPath, 1, 34, 14)
+	p := parser.NewVerseParser("eng")
+	src := p.BcvToVerseReference(parser.VerseRef{Book: 1, Chapter: 34, Verse: 14}, false)
+	refs := p.ExtractExhaustiveReferences(src + "; " + info)
+	citesOmitted := false
+	parsedChapter := 0
+	for _, ref := range refs[1:] {
+		if ref == [3]int{40, 23, 14} {
+			citesOmitted = true
+		}
+		if ref[0] == 40 && ref[1] == 23 {
+			parsedChapter++
+		}
+	}
+	if !citesOmitted {
+		t.Fatal("Genesis 34:14 should cite Matthew 23:14")
+	}
+	books, chapters := CitedVerseCounts(netPath, [][][3]int{refs})
+	sum := 0
+	for _, n := range books {
+		sum += n
+	}
+	listed := FetchVersesByRef(netPath, "NET", "eng", refs[1:])
+	if chapters["40:23"] != parsedChapter-1 || sum != len(listed) {
+		t.Fatalf("NET xref count chapter=%d parsed=%d total=%d listed=%d", chapters["40:23"], parsedChapter, sum, len(listed))
+	}
+	for _, row := range listed {
+		if row.Book == 40 && row.Chapter == 23 && row.Verse == 14 {
+			t.Fatal("NET list included Matthew 23:14")
+		}
+	}
+}
+
 func TestMarkLeadingSourcesSkipsLaterCitation(t *testing.T) {
 	verses := []SearchVerseResult{
 		{Book: 1, Chapter: 1, Verse: 1},

@@ -130,6 +130,7 @@ import { callGo } from '../../bridge/wails'
 import { downloadBarChart } from '../../utils/chartImage'
 import { TabItem, useAppStore } from '../../stores/appStore'
 import { verseComparisonBibles } from '../../utils/bibleOptions'
+import { containsFolded } from '../../utils/textFold'
 
 interface Topic { tool: number; number: number; topic: string; key: string }
 interface Verse { ref: string; content: string; bible: string; b: number; c: number; v: number }
@@ -160,19 +161,19 @@ const outline = ref<OutlineChapter[]>([])
 
 const table = computed(() => (props.tab.title === 'Promises' ? 'PROMISES' : 'PARALLEL'))
 function titleMatches(q: string) {
-  const needle = q.trim().toLowerCase()
+  const needle = q.trim()
   if (!needle || /^\d+\.\d+$/.test(needle)) return topics.value
-  return topics.value.filter((t) => t.topic.toLowerCase().includes(needle) || t.key.includes(needle))
+  return topics.value.filter((t) => containsFolded(t.topic, needle) || t.key.includes(needle))
 }
 
 const filteredTopics = computed(() => meaningHits.value || titleMatches(query.value))
 const visible = computed(() => {
-  const q = filter.value.trim().toLowerCase()
+  const q = filter.value.trim()
   return verses.value.filter((v) => {
     if (bookFilter.value != null && v.b !== bookFilter.value) return false
     if (chapterFilter.value != null && v.c !== chapterFilter.value) return false
     if (!q) return true
-    return v.ref.toLowerCase().includes(q) || plain(v.content).toLowerCase().includes(q)
+    return containsFolded(v.ref, q) || containsFolded(plain(v.content), q)
   })
 })
 const matchCount = computed(() => Object.values(fullBookCounts.value).reduce((sum, n) => sum + (Number(n) || 0), 0))

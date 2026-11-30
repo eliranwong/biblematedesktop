@@ -247,6 +247,7 @@ import { TabItem, useAppStore } from '../../stores/appStore'
 import { bookListLabel, bookMatches, labeledBibleOptions, optionCode, originalBibleOrder, readerTitle, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
 import { downloadBarChart } from '../../utils/chartImage'
 import { wordDiff } from '../../utils/wordDiff'
+import { foldApostrophes } from '../../utils/textFold'
 
 interface VerseHit {
   ref: string
@@ -328,9 +329,9 @@ const showLimitNotice = computed(() => limitReached.value && matchTotal.value > 
 const ntCount = computed(() => sumBooks((b) => b >= 40))
 
 function matchesFilter(row: VerseHit, needle: string) {
-  const raw = `${row.ref} ${row.content.replace(/<[^>]+>/g, '')}`
+  const raw = foldApostrophes(`${row.ref} ${row.content.replace(/<[^>]+>/g, '')}`)
   const hay = caseSensitive.value ? raw : raw.toLowerCase()
-  const term = caseSensitive.value ? needle : needle.toLowerCase()
+  const term = caseSensitive.value ? foldApostrophes(needle) : foldApostrophes(needle).toLowerCase()
   if (searchMode.value === 2) {
     try {
       return new RegExp(term).test(hay)
@@ -450,7 +451,7 @@ function highlightQuery(html: string, q: string) {
       re = new RegExp(needle, caseSensitive.value ? 'g' : 'gi')
       if (re.test('')) return html
     } else {
-      const esc = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const esc = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’‘ʼ`]/g, "['’‘ʼ`]")
       re = new RegExp(esc, caseSensitive.value ? 'g' : 'gi')
     }
   } catch {

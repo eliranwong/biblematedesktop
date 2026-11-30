@@ -226,7 +226,7 @@
       </div>
 
       <!-- Timelines: one period at a time, matching the web viewer -->
-      <div v-else-if="tab.title === 'Timelines' && currentPeriod" class="column items-center">
+      <div v-else-if="tab.title === 'Timelines' && currentPeriod" :class="fitTimeline ? 'column items-center full-width' : 'bm-timeline-actual'">
         <img
           :src="`${store.mediaBaseURL}/timelines/${currentPeriod.file}`"
           :alt="currentPeriod.title"
@@ -1302,6 +1302,18 @@ onMounted(() => {
 }
 .bm-chronology :deep(.q-timeline--dense--right .q-timeline__entry--icon .q-timeline__dot) {
   left: 8px;
+}
+.bm-timeline-actual {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: max-content;
+  min-width: 100%;
+}
+.bm-timeline-actual img,
+.bm-timeline-actual .text-caption {
+  margin-left: auto;
+  margin-right: auto;
 }
 .bm-chron-ref {
   border: 0;

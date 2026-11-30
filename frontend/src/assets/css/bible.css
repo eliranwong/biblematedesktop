@@ -82,6 +82,7 @@ verse {
 }
 .bm-study-html {
   font-size: 1.1rem;
+  overflow-x: auto;
 }
 .bm-study-html pp,
 .bm-study-html p {
@@ -651,6 +652,17 @@ html, body, #app, .q-layout {
   overflow: hidden;
 }
 
+/* The secondary gold is readable on the dark window and faint on a light one. */
+body:not(.body--dark) .bm-area-tabs.text-secondary,
+body:not(.body--dark) .bm-area-tabs .q-tab,
+body:not(.body--dark) .bm-area-tabs .q-tab__label,
+body:not(.body--dark) .bm-area-tabs .q-btn {
+  color: #2a2822 !important;
+}
+body:not(.body--dark) .bm-area-tabs .q-tab__indicator {
+  background: #2a2822;
+}
+
 .q-tab-panels,
 .q-tab-panels > .q-panel-parent,
 .q-tab-panels .q-panel,
@@ -775,16 +787,21 @@ body.body--dark .bm-xref-source {
 .bm-book :where(p, li, td, th, div, span, font, blockquote) {
   font-size: 1em !important;
 }
-.bm-book table,
 .bm-book video {
   max-width: 100%;
   height: auto;
 }
-.bm-study-html table,
+.bm-study-html table {
+  width: max-content !important;
+  min-width: 100%;
+  max-width: none !important;
+  table-layout: auto;
+  border-collapse: collapse;
+}
 .tooltip-content table {
-  width: 100% !important;
+  width: 100%;
   max-width: 100%;
-  table-layout: fixed;
+  table-layout: auto;
   border-collapse: collapse;
 }
 .bm-study-html td,

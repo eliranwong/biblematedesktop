@@ -324,6 +324,14 @@ func TestApplyStudyDarkInk(t *testing.T) {
 	if !strings.Contains(bookInk, ">6.</span>") || !strings.Contains(bookInk, ">Bolton</p>") || !strings.Contains(bookInk, ">Psa 57:5</span>") || !strings.Contains(bookInk, ">£</sup>") || !strings.Contains(bookInk, "#fca5a5") || !strings.Contains(bookInk, "#93c5fd") || !strings.Contains(bookInk, "#e9d5ff") || !strings.Contains(bookInk, "#86efac") || !strings.Contains(bookInk, "border-color:#990000") {
 		t.Fatalf("light book ink missing: %s", bookInk)
 	}
+	greek := ApplyStudyDark(`<span style="color:#330033;">kai</span> <span style="color:#003300;">diethrei</span> <span style="color:#333300;">CLASSIFICATION</span> <span style="color:#666600">(1)</span> <span style="color:#006600">294</span> <span style="color:#330000">Usage</span> <span style="color:#993300">note</span> <span style="color:#008080">teal</span> <span style="border-color:#333300">keep</span>`)
+	greekLow := strings.ToLower(greek)
+	if strings.Contains(greekLow, `style="color:#330033`) || strings.Contains(greekLow, `style="color:#003300`) || strings.Contains(greekLow, `style="color:#333300`) || strings.Contains(greekLow, `style="color:#666600`) || strings.Contains(greekLow, `style="color:#006600`) || strings.Contains(greekLow, `style="color:#330000`) || strings.Contains(greekLow, `style="color:#993300`) || strings.Contains(greekLow, `style="color:#008080`) {
+		t.Fatalf("dark greek ink remains: %s", greek)
+	}
+	if !strings.Contains(greek, ">kai</span>") || !strings.Contains(greek, ">CLASSIFICATION</span>") || !strings.Contains(greek, "#e9d5ff") || !strings.Contains(greek, "#86efac") || !strings.Contains(greek, "#fde68a") || !strings.Contains(greek, "#fca5a5") || !strings.Contains(greek, "#5eead4") || !strings.Contains(greek, "border-color:#333300") {
+		t.Fatalf("light greek ink missing: %s", greek)
+	}
 	cba := ApplyStudyDark(`<table bgcolor="#f0f0f0" border="1"><tr><td>God (or He) created</td></tr></table>`)
 	if strings.Contains(strings.ToLower(cba), "#f0f0f0") || !strings.Contains(cba, `bgcolor="#212121"`) || !strings.Contains(cba, "God (or He) created") {
 		t.Fatalf("companion table: %s", cba)

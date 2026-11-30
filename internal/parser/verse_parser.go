@@ -244,11 +244,13 @@ func (p *VerseParser) ExtractAllReferences(input string, tagged bool) []VerseRef
 	}
 
 	// Normalize Chinese full-width punctuation and the dashes used in chronology ranges.
+	// A chronology range is often written with two hyphens, as in Acts 3:1 --4:31.
 	norm := strings.NewReplacer("：", ":", "；", ";", "，", ",", "、", ",", "－", "-", "—", "-", "–", "-", "||", ";").Replace(input)
+	norm = strings.ReplaceAll(norm, "--", "-")
 	norm = normalizeRomanBooks(norm)
-	// Split on semicolons or newlines
+	// A slash separates passages, as in "2 Chr 29:3 / Isaiah 14:28-32".
 	parts := strings.FieldsFunc(norm, func(r rune) bool {
-		return r == ';' || r == '\n'
+		return r == ';' || r == '\n' || r == '/'
 	})
 
 	lastBook := 0

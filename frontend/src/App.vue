@@ -75,7 +75,7 @@
           <template #before>
             <div v-show="layout !== 3" class="column full-height no-wrap">
               <div v-if="store.settings.show_tabs !== false" class="row items-center bg-transparent" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-                <q-tabs v-model="store.activeArea1Tab" dense align="left" class="col text-secondary" inline-label outside-arrows mobile-arrows>
+                <q-tabs v-model="store.activeArea1Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area1Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area1Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(1, t.id)" />
                   </q-tab>
@@ -130,7 +130,7 @@
           <template #after>
             <div v-show="layout !== 1" class="column full-height no-wrap">
               <div v-if="store.settings.show_tabs !== false" class="row items-center bg-transparent" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-                <q-tabs v-model="store.activeArea2Tab" dense align="left" class="col text-secondary" inline-label outside-arrows mobile-arrows>
+                <q-tabs v-model="store.activeArea2Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area2Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area2Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(2, t.id)" />
                   </q-tab>
@@ -574,7 +574,8 @@ onMounted(async () => {
   store.settings = settings
   store.translations = translations
   store.applyTheme()
-  await runLibrary(false)
+  if (store.settings.check_library_on_launch === false) await finishBoot()
+  else await runLibrary(false)
 })
 
 watch(() => store.libraryNonce, (n) => {

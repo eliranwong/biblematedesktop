@@ -154,6 +154,7 @@ export namespace config {
 	    layout_swap_button: boolean;
 	    bible_select_button: boolean;
 	    show_tabs: boolean;
+	    check_library_on_launch: boolean;
 	    loop_audio: boolean;
 	    loop_podcast: boolean;
 	    media_rate: number;
@@ -233,6 +234,7 @@ export namespace config {
 	        this.layout_swap_button = source["layout_swap_button"];
 	        this.bible_select_button = source["bible_select_button"];
 	        this.show_tabs = source["show_tabs"];
+	        this.check_library_on_launch = source["check_library_on_launch"];
 	        this.loop_audio = source["loop_audio"];
 	        this.loop_podcast = source["loop_podcast"];
 	        this.media_rate = source["media_rate"];

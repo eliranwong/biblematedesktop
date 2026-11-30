@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=BibleMate AI Desktop
+Comment=Automate Your Bible Study
+Exec=/home/YOUR_USERNAME/.local/bin/BibleMateAI %u
+Icon=/home/YOUR_USERNAME/.local/share/icons/biblemateai.png
+Terminal=false
+Categories=Education;Utility;
+StartupWMClass=BibleMateAI
+MimeType=x-scheme-handler/biblemate;

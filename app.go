@@ -436,46 +436,16 @@ func (a *App) searchBible(query string, bibles []string, bookFilter []int, mode 
 	if db.IsMorphologyQuery(query) {
 		morphDB := a.cfg.ResolveDB("morphology.sqlite", custom)
 		refs, _ := db.MorphologyRefs(morphDB, query, bookFilter, 0, 0)
-		return versesFromAllRefs(paths, refs, s.UiLanguage, limit)
+		return db.LoadIndexedVerses(paths, refs, s.UiLanguage, limit)
 	}
 	if refs, ok, _ := db.IndexEntryRefs(filepath.Join(a.cfg.DataDir, "data", "biblePeople.data"), filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), query, s.UiLanguage, 0); ok {
-		return versesFromAllRefs(paths, refs, s.UiLanguage, limit)
+		return db.LoadIndexedVerses(paths, refs, s.UiLanguage, limit)
 	}
 	var queryVector []float32
 	if mode == 3 {
 		queryVector, _ = db.EmbedQuery(query)
 	}
 	return db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, limit, s.UiLanguage, true, filepath.Join(a.cfg.DataDir, "vectors", "bible.db"), queryVector)
-}
-
-// versesFromAllRefs loads verse text up to the display limit and counts every match.
-// The chart uses the full counts. The verse list stops at the limit.
-func versesFromAllRefs(paths []string, refs [][3]int, lang string, limit int) db.BibleSearchResponse {
-	resp := db.BibleSearchResponse{
-		Results:       []db.SearchVerseResult{},
-		BookCounts:    map[int]int{},
-		ChapterCounts: map[string]int{},
-	}
-	n := len(paths)
-	if n < 1 {
-		n = 1
-	}
-	for _, r := range refs {
-		resp.BookCounts[r[0]] += n
-		resp.ChapterCounts[fmt.Sprintf("%d:%d", r[0], r[1])] += n
-	}
-	show := refs
-	if limit > 0 && len(refs) > limit {
-		show = refs[:limit]
-		resp.LimitReached = true
-	}
-	for _, path := range paths {
-		abb := strings.TrimSuffix(filepath.Base(path), ".bible")
-		for _, verse := range db.FetchVersesByRef(path, abb, lang, show) {
-			resp.Results = append(resp.Results, verse)
-		}
-	}
-	return resp
 }
 
 // --- Tooltips ---
@@ -585,7 +555,10 @@ func (a *App) xrefQuery(bible string, b, c, v int, query string, all bool) map[s
 			groups = append(groups, refs)
 		}
 	}
-	bookCounts, chapterCounts := db.XrefChartCounts(groups)
+	dbPath := a.cfg.GetBiblePath(bible, custom)
+	// A citation such as Matthew 23:14 is in the cross-reference list and missing from the NET.
+	// Count the verses that Bible contains, so the chart matches the list.
+	bookCounts, chapterCounts := db.CitedVerseCounts(dbPath, groups)
 	limit := s.VersesLimit
 	if limit <= 0 {
 		limit = 2000
@@ -596,7 +569,6 @@ func (a *App) xrefQuery(bible string, b, c, v int, query string, all bool) map[s
 		show = expanded[:limit]
 		limited = true
 	}
-	dbPath := a.cfg.GetBiblePath(bible, custom)
 	abb := strings.TrimSuffix(filepath.Base(dbPath), ".bible")
 	verses := db.MarkLeadingSources(db.FetchVersesByRef(dbPath, abb, lang, show), inputRefs)
 	return map[string]any{
@@ -747,12 +719,10 @@ func (a *App) collectionVerses(table, key, bible string, all bool) map[string]an
 	topic, passages := db.FetchCollectionEntry(coll, table, key)
 	p := parser.NewVerseParser(s.UiLanguage)
 	allRefs := p.ExpandRefs(p.ExtractAllReferences(passages, true))
-	bookCounts := map[int]int{}
-	chapterCounts := map[string]int{}
-	for _, r := range allRefs {
-		bookCounts[r[0]]++
-		chapterCounts[fmt.Sprintf("%d:%d", r[0], r[1])]++
-	}
+	biblePath := a.cfg.GetBiblePath(bible, a.cfg.IsCustomAuthorized())
+	// A range such as Luke 23:17-23 includes a verse the NET does not have.
+	// Count the verses that Bible actually contains, so the chart matches the list.
+	bookCounts, chapterCounts := db.CountPresentVerses(biblePath, allRefs)
 	refs := allRefs
 	limit := s.VersesLimit
 	limited := false
@@ -760,7 +730,7 @@ func (a *App) collectionVerses(table, key, bible string, all bool) map[string]an
 		refs = refs[:limit]
 		limited = true
 	}
-	verses := db.FetchVersesByRef(a.cfg.GetBiblePath(bible, a.cfg.IsCustomAuthorized()), bible, s.UiLanguage, refs)
+	verses := db.FetchVersesByRef(biblePath, bible, s.UiLanguage, refs)
 	if verses == nil {
 		verses = []db.SearchVerseResult{}
 	}

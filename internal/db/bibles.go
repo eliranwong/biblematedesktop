@@ -48,6 +48,19 @@ func MarkLeadingSources(verses []SearchVerseResult, sources [][3]int) []SearchVe
 	return verses
 }
 
+// CitedVerseCounts counts citations after the looked-up verse that starts each group,
+// and only when that Bible contains the verse. The list still shows the looked-up verse.
+func CitedVerseCounts(dbPath string, groups [][][3]int) (map[int]int, map[string]int) {
+	var cited [][3]int
+	for _, group := range groups {
+		if len(group) == 0 {
+			continue
+		}
+		cited = append(cited, group[1:]...)
+	}
+	return CountPresentVerses(dbPath, cited)
+}
+
 // XrefChartCounts counts citations after the looked-up verse that starts each group.
 // The verse list still shows that verse. The chart counts the references it points to.
 func XrefChartCounts(groups [][][3]int) (map[int]int, map[string]int) {
@@ -420,6 +433,35 @@ func MorphologyBreakdown(morphDB, query string, books []int, chapter int) []Morp
 	return out
 }
 
+// literalVersePattern searches the words the user typed.
+// A typed apostrophe and the curly mark in the NET or the KJV are the same letter.
+// A percent sign stays a percent sign.
+func literalVersePattern(userInput string, caseSensitive bool) (op, pattern string) {
+	if !strings.ContainsFunc(userInput, isSearchApostrophe) {
+		return "LIKE", "%" + likeEscape(userInput) + "%"
+	}
+	var b strings.Builder
+	if !caseSensitive {
+		b.WriteString("(?i)")
+	}
+	for _, r := range userInput {
+		if isSearchApostrophe(r) {
+			b.WriteString("['’‘ʼ`]")
+			continue
+		}
+		b.WriteString(regexp.QuoteMeta(string(r)))
+	}
+	return "REGEXP", b.String()
+}
+
+func isSearchApostrophe(r rune) bool {
+	switch r {
+	case '\'', '’', '‘', 'ʼ', '`':
+		return true
+	}
+	return false
+}
+
 // SearchBibleContent searches or retrieves verses across one or more Bible DB paths.
 // searchMode: 1=literal (LIKE), 2=regex (REGEXP), 3=semantic (vector_db).
 func SearchBibleContent(
@@ -483,13 +525,9 @@ func SearchBibleContent(
 				unique = append(unique, r)
 			}
 		}
-		for _, r := range unique {
-			resp.BookCounts[r.Book] += len(dbPaths)
-			ck := fmt.Sprintf("%d:%d", r.Book, r.Chapter)
-			resp.ChapterCounts[ck] += len(dbPaths)
-		}
-		if !uncapped && len(unique) > versesLimit {
-			unique = unique[:versesLimit]
+		shown := len(unique)
+		if !uncapped && shown > versesLimit {
+			shown = versesLimit
 			resp.LimitReached = true
 		}
 
@@ -499,7 +537,8 @@ func SearchBibleContent(
 			if err != nil {
 				continue
 			}
-			for _, r := range unique {
+			for i, r := range unique {
+				ck := fmt.Sprintf("%d:%d", r.Book, r.Chapter)
 				if r.IsRange() {
 					expanded := p.ExpandRefs([]parser.VerseRef{r})
 					var sb strings.Builder
@@ -511,6 +550,14 @@ func SearchBibleContent(
 						}
 						sb.WriteString(fmt.Sprintf("<vid>%d</vid> %s ", bcv[2], present(txt, abb)))
 					}
+					if sb.Len() == 0 {
+						continue
+					}
+					resp.BookCounts[r.Book]++
+					resp.ChapterCounts[ck]++
+					if i >= shown {
+						continue
+					}
 					refStr := p.BcvToVerseReference(r, false)
 					if len(dbPaths) > 1 {
 						refStr += " [" + abb + "]"
@@ -521,6 +568,11 @@ func SearchBibleContent(
 				} else {
 					var txt string
 					if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=?", r.Book, r.Chapter, r.Verse).Scan(&txt); err != nil {
+						continue
+					}
+					resp.BookCounts[r.Book]++
+					resp.ChapterCounts[ck]++
+					if i >= shown {
 						continue
 					}
 					txt = present(txt, abb)
@@ -550,8 +602,7 @@ func SearchBibleContent(
 	pattern := userInput
 	op := "REGEXP"
 	if searchMode == 1 {
-		op = "LIKE"
-		pattern = "%" + userInput + "%"
+		op, pattern = literalVersePattern(userInput, caseSensitive)
 	} else if !caseSensitive && !strings.HasPrefix(pattern, "(?i)") {
 		pattern = "(?i)" + pattern
 	}
@@ -584,7 +635,7 @@ func SearchBibleContent(
 				}
 				_ = raw.Close()
 			}()
-			if searchMode == 1 && caseSensitive {
+			if op == "LIKE" && caseSensitive {
 				if _, err := raw.ExecContext(ctx, "PRAGMA case_sensitive_like = true"); err != nil {
 					return
 				}
@@ -595,7 +646,11 @@ func SearchBibleContent(
 			if hasPlain > 0 {
 				table = "VersesPlain"
 			}
-			q := fmt.Sprintf("SELECT Book, Chapter, Verse, Scripture FROM %s WHERE %s(Scripture %s ?) ORDER BY Book, Chapter, Verse", table, bookClause, op)
+			match := fmt.Sprintf("Scripture %s ?", op)
+			if op == "LIKE" {
+				match += ` ESCAPE '\'`
+			}
+			q := fmt.Sprintf("SELECT Book, Chapter, Verse, Scripture FROM %s WHERE %s(%s) ORDER BY Book, Chapter, Verse", table, bookClause, match)
 			rows, err := raw.QueryContext(ctx, q, pattern)
 			if err != nil {
 				return
@@ -663,6 +718,102 @@ func SearchBibleContent(
 }
 
 // FetchVersesByRef loads individual verses in the given order.
+// LoadIndexedVerses lists the verses behind a morphology or study-id search.
+// A word that occurs twice in one verse counts once. A Bible that does not
+// contain the verse is left out of the chart.
+func LoadIndexedVerses(paths []string, refs [][3]int, lang string, limit int) BibleSearchResponse {
+	resp := BibleSearchResponse{
+		Results:       []SearchVerseResult{},
+		BookCounts:    map[int]int{},
+		ChapterCounts: map[string]int{},
+	}
+	unique := uniqueVerseRefs(refs)
+	if len(unique) == 0 || len(paths) == 0 {
+		return resp
+	}
+	show := unique
+	if limit > 0 && len(unique) > limit {
+		show = unique[:limit]
+		resp.LimitReached = true
+	}
+	for _, path := range paths {
+		books, chapters := countPresentVerses(path, unique)
+		for book, n := range books {
+			resp.BookCounts[book] += n
+		}
+		for key, n := range chapters {
+			resp.ChapterCounts[key] += n
+		}
+		abb := strings.TrimSuffix(filepath.Base(path), ".bible")
+		resp.Results = append(resp.Results, FetchVersesByRef(path, abb, lang, show)...)
+	}
+	return resp
+}
+
+func uniqueVerseRefs(refs [][3]int) [][3]int {
+	seen := map[[3]int]bool{}
+	out := make([][3]int, 0, len(refs))
+	for _, r := range refs {
+		if r[0] <= 0 || r[1] <= 0 || r[2] <= 0 || seen[r] {
+			continue
+		}
+		seen[r] = true
+		out = append(out, r)
+	}
+	return out
+}
+
+// CountPresentVerses counts a reference only when that Bible contains the verse.
+// A repeated reference counts once, matching the verse list.
+func CountPresentVerses(dbPath string, refs [][3]int) (map[int]int, map[string]int) {
+	return countPresentVerses(dbPath, uniqueVerseRefs(refs))
+}
+
+func countPresentVerses(dbPath string, refs [][3]int) (map[int]int, map[string]int) {
+	books := map[int]int{}
+	chapters := map[string]int{}
+	if dbPath == "" || len(refs) == 0 {
+		return books, chapters
+	}
+	conn, err := OpenReadOnly(dbPath)
+	if err != nil {
+		return books, chapters
+	}
+	const batch = 400
+	for start := 0; start < len(refs); start += batch {
+		end := start + batch
+		if end > len(refs) {
+			end = len(refs)
+		}
+		chunk := refs[start:end]
+		var b strings.Builder
+		args := make([]any, 0, len(chunk)*3)
+		b.WriteString(`SELECT v.Book, v.Chapter, COUNT(*) FROM (VALUES `)
+		for i, r := range chunk {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			b.WriteString("(?,?,?)")
+			args = append(args, r[0], r[1], r[2])
+		}
+		b.WriteString(`) AS r JOIN Verses v ON v.Book = r.column1 AND v.Chapter = r.column2 AND v.Verse = r.column3 GROUP BY v.Book, v.Chapter`)
+		rows, err := conn.Query(b.String(), args...)
+		if err != nil {
+			continue
+		}
+		for rows.Next() {
+			var book, chapter, n int
+			if err := rows.Scan(&book, &chapter, &n); err != nil {
+				continue
+			}
+			books[book] += n
+			chapters[fmt.Sprintf("%d:%d", book, chapter)] += n
+		}
+		rows.Close()
+	}
+	return books, chapters
+}
+
 func FetchVersesByRef(dbPath, bibleAbb, lang string, refs [][3]int) []SearchVerseResult {
 	out := []SearchVerseResult{}
 	if dbPath == "" || len(refs) == 0 {
