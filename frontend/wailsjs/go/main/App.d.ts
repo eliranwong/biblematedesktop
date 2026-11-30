@@ -221,6 +221,8 @@ export function ReadWorkspaceFile(arg1:string):Promise<main.WorkspaceDoc>;
 
 export function RenderJourneyMap(arg1:Array<main.MapPlace>):Promise<main.JourneyPicture>;
 
+export function RenderMapPicture(arg1:Array<main.MapPlace>,arg2:string,arg3:string):Promise<main.JourneyPicture>;
+
 export function RescanResources():Promise<Record<string, any>>;
 
 export function ResolveAgentLink(arg1:string,arg2:string):Promise<main.AgentLink>;

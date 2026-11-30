@@ -18,6 +18,7 @@
       <q-btn flat dense no-caps icon="public" :label="store.t('All')" :title="store.t('Show every mapped place')" :disable="!catalog.length" @click="showAll" />
       <q-btn flat dense round icon="clear" :title="store.t('Clear markers')" :disable="!places.length" @click="clearPlaces" />
       <q-btn flat dense round icon="center_focus_strong" :title="store.t('Fit markers')" @click="fit" />
+      <q-btn flat dense no-caps icon="image" :label="store.t('Export image')" :loading="exporting" :disable="!places.length" @click="exportImage" />
       <q-btn flat dense round icon="route" :title="store.t('Draw a journey from these places')" @click="openJourney" />
     </div>
     <div class="row items-center q-gutter-xs q-px-xs q-pb-xs">
@@ -93,6 +94,7 @@ const query = ref(props.tab.query || '')
 const lastQuery = ref('')
 const places = ref<Place[]>([])
 const loading = ref(false)
+const exporting = ref(false)
 const fromId = ref('')
 const toId = ref('')
 const catalog = ref<Place[]>([])
@@ -259,6 +261,97 @@ function focus(p: Place) {
   map?.setView([p.lat, p.lng], 10)
   if (!fromId.value) fromId.value = p.id
   else if (fromId.value !== p.id) toId.value = p.id
+}
+
+function loadImage(src: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('image'))
+    img.src = src
+  })
+}
+
+function paintLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number) {
+  ctx.strokeText(text, x, y)
+  ctx.fillText(text, x, y)
+}
+
+function mapFileName() {
+  const raw = query.value.trim() || 'Bible map'
+  const safe = raw.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'Bible map'
+  return `${safe}.png`
+}
+
+async function exportImage() {
+  if (!places.value.length || exporting.value) return
+  exporting.value = true
+  try {
+    const rendered = await callGo<{ png: string; width: number; height: number; pins: { x: number; y: number }[]; tiles: boolean }>('RenderMapPicture', places.value, fromId.value, toId.value)
+    if (!rendered?.png) return
+    const src = rendered.png.startsWith('data:') ? rendered.png : `data:image/png;base64,${rendered.png}`
+    const img = await loadImage(src)
+    const nameOnPin = places.value.length <= 40
+    const from = placeById(fromId.value)
+    const to = placeById(toId.value)
+    const distance = from && to && from.id !== to.id ? distanceLabel.value : ''
+    const caption = nameOnPin ? '' : `${places.value.length} ${store.t('places on this map')}`
+    const extra = (caption ? 28 : 0) + (distance ? 28 : 0) + 8
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(img.width, 420)
+    canvas.height = img.height + extra
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.fillStyle = '#f7f4ea'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(img, 0, 0)
+    const scaleX = img.width / (rendered.width || img.width)
+    const scaleY = img.height / (rendered.height || img.height)
+    ctx.font = '600 14px sans-serif'
+    ctx.textBaseline = 'middle'
+    ctx.lineWidth = 4
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = 'rgba(255,255,255,0.94)'
+    ctx.fillStyle = '#1a2744'
+    if (nameOnPin) {
+      ;(rendered.pins || []).forEach((pin, i) => {
+        const name = places.value[i]?.name
+        if (!name) return
+        const wide = ctx.measureText(name).width
+        let x = pin.x * scaleX + 14
+        if (x + wide > img.width - 8) x = Math.max(8, pin.x * scaleX - 14 - wide)
+        paintLabel(ctx, name, x, pin.y * scaleY)
+      })
+    }
+    if (rendered.tiles) {
+      ctx.font = '12px sans-serif'
+      ctx.textBaseline = 'alphabetic'
+      paintLabel(ctx, '© OpenStreetMap contributors', 8, img.height - 8)
+    }
+    let y = img.height + 18
+    ctx.textBaseline = 'middle'
+    ctx.font = '600 15px sans-serif'
+    if (caption) {
+      paintLabel(ctx, caption, 12, y)
+      y += 24
+    }
+    if (distance) {
+      const ends = from && to ? `${from.name} – ${to.name}: ${distance}` : distance
+      paintLabel(ctx, ends, 12, y)
+    }
+    const path = await callGo<string>('SavePNG', mapFileName(), canvas.toDataURL('image/png'))
+    if (path) {
+      $q.notify({
+        message: `${store.t('Saved to')} ${path}`,
+        caption: rendered.tiles ? '' : store.t('The picture was saved without map tiles.'),
+        type: 'positive',
+      })
+    }
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'negative' })
+  } finally {
+    exporting.value = false
+  }
 }
 
 function openJourney() {

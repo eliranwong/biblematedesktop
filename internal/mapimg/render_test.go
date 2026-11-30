@@ -75,6 +75,48 @@ func TestRouteWithoutTiles(t *testing.T) {
 	}
 }
 
+func TestPlacesDrawOneLine(t *testing.T) {
+	places := []Stop{
+		{Name: "Jerusalem", Lat: 31.777, Lng: 35.235},
+		{Name: "Damascus", Lat: 33.513, Lng: 36.292},
+		{Name: "Joppa", Lat: 32.05, Lng: 34.75},
+	}
+	plain, err := RenderPlaces(places, -1, -1, func(int, int, int) (image.Image, error) {
+		return nil, errOffline
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plain.Pins) != 3 {
+		t.Fatalf("pins %d", len(plain.Pins))
+	}
+	if blues(plain.Image) != 0 {
+		t.Fatalf("a map without From and To drew a line: %d", blues(plain.Image))
+	}
+	lined, err := RenderPlaces(places, 0, 1, func(int, int, int) (image.Image, error) {
+		return nil, errOffline
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if blues(lined.Image) < 20 {
+		t.Fatalf("the From–To line was not drawn: %d", blues(lined.Image))
+	}
+	reds := 0
+	b := lined.Image.Bounds()
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			c := lined.Image.RGBAAt(x, y)
+			if c.R > 160 && c.G < 90 && c.B < 80 {
+				reds++
+			}
+		}
+	}
+	if reds < 30 {
+		t.Fatalf("pins %d", reds)
+	}
+}
+
 func TestRejectsEmpty(t *testing.T) {
 	if _, err := Render(nil, nil); err == nil {
 		t.Fatal("expected an error")

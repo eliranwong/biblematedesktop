@@ -114,6 +114,7 @@ func TestDrawerLabels(t *testing.T) {
 		"Fit markers":                           {"縮放至標記", "缩放至标记"},
 		"Select one more":                       {"請再選一個地點", "请再选一个地点"},
 		"locations found":                       {"個地點已加到地圖", "个地点已加到地图"},
+		"places on this map":                    {"個地點在這張地圖上", "个地点在这张地图上"},
 		"Agent Thinking Monologue":              {"智能助手思考獨白", "智能助手思考独白"},
 		"Displayed verses":                      {"目前顯示的經文", "当前显示的经文"},
 		"All matches":                           {"所有相符結果", "所有相符结果"},

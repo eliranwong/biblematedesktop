@@ -418,6 +418,10 @@ export function RenderJourneyMap(arg1) {
   return window['go']['main']['App']['RenderJourneyMap'](arg1);
 }
 
+export function RenderMapPicture(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RenderMapPicture'](arg1, arg2, arg3);
+}
+
 export function RescanResources() {
   return window['go']['main']['App']['RescanResources']();
 }

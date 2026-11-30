@@ -38,6 +38,55 @@ type Fetcher func(z, x, y int) (image.Image, error)
 
 // Render draws stops in order. The first stop is pin 1.
 func Render(stops []Stop, fetch Fetcher) (Result, error) {
+	img, pts, tiles, err := layout(stops, fetch)
+	if err != nil {
+		return Result{}, err
+	}
+	halo := color.RGBA{255, 255, 255, 255}
+	route := color.RGBA{29, 78, 216, 255}
+	for i := 1; i < len(pts); i++ {
+		stroke(img, pts[i-1][0], pts[i-1][1], pts[i][0], pts[i][1], 5, halo)
+	}
+	for i := 1; i < len(pts); i++ {
+		stroke(img, pts[i-1][0], pts[i-1][1], pts[i][0], pts[i][1], 2.6, route)
+	}
+
+	pins := make([]Pin, len(pts))
+	for i, pt := range pts {
+		n := i + 1
+		r := pinRadius(n)
+		disk(img, pt[0], pt[1], r+2, halo)
+		disk(img, pt[0], pt[1], r, route)
+		drawNumber(img, int(math.Round(pt[0])), int(math.Round(pt[1])), n, halo)
+		pins[i] = Pin{X: pt[0], Y: pt[1], N: n}
+	}
+	return Result{Image: img, Pins: pins, Tiles: tiles}, nil
+}
+
+// RenderPlaces draws each place as a pin. from and to, when both point at
+// different places, are joined by one straight line. The other places stay unconnected.
+func RenderPlaces(places []Stop, from, to int, fetch Fetcher) (Result, error) {
+	img, pts, tiles, err := layout(places, fetch)
+	if err != nil {
+		return Result{}, err
+	}
+	halo := color.RGBA{255, 255, 255, 255}
+	route := color.RGBA{29, 78, 216, 255}
+	if from >= 0 && to >= 0 && from < len(pts) && to < len(pts) && from != to {
+		stroke(img, pts[from][0], pts[from][1], pts[to][0], pts[to][1], 5, halo)
+		stroke(img, pts[from][0], pts[from][1], pts[to][0], pts[to][1], 2.6, route)
+	}
+	pinCol := color.RGBA{192, 57, 43, 255}
+	pins := make([]Pin, len(pts))
+	for i, pt := range pts {
+		disk(img, pt[0], pt[1], 8, halo)
+		disk(img, pt[0], pt[1], 6, pinCol)
+		pins[i] = Pin{X: pt[0], Y: pt[1], N: i + 1}
+	}
+	return Result{Image: img, Pins: pins, Tiles: tiles}, nil
+}
+
+func layout(stops []Stop, fetch Fetcher) (*image.RGBA, [][2]float64, bool, error) {
 	clean := make([]Stop, 0, len(stops))
 	for _, s := range stops {
 		if s.Lat >= -85 && s.Lat <= 85 && s.Lng >= -180 && s.Lng <= 180 {
@@ -45,7 +94,7 @@ func Render(stops []Stop, fetch Fetcher) (Result, error) {
 		}
 	}
 	if len(clean) == 0 {
-		return Result{}, fmt.Errorf("add a place first")
+		return nil, nil, false, fmt.Errorf("add a place first")
 	}
 	if fetch == nil {
 		fetch = func(int, int, int) (image.Image, error) { return nil, fmt.Errorf("no tiles") }
@@ -82,25 +131,7 @@ func Render(stops []Stop, fetch Fetcher) (Result, error) {
 		x, y := project(s.Lat, s.Lng, z)
 		pts[i] = [2]float64{(x - float64(tx0)) * tileSize, (y - float64(ty0)) * tileSize}
 	}
-	halo := color.RGBA{255, 255, 255, 255}
-	route := color.RGBA{29, 78, 216, 255}
-	for i := 1; i < len(pts); i++ {
-		stroke(img, pts[i-1][0], pts[i-1][1], pts[i][0], pts[i][1], 5, halo)
-	}
-	for i := 1; i < len(pts); i++ {
-		stroke(img, pts[i-1][0], pts[i-1][1], pts[i][0], pts[i][1], 2.6, route)
-	}
-
-	pins := make([]Pin, len(pts))
-	for i, pt := range pts {
-		n := i + 1
-		r := pinRadius(n)
-		disk(img, pt[0], pt[1], r+2, halo)
-		disk(img, pt[0], pt[1], r, route)
-		drawNumber(img, int(math.Round(pt[0])), int(math.Round(pt[1])), n, halo)
-		pins[i] = Pin{X: pt[0], Y: pt[1], N: n}
-	}
-	return Result{Image: img, Pins: pins, Tiles: tiles}, nil
+	return img, pts, tiles, nil
 }
 
 func frame(stops []Stop) (z, tx0, ty0, tx1, ty1 int) {

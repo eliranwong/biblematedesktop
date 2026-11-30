@@ -34,6 +34,37 @@ type JourneyPicture struct {
 	Tiles  bool         `json:"tiles"`
 }
 
+// RenderMapPicture draws the places on the search map. fromID and toID, when
+// both are among those places, are joined by one line. Tiles are used when the
+// network answers.
+func (a *App) RenderMapPicture(places []MapPlace, fromID, toID string) (JourneyPicture, error) {
+	if len(places) > 1200 {
+		places = places[:1200]
+	}
+	points := make([]mapimg.Stop, 0, len(places))
+	from, to := -1, -1
+	for _, p := range places {
+		if p.Lat < -85 || p.Lat > 85 || p.Lng < -180 || p.Lng > 180 {
+			continue
+		}
+		if p.ID == fromID {
+			from = len(points)
+		}
+		if p.ID == toID {
+			to = len(points)
+		}
+		points = append(points, mapimg.Stop{Name: p.Name, Lat: p.Lat, Lng: p.Lng})
+	}
+	client := &http.Client{Timeout: 12 * time.Second}
+	res, err := mapimg.RenderPlaces(points, from, to, func(z, x, y int) (image.Image, error) {
+		return a.fetchOSMTile(client, z, x, y)
+	})
+	if err != nil {
+		return JourneyPicture{}, err
+	}
+	return pictureFrom(res)
+}
+
 // RenderJourneyMap draws the stops in order. Map tiles are used when the
 // network answers; otherwise the route is drawn on a plain background.
 func (a *App) RenderJourneyMap(stops []MapPlace) (JourneyPicture, error) {
@@ -51,6 +82,10 @@ func (a *App) RenderJourneyMap(stops []MapPlace) (JourneyPicture, error) {
 	if err != nil {
 		return JourneyPicture{}, err
 	}
+	return pictureFrom(res)
+}
+
+func pictureFrom(res mapimg.Result) (JourneyPicture, error) {
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, res.Image); err != nil {
 		return JourneyPicture{}, err
