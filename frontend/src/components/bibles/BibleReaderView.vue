@@ -17,7 +17,7 @@
           round
           icon="vertical_split"
           size="sm"
-          :title="store.t('Open Parallel Bible in Area 2')"
+          :title="store.t('Open Parallel Bible in Tool Area')"
           @click="openParallelInArea2"
         />
         <q-btn flat dense round icon="menu_book" size="sm" :title="store.t(bookHasNote ? 'Book (note saved)' : 'Book')" :color="bookHasNote ? 'secondary' : undefined">

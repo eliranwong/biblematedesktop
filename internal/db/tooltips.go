@@ -492,7 +492,7 @@ func rewriteLinkEvents(s string) string {
 }
 
 var (
-	morphSearchRe = regexp.MustCompile(`\[<ref onclick="(searchBook|searchCode)\('([^']*)','([^']*)'\)">search</ref>\]`)
+	morphSearchRe = regexp.MustCompile(`(?i)(?:<ref onclick="(?:etcbcmorph|rmac)\('([^']*)'\)">([^<]*)</ref>((?:</b>)?(?:</u>)?)\s*)?\[<ref onclick="(searchBook|searchCode)\('([^']*)','([^']*)'\)">search</ref>\]`)
 	glossCloseRe  = regexp.MustCompile(`(</[on]tgloss>)`)
 	studyScriptRe = regexp.MustCompile(`(?s)<script.*?>.*?</script>`)
 	studyImageRe  = regexp.MustCompile(`<img src="getImage\.php\?resource=([A-Za-z0-9]+)&(?:amp;)?id=([^"]+)"\s*/?>`)
@@ -522,7 +522,7 @@ var (
 	strongHrefRe             = regexp.MustCompile(`(?i)<a href=['"]S:([HG])(\d+)['"]>(.*?)</a>`)
 	personMarkRe             = regexp.MustCompile(`(?is)<exlbp\s+class=["'](\d+)["']\s*>(.*?)</exlbp>`)
 	darkInkRe                = regexp.MustCompile(`(?i)(^|[^-\w])(color\s*[:=]\s*["']?)(#000080|#008000|#800000|#000000|#000|black|gray|grey)\b`)
-	chartFillRe              = regexp.MustCompile(`(?i)background:\s*(#ddddff|#b4ffff|#b4cab4|#ffffb4|#ffb4ff|#b4b4ca)\b`)
+	chartFillRe              = regexp.MustCompile(`(?i)background:\s*(#ddddff|#b4ffff|#b4cab4|#ffffb4|#ffb4ff|#b4b4ca|#e2e2e2|#cacaca|#b4ffb4|#b4caca|fuchsia)\b`)
 	windowBorderRe           = regexp.MustCompile(`(?i)(border(?:-[a-z]+)?\s*:[^;"]{0,48}?)windowtext`)
 	boldThenItalicRe         = regexp.MustCompile(`<b>([^<]*)</i>(</b>)?`)
 	italicThenBoldRe         = regexp.MustCompile(`<i>([^<]*)</b></i>`)
@@ -534,14 +534,22 @@ var (
 func rewriteMorphSearch(s string) string {
 	return morphSearchRe.ReplaceAllStringFunc(s, func(m string) string {
 		parts := morphSearchRe.FindStringSubmatch(m)
-		if len(parts) != 4 || strings.ContainsAny(parts[2]+parts[3], `'"`) {
+		if len(parts) != 7 || strings.ContainsAny(parts[5]+parts[6], `'"`) {
 			return ""
 		}
-		query := parts[2] + "|@" + parts[3]
-		if parts[1] == "searchBook" {
-			query = parts[3] + ":::" + parts[2] + "|"
+		query := parts[5] + "|@" + parts[6]
+		if strings.EqualFold(parts[4], "searchBook") {
+			query = parts[6] + ":::" + parts[5] + "|"
 		}
-		return fmt.Sprintf(`<ref onclick="emitEvent('morph', ['%s']); return false;">search</ref>`, query)
+		search := fmt.Sprintf(`<ref onclick="emitEvent('morph', ['%s']); return false;">search</ref>`, query)
+		if parts[2] == "" {
+			return search
+		}
+		label := parts[2]
+		if strings.ContainsAny(label, `'"><`) {
+			label = parts[6]
+		}
+		return fmt.Sprintf(`<ref onclick="emitEvent('morph', ['%s']); return false;">%s</ref>%s %s`, query, label, parts[3], search)
 	})
 }
 
@@ -2311,6 +2319,14 @@ func ApplyStudyDark(s string) string {
 			return "background:#3a1a3a"
 		case "#b4b4ca":
 			return "background:#2a2a38"
+		case "#e2e2e2", "#cacaca":
+			return "background:#3a3a3a"
+		case "#b4ffb4":
+			return "background:#1e3a24"
+		case "#b4caca":
+			return "background:#1a3333"
+		case "fuchsia":
+			return "background:#3a1a3a"
 		default:
 			return m
 		}

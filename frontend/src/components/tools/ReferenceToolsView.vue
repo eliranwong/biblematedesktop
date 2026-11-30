@@ -313,6 +313,12 @@
 
       <!-- Audio / Podcast Track List -->
       <div v-else-if="tab.title === 'Audio' || tab.title === 'Podcast'">
+        <div v-if="tab.title === 'Podcast' && podcastChapterMissing" class="text-grey text-center q-pa-sm">
+          {{ store.t('No podcast episode for this chapter.') }}
+        </div>
+        <div v-if="audioVerseMissing" class="text-grey text-center q-pa-sm">
+          {{ store.t('No audio file for this verse.') }}
+        </div>
         <q-list v-if="tracks.length > 0" bordered separator>
           <q-item
             v-for="(trk, idx) in tracks"
@@ -794,6 +800,8 @@ const podcastChapter = computed(() => {
   const trk = currentTrackIndex.value >= 0 ? tracks.value[currentTrackIndex.value] : undefined
   return trk ? trk.verse : props.tab.c
 })
+const podcastChapterMissing = computed(() => props.tab.title === 'Podcast' && tracks.value.length > 0 && !tracks.value.some((trk) => trk.verse === props.tab.c))
+const audioVerseMissing = computed(() => props.tab.title === 'Audio' && tracks.value.length > 0 && props.tab.v > 0 && !tracks.value.some((trk) => trk.verse === props.tab.v))
 const podcastChapters = computed(() =>
   tracks.value.map((trk) => ({
     label: trk.verse === 0 ? store.t('Overview') : String(trk.verse),
@@ -1100,17 +1108,29 @@ async function load() {
       await loadMediaOutline()
       tracks.value = (await callGo<AudioTrack[]>('GetAudioFiles', selectedAudio.value, props.tab.b, props.tab.c)) || []
       const idx = tracks.value.findIndex((t) => t.verse === props.tab.v)
-      currentTrackIndex.value = idx >= 0 ? idx : (tracks.value.length ? 0 : -1)
-      isPlaying.value = false
-      if (currentTrackIndex.value >= 0) await playTrack(currentTrackIndex.value)
+      if (idx >= 0) {
+        currentTrackIndex.value = idx
+        isPlaying.value = false
+        await playTrack(idx)
+      } else {
+        audioPlayerEl.value?.pause()
+        currentTrackIndex.value = -1
+        isPlaying.value = false
+      }
       break
     }
     case 'Podcast': {
       tracks.value = (await callGo<AudioTrack[]>('GetPodcastFilesByBook', props.tab.b)) || []
       const idx = tracks.value.findIndex((t) => t.verse === props.tab.c)
-      currentTrackIndex.value = idx >= 0 ? idx : (tracks.value.length ? 0 : -1)
-      isPlaying.value = false
-      if (currentTrackIndex.value >= 0) await playTrack(currentTrackIndex.value)
+      if (idx >= 0) {
+        currentTrackIndex.value = idx
+        isPlaying.value = false
+        await playTrack(idx)
+      } else {
+        audioPlayerEl.value?.pause()
+        currentTrackIndex.value = -1
+        isPlaying.value = false
+      }
       break
     }
   }
@@ -1244,6 +1264,11 @@ watch(
     if (props.tab.title === 'Podcast' && prev && next[0] === prev[0] && next[1] === prev[1] && tracks.value.length) {
       const idx = tracks.value.findIndex((t) => t.verse === props.tab.c)
       if (idx >= 0 && idx !== currentTrackIndex.value) playTrack(idx)
+      else if (idx < 0 && currentTrackIndex.value >= 0) {
+        audioPlayerEl.value?.pause()
+        currentTrackIndex.value = -1
+        isPlaying.value = false
+      }
       return
     }
     load()
@@ -1255,6 +1280,11 @@ watch(
     if (props.tab.title !== 'Audio' || tracks.value.length === 0) return
     const idx = tracks.value.findIndex((t) => t.verse === v)
     if (idx >= 0 && idx !== currentTrackIndex.value) playTrack(idx)
+    else if (idx < 0 && currentTrackIndex.value >= 0) {
+      audioPlayerEl.value?.pause()
+      currentTrackIndex.value = -1
+      isPlaying.value = false
+    }
   }
 )
 onMounted(() => {

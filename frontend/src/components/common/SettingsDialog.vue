@@ -232,7 +232,7 @@
         <q-separator />
         <div class="text-subtitle2">{{ store.t('BibleMate Agents') }}</div>
         <div class="text-caption text-grey-7">
-          {{ store.t('Agents run through the signed-in Antigravity, Claude Code, Grok, or Codex CLI. Choose the CLI, a persona, and a skill in the Agents panel. No API key is used.') }}
+          {{ store.t('Agents run through the signed-in Antigravity, Claude Code, Grok Build, or Codex CLI. Choose the CLI, a persona, and a skill in the Agents panel. No API key is used.') }}
         </div>
 
         <q-separator />

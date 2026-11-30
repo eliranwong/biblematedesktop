@@ -37,7 +37,7 @@ func AgentBackends() []AgentBackend {
 	specs := []AgentBackend{
 		{ID: "agy", Label: "Antigravity"},
 		{ID: "claude", Label: "Claude Code"},
-		{ID: "grok", Label: "Grok"},
+		{ID: "grok", Label: "Grok Build"},
 		{ID: "codex", Label: "Codex"},
 	}
 	for i := range specs {

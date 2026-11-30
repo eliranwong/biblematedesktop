@@ -114,6 +114,10 @@ func TestSearchStudyTitlesPunctuation(t *testing.T) {
 		{"ISBE289", "Ah; Aha"},
 		{"ISBE290", "Ah Aha"},
 		{"ISBE171", "Adam, in the Old Testament and the Apocrypha"},
+		{"HAS689", "Babel, Tower Of"},
+		{"HAS4676", "River Of Egypt"},
+		{"HAS10", "Man, Son of"},
+		{"HAS11", "Son, Man of"},
 	}
 	for _, row := range rows {
 		if _, err := conn.Exec(`INSERT INTO ISB (path, entry) VALUES (?, ?)`, row.path, row.entry); err != nil {
@@ -140,6 +144,17 @@ func TestSearchStudyTitlesPunctuation(t *testing.T) {
 	if len(adam) != 1 || adam[0].Path != "ISBE171" {
 		t.Fatalf("Adam = %+v", adam)
 	}
+	babel := SearchStudyTitles(path, "ISB", "Tower of Babel", 5)
+	if len(babel) != 1 || babel[0].Path != "HAS689" {
+		t.Fatalf("Tower of Babel = %+v", babel)
+	}
+	river := SearchStudyTitles(path, "ISB", "Egypt [River of]", 5)
+	if len(river) != 1 || river[0].Path != "HAS4676" {
+		t.Fatalf("Egypt [River of] = %+v", river)
+	}
+	if got := SearchStudyTitles(path, "ISB", "Man of Son", 5); len(got) != 0 {
+		t.Fatalf("two reversed titles opened: %+v", got)
+	}
 	home, _ := os.UserHomeDir()
 	live := home + "/biblemate/data/vectors/encyclopedia.db"
 	if _, err := os.Stat(live); err != nil {
@@ -148,6 +163,14 @@ func TestSearchStudyTitlesPunctuation(t *testing.T) {
 	liveArmor := SearchStudyTitles(live, "ISB", "ARMOR, ARMS", 5)
 	if len(liveArmor) != 1 || liveArmor[0].Path != "ISBE743" || liveArmor[0].Title != "Armor; Arms" {
 		t.Fatalf("live Armor = %+v", liveArmor)
+	}
+	liveBabel := SearchStudyTitles(live, "HAS", "Tower of Babel", 5)
+	if len(liveBabel) != 1 || liveBabel[0].Path != "HAS689" || liveBabel[0].Title != "Babel, Tower Of" {
+		t.Fatalf("live Tower of Babel = %+v", liveBabel)
+	}
+	liveRiver := SearchStudyTitles(live, "HAS", "Egypt [River of]", 5)
+	if len(liveRiver) != 1 || liveRiver[0].Path != "HAS4676" {
+		t.Fatalf("live River of Egypt = %+v", liveRiver)
 	}
 }
 

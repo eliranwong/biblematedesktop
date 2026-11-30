@@ -813,15 +813,16 @@ entry {
 }
 body.body--dark .bm-compare th,
 body.body--dark .bm-compare .num {
-  color: #f9fafb;
-  background: #1f2937;
+  color: #f3f4f6;
+  background: #2c2c2c;
 }
 body.body--dark .bm-compare td.version {
-  color: #f9fafb;
-  background: #111827;
+  color: #f3f4f6;
+  background: #1d1d1d;
 }
-body.body--dark .bm-compare tbody tr.verse-row:hover td.version {
-  background: rgba(255, 255, 255, 0.04);
+body.body--dark .bm-compare tbody tr.verse-row:hover td.version,
+body.body--dark .bm-compare tbody tr.verse-row:hover td.num {
+  background: rgba(34, 197, 94, 0.16);
 }
 body.body--dark .bm-file-tree {
   background: #1d1d1d;

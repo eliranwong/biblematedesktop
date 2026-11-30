@@ -12,8 +12,8 @@
             no-caps
             toggle-color="primary"
             :options="[
-              { label: store.t('Area 1'), value: 1 },
-              { label: store.t('Area 2'), value: 2 },
+              { label: store.t('Bible Area'), value: 1 },
+              { label: store.t('Tool Area'), value: 2 },
             ]"
           />
         </div>

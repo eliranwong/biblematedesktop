@@ -518,8 +518,9 @@ onMounted(() => {
 .bm-compare th.num {
   z-index: 3;
 }
-.bm-compare tbody tr.verse-row:hover td.version {
-  background: rgba(25, 118, 210, 0.06);
+.bm-compare tbody tr.verse-row:hover td.version,
+.bm-compare tbody tr.verse-row:hover td.num {
+  background: rgba(34, 197, 94, 0.16);
 }
 .bm-compare :deep(.bm-diff) {
   background-color: rgba(245, 158, 11, 0.35);

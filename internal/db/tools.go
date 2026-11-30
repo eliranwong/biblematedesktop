@@ -2187,6 +2187,7 @@ func unescapeTitle(s string) string {
 // Titles are what the reader sees; path stays the id used to open the article.
 // A see-also stored as MEAT, or ABI-ALBON, still opens the article of that name.
 // Armor, Arms opens Armor; Arms, and Locust (8) opens Locust.
+// Tower of Babel opens Babel, Tower Of when that is the only article with those words.
 func SearchStudyTitles(dbPath, table, query string, limit int) []StudyHit {
 	hits := searchStudyTitlesQuery(dbPath, table, query, limit)
 	trimmed := strings.TrimRight(strings.TrimSpace(query), ".,;:")
@@ -2257,12 +2258,16 @@ func studyTitleWords(s string) []string {
 
 // searchStudyTitlesSameWords opens the one article whose words match once punctuation is ignored.
 // Armor, Arms and Armor; Arms are the same title. Two articles with those words stay unopened.
+// Tower of Babel opens Babel, Tower Of when that reordered title is the only one.
 func searchStudyTitlesSameWords(dbPath, table, query string) []StudyHit {
 	want := studyTitleWords(query)
 	if len(want) < 2 || !safeStudyTable(table) || dbPath == "" {
 		return nil
 	}
 	key := strings.Join(want, " ")
+	sortedWant := append([]string(nil), want...)
+	sort.Strings(sortedWant)
+	sortedKey := strings.Join(sortedWant, " ")
 	conn, err := OpenReadOnly(dbPath)
 	if err != nil {
 		return nil
@@ -2272,27 +2277,52 @@ func searchStudyTitlesSameWords(dbPath, table, query string) []StudyHit {
 		return nil
 	}
 	defer rows.Close()
-	var hits []StudyHit
+	var hits, reordered []StudyHit
 	seen := map[string]struct{}{}
+	seenOrder := map[string]struct{}{}
+	reorderedMany := false
 	for rows.Next() {
 		var hit StudyHit
 		if err := rows.Scan(&hit.Path, &hit.Title); err != nil || hit.Path == "" {
 			continue
 		}
-		if strings.Join(studyTitleWords(hit.Title), " ") != key {
+		got := studyTitleWords(hit.Title)
+		joined := strings.Join(got, " ")
+		if joined == key {
+			if _, ok := seen[hit.Path]; ok {
+				continue
+			}
+			seen[hit.Path] = struct{}{}
+			hit.Title = unescapeTitle(hit.Title)
+			hits = append(hits, hit)
+			if len(hits) > 1 {
+				return nil
+			}
 			continue
 		}
-		if _, ok := seen[hit.Path]; ok {
+		sortedGot := append([]string(nil), got...)
+		sort.Strings(sortedGot)
+		if reorderedMany || strings.Join(sortedGot, " ") != sortedKey {
 			continue
 		}
-		seen[hit.Path] = struct{}{}
+		if _, ok := seenOrder[hit.Path]; ok {
+			continue
+		}
+		seenOrder[hit.Path] = struct{}{}
 		hit.Title = unescapeTitle(hit.Title)
-		hits = append(hits, hit)
-		if len(hits) > 1 {
-			return nil
+		reordered = append(reordered, hit)
+		if len(reordered) > 1 {
+			reorderedMany = true
+			reordered = nil
 		}
 	}
-	return hits
+	if len(hits) == 1 {
+		return hits
+	}
+	if len(reordered) == 1 {
+		return reordered
+	}
+	return nil
 }
 
 func searchStudyTitlesQuery(dbPath, table, query string, limit int) []StudyHit {

@@ -300,6 +300,14 @@ func TestApplyStudyDarkInk(t *testing.T) {
 	if strings.Contains(strings.ToLower(clarke), "#ffffb4") || !strings.Contains(clarke, "background:#3a3414") {
 		t.Fatal("Clarke yellow chart cell stays bright")
 	}
+	plain := ApplyStudyDark(`<td style='background:#E2E2E2'>labor</td><td style='background:#CACACA'>Bilhah</td><td style='background:#B4CACA'>Zilpah</td><td style='background:fuchsia'>Rachel</td><td style='background:#B4FFB4'>Ministry</td>`)
+	low := strings.ToLower(plain)
+	if strings.Contains(low, "#e2e2e2") || strings.Contains(low, "#cacaca") || strings.Contains(low, "#b4caca") || strings.Contains(low, "fuchsia") || strings.Contains(low, "#b4ffb4") {
+		t.Fatalf("light chart fill remains: %s", plain)
+	}
+	if !strings.Contains(plain, "background:#3a3a3a") || !strings.Contains(plain, "background:#1a3333") || !strings.Contains(plain, "background:#3a1a3a") || !strings.Contains(plain, "background:#1e3a24") {
+		t.Fatalf("dark chart fill missing: %s", plain)
+	}
 	cba := ApplyStudyDark(`<table bgcolor="#f0f0f0" border="1"><tr><td>God (or He) created</td></tr></table>`)
 	if strings.Contains(strings.ToLower(cba), "#f0f0f0") || !strings.Contains(cba, `bgcolor="#212121"`) || !strings.Contains(cba, "God (or He) created") {
 		t.Fatalf("companion table: %s", cba)
@@ -489,6 +497,14 @@ func TestPrepareStudyHTML(t *testing.T) {
 	}
 	if !strings.Contains(out, `emitEvent('morph', ['E70001|@prep'])`) || !strings.Contains(out, `emitEvent('morph', ['Gen:::E70001|'])`) {
 		t.Fatalf("morph search: %s", out)
+	}
+	code := PrepareStudyHTML(`<u><b><ref onclick="rmac('N-NSN-T')">N-NSN-T</ref></b></u> [<ref onclick="searchCode('G1','N-NSN-T')">search</ref>]`)
+	if strings.Contains(code, "rmac") || strings.Contains(code, "searchCode") || strings.Count(code, `emitEvent('morph', ['G1|@N-NSN-T'])`) != 2 || !strings.Contains(code, ">N-NSN-T</ref>") {
+		t.Fatalf("parsing code: %s", code)
+	}
+	hebrew := PrepareStudyHTML(`<u><b><ref onclick="etcbcmorph('conj')">conj</ref></b></u> [<ref onclick="searchCode('E70001','conj')">search</ref>]`)
+	if strings.Contains(hebrew, "etcbcmorph") || strings.Count(hebrew, `emitEvent('morph', ['E70001|@conj'])`) != 2 {
+		t.Fatalf("hebrew code: %s", hebrew)
 	}
 	if !strings.Contains(out, `emitEvent('lex', ['SECE:::25.43'])`) || strings.Contains(out, "<ref0") {
 		t.Fatalf("louw link: %s", out)
