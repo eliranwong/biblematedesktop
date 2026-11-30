@@ -62,7 +62,8 @@ func loadBooks() {
 			"1co": 46, "2co": 47, "ga": 48, "ep": 49, "php": 50, "phi": 50, "col": 51, "1th": 52, "1thes": 52, "2th": 53, "2thes": 53,
 			"1ti": 54, "2ti": 55, "tit": 56, "phm": 57, "he": 58, "jas": 59, "jm": 59,
 			"1pe": 60, "2pe": 61, "1jn": 62, "1jo": 62, "2jn": 63, "2jo": 63, "3jn": 64, "3jo": 64, "jud": 65, "judeu": 65, "re": 66, "rv": 66, "apoc": 66, "jam": 59,
-			"1ma": 81, "2ma": 82, "3ma": 83, "4ma": 84, "1mac": 81, "2mac": 82, "3mac": 83, "4mac": 84, "1es": 76, "1esdr": 76, "2es": 77, "2esdr": 77, "ecclus": 87, "wisd": 89,
+			"1ma": 81, "2ma": 82, "3ma": 83, "4ma": 84, "1mac": 81, "2mac": 82, "3mac": 83, "4mac": 84, "1es": 76, "1esdr": 76, "2es": 77, "2esdr": 77, "ecclus": 87, "ecclesiasticus": 87, "wisd": 89, "wisdom": 89,
+			"song of three child": 72, "song of three children": 72, "song of the three holy children": 72,
 			"greek esther": 192, "esther (greek)": 192, "gk esth": 192,
 		}
 		for k, v := range extra {
@@ -813,7 +814,12 @@ func toRoman(n int) string {
 // oneChapterCiteRe matches "Jude 14", "Philemon 10", and "2 John 7".
 var oneChapterCiteRe = regexp.MustCompile(`(?i)\b((?:(?:[1-3]|III|II|IV|I)\s+)?[A-Za-z]{3,22})\s+(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?`)
 
+// songOfThreeRe matches the Cambridge abbreviation "Song of Three Child. 26".
+// The period ends the shortened title. The number is a verse of that one chapter.
+var songOfThreeRe = regexp.MustCompile(`(?i)\b(Song of Three Child(?:ren)?)\.\s*(\d{1,3})`)
+
 func linkOneChapterVerses(content string) string {
+	content = linkSongOfThree(content)
 	matches := oneChapterCiteRe.FindAllStringSubmatchIndex(content, -1)
 	if len(matches) == 0 {
 		return content
@@ -834,6 +840,36 @@ func linkOneChapterVerses(content string) string {
 			end, _ = strconv.Atoi(content[m[6]:m[7]])
 		}
 		ref, ok := singleChapterVerse(book, verse, end)
+		if !ok {
+			continue
+		}
+		buf.WriteString(content[last:m[0]])
+		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,%d)">%s</ref>`, ref.Book, ref.Chapter, ref.Verse, content[m[0]:m[1]])
+		last = m[1]
+	}
+	if last == 0 {
+		return content
+	}
+	buf.WriteString(content[last:])
+	return buf.String()
+}
+
+func linkSongOfThree(content string) string {
+	if !strings.Contains(strings.ToLower(content), "song of three child") {
+		return content
+	}
+	matches := songOfThreeRe.FindAllStringSubmatchIndex(content, -1)
+	if len(matches) == 0 {
+		return content
+	}
+	var buf strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last || insideMarkup(content, m[0]) {
+			continue
+		}
+		verse, _ := strconv.Atoi(content[m[4]:m[5]])
+		ref, ok := singleChapterVerse(72, verse, 0)
 		if !ok {
 			continue
 		}

@@ -359,6 +359,47 @@ func TestApocryphaReference(t *testing.T) {
 	if len(refs) != 1 || refs[0].Book != 17 {
 		t.Fatalf("Esther stayed the Hebrew book: %+v", refs)
 	}
+	refs = p.ExtractAllReferences("Ecclesiasticus 45:12", false)
+	if len(refs) != 1 || refs[0].Book != 87 || refs[0].Chapter != 45 || refs[0].Verse != 12 {
+		t.Fatalf("Ecclesiasticus: %+v", refs)
+	}
+	if strings.Contains(p.ParseText("Ecclesiastes 12:13"), `bcv(87,`) {
+		t.Fatal("Ecclesiastes was read as Ecclesiasticus")
+	}
+	linked := p.ParseText("The son of Sirach, Ecclesiasticus 45:12 speaks very highly")
+	if !strings.Contains(linked, `bcv(87,45,12)`) || !strings.Contains(linked, ">Ecclesiasticus 45:12</ref>") {
+		t.Fatalf("linked = %s", linked)
+	}
+	macc := p.ExtractAllReferences("I Maccabees 1:24", false)
+	if len(macc) != 1 || macc[0].Book != 81 || macc[0].Chapter != 1 || macc[0].Verse != 24 {
+		t.Fatalf("I Maccabees: %+v", macc)
+	}
+	refs = p.ExtractAllReferences("Wisdom 14:25", false)
+	if len(refs) != 1 || refs[0].Book != 89 || refs[0].Chapter != 14 || refs[0].Verse != 25 {
+		t.Fatalf("Wisdom: %+v", refs)
+	}
+	refs = p.ExtractAllReferences("Wisdom of Solomon 7:25", false)
+	if len(refs) != 1 || refs[0].Book != 89 || refs[0].Chapter != 7 || refs[0].Verse != 25 {
+		t.Fatalf("Wisdom of Solomon: %+v", refs)
+	}
+	if len(p.ExtractAllReferences("Wisdom shall die with you", false)) != 0 {
+		t.Fatal("the English word wisdom became a verse")
+	}
+	wisdom := p.ParseText("see above, and Wisdom 14:25: in the root")
+	if !strings.Contains(wisdom, `bcv(89,14,25)`) || !strings.Contains(wisdom, ">Wisdom 14:25</ref>") {
+		t.Fatalf("linked wisdom = %s", wisdom)
+	}
+	refs = p.ExtractAllReferences("Song of Three Child. 26", false)
+	if len(refs) != 1 || refs[0].Book != 72 || refs[0].Chapter != 1 || refs[0].Verse != 26 {
+		t.Fatalf("Song of Three: %+v", refs)
+	}
+	song := p.ParseText("the Three Children (Song of Three Child. 26) it is said")
+	if !strings.Contains(song, `bcv(72,1,26)`) || !strings.Contains(song, ">Song of Three Child. 26</ref>") {
+		t.Fatalf("linked song = %s", song)
+	}
+	if strings.Contains(p.ParseText("the three children out of the fiery furnace"), "bcv(72,") {
+		t.Fatal("the three children in Daniel became the Song")
+	}
 }
 
 func TestCommentaryTargets(t *testing.T) {
