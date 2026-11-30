@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -92,6 +93,31 @@ func (m *memDrive) Put(_ context.Context, id, name, body string) (string, error)
 func (m *memDrive) Delete(_ context.Context, id string) error {
 	delete(m.files, id)
 	return nil
+}
+
+func TestDesktopGoogleCredentialsComeFirst(t *testing.T) {
+	prev := loadWebCreds
+	loadWebCreds = func() oauthCreds { return oauthCreds{ID: "web-id", Secret: "web-secret"} }
+	t.Cleanup(func() { loadWebCreds = prev })
+
+	syncer := NewSyncer(NewStore(t.TempDir()))
+	st := syncer.Status()
+	if !st.Configured || strings.Contains(st.Message, "biblematedesktop.json") {
+		t.Fatalf("web config should still sign in: %+v", st)
+	}
+	syncer.UseCredentials("desktop-id", "desktop-secret")
+	if got := syncer.Status(); !got.Configured || strings.Contains(got.Message, "biblemateweb.config") {
+		t.Fatalf("desktop settings should configure sign-in: %+v", got)
+	}
+	loadWebCreds = func() oauthCreds { return oauthCreds{} }
+	syncer.UseCredentials("", "")
+	st = syncer.Status()
+	if st.Configured || !strings.Contains(st.Message, "biblematedesktop.json") {
+		t.Fatalf("missing credentials should name the desktop settings file: %+v", st)
+	}
+	if got := resolveOAuthCreds(oauthCreds{ID: " desk ", Secret: " secret "}, oauthCreds{ID: "web", Secret: "web"}); got.ID != "desk" || got.Secret != "secret" {
+		t.Fatalf("desktop pair should win: %+v", got)
+	}
 }
 
 func TestSyncDownloadsAWebNoteAndUploadsALocalOne(t *testing.T) {

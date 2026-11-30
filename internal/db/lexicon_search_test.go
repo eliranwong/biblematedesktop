@@ -4,6 +4,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSearchLexiconByGloss(t *testing.T) {
@@ -50,5 +51,29 @@ func TestSearchLexiconByGloss(t *testing.T) {
 	stem := SearchLexiconTopics(heb, "H07225G", 0, 5)
 	if len(stem) == 0 || stem[0].Topic != "H7225G" {
 		t.Fatalf("padded Hebrew id = %+v", stem)
+	}
+}
+
+func TestConcordanceEntryOpens(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	files := []string{
+		home + "/biblemate/data/lexicons/ConcordanceMorphology.lexicon",
+		home + "/biblemate/data/lexicons/ConcordanceBook.lexicon",
+	}
+	for _, path := range files {
+		if _, err := os.Stat(path); err != nil {
+			t.Skip("concordance lexicon not installed")
+		}
+		start := time.Now()
+		html := FetchLexiconEntry(path, "E70001")
+		if time.Since(start) > 2*time.Second {
+			t.Fatalf("%s took %s", path, time.Since(start))
+		}
+		if !strings.Contains(html, `emitEvent('bcv'`) || !strings.Contains(html, ">1:1<") && !strings.Contains(html, "Gen 1:1") {
+			t.Fatalf("%s entry missing verse links: %.240q", path, html)
+		}
+		if strings.Contains(html, "searchCode") || strings.Contains(html, "searchBook") || strings.Contains(html, "etcbcmorph") || strings.Contains(html, `onclick="bcv(`) {
+			t.Fatalf("%s left raw concordance handlers in place", path)
+		}
 	}
 }

@@ -69,7 +69,27 @@ func NewApp() *App {
 		aiClient:  ai.NewClient(),
 	}
 	app.drive = notes.NewSyncer(app.notes)
+	app.useDriveCreds()
 	return app
+}
+
+func (a *App) useDriveCreds() {
+	if a.drive == nil {
+		return
+	}
+	s := a.cfg.GetSettings()
+	id := strings.TrimSpace(s.GoogleClientID)
+	secret := strings.TrimSpace(s.GoogleClientSecret)
+	if id == "" || secret == "" {
+		diskID, diskSecret := a.cfg.GoogleCredsFromFile()
+		if id == "" {
+			id = diskID
+		}
+		if secret == "" {
+			secret = diskSecret
+		}
+	}
+	a.drive.UseCredentials(id, secret)
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -190,6 +210,7 @@ func (a *App) DefaultSettings() config.UserSettings {
 func (a *App) SaveSettings(s config.UserSettings) error {
 	err := a.cfg.SaveSettings(s)
 	a.cfg.ScanResources()
+	a.useDriveCreds()
 	return err
 }
 
@@ -1438,11 +1459,13 @@ func (a *App) SaveNote(b, c, v int, content string) error {
 
 // NotesSyncStatus reports whether notes can copy to the user's Google Drive.
 func (a *App) NotesSyncStatus() notes.SyncStatus {
+	a.useDriveCreds()
 	return a.drive.Status()
 }
 
 // ConnectGoogleDrive opens the browser so the user can sign in, then syncs.
 func (a *App) ConnectGoogleDrive() notes.SyncStatus {
+	a.useDriveCreds()
 	authURL, err := a.drive.BeginLogin()
 	if err != nil {
 		st := a.drive.Status()
@@ -1470,12 +1493,14 @@ func (a *App) ConnectGoogleDrive() notes.SyncStatus {
 
 // SyncNotesNow copies local notes with Google Drive.
 func (a *App) SyncNotesNow() notes.SyncReport {
+	a.useDriveCreds()
 	report := a.drive.Sync(context.Background())
 	a.emitNoteSync(report)
 	return report
 }
 
 func (a *App) scheduleNoteSync() {
+	a.useDriveCreds()
 	if a.drive == nil || !a.drive.Connected() {
 		return
 	}
@@ -1492,12 +1517,14 @@ func (a *App) scheduleNoteSync() {
 
 func (a *App) watchNoteSync() {
 	time.Sleep(3 * time.Second)
+	a.useDriveCreds()
 	if a.drive != nil && a.drive.Connected() {
 		a.emitNoteSync(a.drive.Sync(context.Background()))
 	}
 	tick := time.NewTicker(time.Minute)
 	defer tick.Stop()
 	for range tick.C {
+		a.useDriveCreds()
 		if a.drive != nil && a.drive.Connected() {
 			a.emitNoteSync(a.drive.Sync(context.Background()))
 		}

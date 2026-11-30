@@ -63,6 +63,11 @@ type oauthCreds struct {
 	Secret string
 }
 
+const (
+	credsHint    = "Add google_client_id and google_client_secret in ~/biblemate/biblematedesktop.json."
+	credsMissing = "Google sign-in is not configured in ~/biblemate/biblematedesktop.json"
+)
+
 type oauthToken struct {
 	AccessToken  string    `json:"access_token"`
 	RefreshToken string    `json:"refresh_token"`
@@ -74,6 +79,7 @@ type Syncer struct {
 	store    *Store
 	client   *http.Client
 	mu       sync.Mutex
+	desktop  oauthCreds
 	creds    oauthCreds
 	token    *oauthToken
 	state    syncState
@@ -88,22 +94,45 @@ func NewSyncer(store *Store) *Syncer {
 		client: &http.Client{Timeout: 30 * time.Second},
 		state:  syncState{Files: map[string]string{}},
 	}
-	s.creds = readWebCreds()
 	s.loadToken()
 	s.loadState()
 	return s
 }
 
+// UseCredentials stores the Google client from the desktop settings file.
+// An empty pair leaves sign-in to biblemateweb.config.
+func (s *Syncer) UseCredentials(id, secret string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.desktop = oauthCreds{ID: strings.TrimSpace(id), Secret: strings.TrimSpace(secret)}
+}
+
+func (s *Syncer) refreshCredsLocked() {
+	s.creds = resolveOAuthCreds(s.desktop, loadWebCreds())
+}
+
+func resolveOAuthCreds(desktop, web oauthCreds) oauthCreds {
+	desktop.ID = strings.TrimSpace(desktop.ID)
+	desktop.Secret = strings.TrimSpace(desktop.Secret)
+	if desktop.ID != "" && desktop.Secret != "" {
+		return desktop
+	}
+	web.ID = strings.TrimSpace(web.ID)
+	web.Secret = strings.TrimSpace(web.Secret)
+	return web
+}
+
 func (s *Syncer) Status() SyncStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.refreshCredsLocked()
 	st := SyncStatus{
 		Configured: s.creds.ID != "" && s.creds.Secret != "",
 		Connected:  s.token != nil && s.token.RefreshToken != "",
 		Conflicts:  s.countConflicts(),
 	}
 	if !st.Configured {
-		st.Message = "Add the Google client id and secret in biblemateweb.config, the same file the web app uses."
+		st.Message = credsHint
 	} else if !st.Connected {
 		st.Message = "Sign in once. Notes stay on this computer and copy to your Google Drive when you are online."
 	} else if s.state.LastSync.IsZero() {
@@ -118,6 +147,7 @@ func (s *Syncer) Status() SyncStatus {
 func (s *Syncer) Connected() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.refreshCredsLocked()
 	return s.token != nil && s.token.RefreshToken != "" && s.creds.ID != ""
 }
 
@@ -125,9 +155,9 @@ func (s *Syncer) Connected() bool {
 func (s *Syncer) BeginLogin() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.creds = readWebCreds()
+	s.refreshCredsLocked()
 	if s.creds.ID == "" || s.creds.Secret == "" {
-		return "", fmt.Errorf("Google sign-in is not configured in biblemateweb.config")
+		return "", fmt.Errorf("%s", credsMissing)
 	}
 	if s.server != nil {
 		_ = s.server.Close()
@@ -472,6 +502,8 @@ var (
 	clientIDRe     = regexp.MustCompile(`(?m)^config\.google_client_id="(.*)"\s*$`)
 	clientSecretRe = regexp.MustCompile(`(?m)^config\.google_client_secret="(.*)"\s*$`)
 )
+
+var loadWebCreds = readWebCreds
 
 func readWebCreds() oauthCreds {
 	home, err := os.UserHomeDir()

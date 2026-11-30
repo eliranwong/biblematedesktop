@@ -1559,9 +1559,19 @@ func FetchLexiconEntry(lexPath, topic string) string {
 	topic = canonicalStrongTopic(topic)
 	var def string
 	if err := conn.QueryRow("SELECT Definition FROM Lexicon WHERE Topic=? LIMIT 1", topic).Scan(&def); err == nil {
-		return linkCitationContinuations(parser.NewVerseParser("eng").ParseText(PrepareStudyHTML(def)))
+		html := PrepareStudyHTML(def)
+		// A concordance is already a list of verse links. Parsing those links
+		// again takes half a minute and the page stays empty while it runs.
+		if concordanceLexicon(lexPath) {
+			return html
+		}
+		return linkCitationContinuations(parser.NewVerseParser("eng").ParseText(html))
 	}
 	return ""
+}
+
+func concordanceLexicon(path string) bool {
+	return strings.HasPrefix(strings.ToLower(filepath.Base(path)), "concordance")
 }
 
 type LexiconHit struct {

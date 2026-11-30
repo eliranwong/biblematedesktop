@@ -397,6 +397,7 @@ func sanitizeBibleFields(s *UserSettings) {
 func (m *Manager) SaveSettings(s UserSettings) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	s = keepGoogleCreds(m.SettingsPath, m.Settings, s)
 	m.Settings = s
 	if s.DataDirOverride != "" {
 		if info, err := os.Stat(s.DataDirOverride); err == nil && info.IsDir() {
@@ -418,6 +419,48 @@ func (m *Manager) GetSettings() UserSettings {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.Settings
+}
+
+// GoogleCredsFromFile reads the client id and secret saved in the settings file.
+// A settings window that is already open may not have the values typed into the file.
+func (m *Manager) GoogleCredsFromFile() (string, string) {
+	raw, err := os.ReadFile(m.SettingsPath)
+	if err != nil {
+		return "", ""
+	}
+	var disk UserSettings
+	if json.Unmarshal(raw, &disk) != nil {
+		return "", ""
+	}
+	return strings.TrimSpace(disk.GoogleClientID), strings.TrimSpace(disk.GoogleClientSecret)
+}
+
+// keepGoogleCreds leaves a client id or secret in place when a save does not send one.
+// The notes screen reads these two fields, and a layout save must not erase them.
+func keepGoogleCreds(path string, current, next UserSettings) UserSettings {
+	diskID, diskSecret := "", ""
+	if raw, err := os.ReadFile(path); err == nil {
+		var disk UserSettings
+		if json.Unmarshal(raw, &disk) == nil {
+			diskID = strings.TrimSpace(disk.GoogleClientID)
+			diskSecret = strings.TrimSpace(disk.GoogleClientSecret)
+		}
+	}
+	if strings.TrimSpace(next.GoogleClientID) == "" {
+		if strings.TrimSpace(current.GoogleClientID) != "" {
+			next.GoogleClientID = current.GoogleClientID
+		} else {
+			next.GoogleClientID = diskID
+		}
+	}
+	if strings.TrimSpace(next.GoogleClientSecret) == "" {
+		if strings.TrimSpace(current.GoogleClientSecret) != "" {
+			next.GoogleClientSecret = current.GoogleClientSecret
+		} else {
+			next.GoogleClientSecret = diskSecret
+		}
+	}
+	return next
 }
 
 var skipOrigBiblesRe = regexp.MustCompile(`(MOB|MIB|MAB|MTB|MPB)\.bible$`)

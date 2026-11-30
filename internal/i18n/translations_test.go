@@ -120,6 +120,8 @@ func TestDrawerLabels(t *testing.T) {
 		"Export image":                          {"匯出圖片", "导出图片"},
 		"Notes synced":                          {"筆記已同步", "笔记已同步"},
 		"Last sync":                             {"上次同步", "上次同步"},
+		"Add google_client_id and google_client_secret in ~/biblemate/biblematedesktop.json.": {"請在 ~/biblemate/biblematedesktop.json 填上 google_client_id 和 google_client_secret。", "请在 ~/biblemate/biblematedesktop.json 填上 google_client_id 和 google_client_secret。"},
+		"Google sign-in is not configured in ~/biblemate/biblematedesktop.json": {"~/biblemate/biblematedesktop.json 尚未設定 Google 登入", "~/biblemate/biblematedesktop.json 尚未设置 Google 登录"},
 		"Live execution":                        {"即時執行", "实时执行"},
 		"Remove":                                {"移除", "移除"},
 		"Google did not return a sign-in code.": {"Google 沒有傳回登入代碼。", "Google 没有返回登录代码。"},
