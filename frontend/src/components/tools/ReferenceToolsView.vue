@@ -458,6 +458,12 @@ interface IndexChip { fn: string; id: string; label: string }
 const verseCollections = ref<{ promises: CollectionHit[]; parallels: CollectionHit[] }>({ promises: [], parallels: [] })
 const indexChipRe = /emitEvent\('(exlbp|exlbl|exlbt)(?:_[a-z]+)?',\s*\['([^']+)'\][\s\S]*?>([^<]+)<\/ref>/g
 
+function personChipLabel(fn: string, label: string) {
+  if (fn !== 'exlbp') return label
+  const cut = label.indexOf('|')
+  return (cut >= 0 ? label.slice(0, cut) : label).trim()
+}
+
 function indexChips(key: string, html: string) {
   if (!key.startsWith('exlbp') && !key.startsWith('exlbl')) return []
   const seen = new Set<string>()
@@ -468,7 +474,7 @@ function indexChips(key: string, html: string) {
     const id = match[2]
     if (seen.has(id)) continue
     seen.add(id)
-    chips.push({ fn: match[1], id, label: match[3].trim() })
+    chips.push({ fn: match[1], id, label: personChipLabel(match[1], match[3].trim()) })
   }
   return chips
 }

@@ -7,8 +7,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
+
+	"BibleMateDesktop/internal/parser"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -52,6 +55,25 @@ func (a *App) ReadWorkspaceFile(rel string) (WorkspaceDoc, error) {
 // A relative path starts at ~/biblemate. An absolute path or a file URL names the file itself.
 func (a *App) ReadAgentFileLink(href string) (WorkspaceDoc, error) {
 	return readAgentFileLink(a.cfg.UserDir, href)
+}
+
+// AgentLink is what a pink link in an Agents reply should open.
+type AgentLink struct {
+	Kind     string `json:"kind"`
+	Book     int    `json:"book"`
+	Chapter  int    `json:"chapter"`
+	Verse    int    `json:"verse"`
+	URL      string `json:"url"`
+	FileKind string `json:"file_kind"`
+	Name     string `json:"name"`
+	Text     string `json:"text"`
+	Image    string `json:"image"`
+	Path     string `json:"path"`
+}
+
+// ResolveAgentLink opens a scripture link in the Bible and a file link in the study reader.
+func (a *App) ResolveAgentLink(href, label string) (AgentLink, error) {
+	return resolveAgentLink(a.cfg.UserDir, href, label, a.cfg.GetSettings().UiLanguage)
 }
 
 func (a *App) SaveWorkspaceFile(rel, content string) error {
@@ -202,6 +224,109 @@ func docFromFile(full string, data []byte) (WorkspaceDoc, error) {
 		return WorkspaceDoc{}, fmt.Errorf("this file cannot be opened here")
 	}
 	return doc, nil
+}
+
+var agentBibleSchemeRe = regexp.MustCompile(`(?i)bible://([1-3]?[A-Za-z]+)\.(\d+)\.(\d+)`)
+
+func resolveAgentLink(root, href, label, lang string) (AgentLink, error) {
+	for _, candidate := range agentLinkCandidates(href, label) {
+		if looksLikeAgentFile(candidate) {
+			continue
+		}
+		if b, c, v, ok := parseAgentVerse(candidate, lang); ok {
+			return AgentLink{Kind: "bible", Book: b, Chapter: c, Verse: v}, nil
+		}
+	}
+	raw := strings.TrimSpace(href)
+	lower := strings.ToLower(raw)
+	if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "mailto:") || strings.HasPrefix(raw, "//") {
+		if strings.HasPrefix(raw, "//") {
+			raw = "https:" + raw
+		}
+		return AgentLink{Kind: "url", URL: raw}, nil
+	}
+	for _, candidate := range []string{href, label} {
+		if strings.TrimSpace(candidate) == "" || !looksLikeAgentFile(candidate) {
+			continue
+		}
+		doc, err := readAgentFileLink(root, candidate)
+		if err != nil {
+			return AgentLink{}, err
+		}
+		return AgentLink{
+			Kind: "file", FileKind: doc.Kind, Name: doc.Name, Text: doc.Text, Image: doc.Image, Path: doc.Path,
+		}, nil
+	}
+	return AgentLink{}, fmt.Errorf("file not found")
+}
+
+func agentLinkCandidates(href, label string) []string {
+	var out []string
+	add := func(s string) {
+		s = strings.TrimSpace(html.UnescapeString(s))
+		s = strings.Trim(s, " \t\r\n\"'`()[]{}<>")
+		if s == "" || s == "#" {
+			return
+		}
+		out = append(out, s)
+	}
+	add(label)
+	add(href)
+	if decoded, err := url.PathUnescape(href); err == nil {
+		add(decoded)
+	}
+	if u, err := url.Parse(strings.TrimSpace(href)); err == nil && u.Host != "" {
+		if q := u.Query().Get("search"); q != "" {
+			add(q)
+		}
+		if q := u.Query().Get("passage"); q != "" {
+			add(q)
+		}
+		add(strings.ReplaceAll(strings.Trim(u.Path, "/"), "/", " "))
+	}
+	if m := agentBibleSchemeRe.FindStringSubmatch(href + " " + label); len(m) == 4 {
+		add(m[1] + " " + m[2] + ":" + m[3])
+	}
+	return out
+}
+
+func parseAgentVerse(text, lang string) (book, chapter, verse int, ok bool) {
+	text = strings.TrimSpace(text)
+	if text == "" || len(text) > 240 {
+		return 0, 0, 0, false
+	}
+	langs := []string{lang, "eng"}
+	if lang == "" || lang == "eng" {
+		langs = []string{"eng"}
+	}
+	for _, name := range langs {
+		refs := parser.NewVerseParser(name).ExtractAllReferences(text, false)
+		if len(refs) == 0 || refs[0].Book <= 0 || refs[0].Chapter <= 0 {
+			continue
+		}
+		verse = refs[0].Verse
+		if verse <= 0 {
+			verse = 1
+		}
+		return refs[0].Book, refs[0].Chapter, verse, true
+	}
+	return 0, 0, 0, false
+}
+
+func looksLikeAgentFile(s string) bool {
+	lower := strings.ToLower(strings.TrimSpace(s))
+	if lower == "" {
+		return false
+	}
+	if strings.Contains(lower, "://") && !strings.HasPrefix(lower, "file:") {
+		return false
+	}
+	for _, ext := range []string{".md", ".markdown", ".png", ".jpg", ".jpeg", ".docx"} {
+		if strings.HasSuffix(lower, ext) || strings.Contains(lower, ext+"?") || strings.Contains(lower, ext+"#") {
+			return true
+		}
+	}
+	return false
 }
 
 func readAgentFileLink(root, href string) (WorkspaceDoc, error) {

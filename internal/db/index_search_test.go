@@ -65,4 +65,14 @@ func TestCleanChipLabelDropsVerseOffset(t *testing.T) {
 	if son == "" || strings.Contains(son, "(-18)") || !strings.Contains(son, "Son of God") {
 		t.Fatalf("John 3 dictionary chip = %q", son)
 	}
+	people := FetchScopeChips(index, "tc", 43, 3)
+	var god string
+	for _, chip := range people["people"] {
+		if chip.ID == "BP7000" {
+			god = chip.Label
+		}
+	}
+	if god != "上帝" {
+		t.Fatalf("Chinese God chip = %q", god)
+	}
 }

@@ -45,6 +45,40 @@ func TestWorkspaceTreeAndEdit(t *testing.T) {
 	}
 }
 
+func TestAgentReplyLinks(t *testing.T) {
+	psalm, err := resolveAgentLink("", "Psalm%20121%3A3%E2%80%934", "Psalm 121:3–4", "eng")
+	if err != nil || psalm.Kind != "bible" || psalm.Book != 19 || psalm.Chapter != 121 || psalm.Verse != 3 {
+		t.Fatalf("psalm range = %+v %v", psalm, err)
+	}
+	one, err := resolveAgentLink("", "https://example.com/psalm", "Psalm 4:8", "tc")
+	if err != nil || one.Kind != "bible" || one.Book != 19 || one.Chapter != 4 || one.Verse != 8 {
+		t.Fatalf("psalm 4 = %+v %v", one, err)
+	}
+	scheme, err := resolveAgentLink("", "bible://Psa.4.8", "4:8", "eng")
+	if err != nil || scheme.Kind != "bible" || scheme.Chapter != 4 || scheme.Verse != 8 {
+		t.Fatalf("scheme = %+v %v", scheme, err)
+	}
+	web, err := resolveAgentLink("", "https://example.com/note", "read this", "eng")
+	if err != nil || web.Kind != "url" || web.URL != "https://example.com/note" {
+		t.Fatalf("url = %+v %v", web, err)
+	}
+
+	root := t.TempDir()
+	dir := filepath.Join(root, "biblemate")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := []byte("# Evening prayer")
+	name := "2026-11-30-00-26-52_evening_prayer.md"
+	if err := os.WriteFile(filepath.Join(dir, name), body, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	file, err := resolveAgentLink(root, "biblemate/"+name, "biblemate/"+name, "eng")
+	if err != nil || file.Kind != "file" || file.Path != "biblemate/"+name || !strings.Contains(file.Text, "Evening prayer") {
+		t.Fatalf("study file = %+v %v", file, err)
+	}
+}
+
 func TestAgentFileLink(t *testing.T) {
 	root := t.TempDir()
 	notes := filepath.Join(root, "notes")

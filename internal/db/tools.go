@@ -6085,6 +6085,9 @@ func FetchScopeChips(indexDB, lang string, book, chapter int) map[string][]Study
 			}
 			for _, m := range chipRefRe.FindAllStringSubmatch(info, -1) {
 				label := cleanChipLabel(m[2])
+				if key == "people" {
+					label = primaryName(label)
+				}
 				if label == "" || seen[m[1]] {
 					continue
 				}

@@ -123,6 +123,10 @@ function openExternalLink(ev: MouseEvent, target: Element | null) {
   if (!href || href.startsWith('#') || /^javascript:/i.test(href)) return false
   const inline = link.getAttribute('onclick') || ''
   if (inline.includes('emitEvent')) return false
+  if (link.closest('.bm-agent-body, .bm-agent-log')) {
+    ev.preventDefault()
+    return false
+  }
   ev.preventDefault()
   if (/^(https?:|mailto:)/i.test(href)) void callGo('OpenExternalURL', href)
   return true

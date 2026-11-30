@@ -662,24 +662,49 @@ function onAgentLink(ev: MouseEvent) {
   const link = (ev.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
   if (!link?.closest('.bm-agent-body, .bm-agent-log')) return
   const href = (link.getAttribute('href') || '').trim()
-  if (!href || href.startsWith('#') || /^javascript:/i.test(href)) return
-  if (/^(https?:|mailto:)/i.test(href)) return
-  if (href.startsWith('//')) {
-    void callGo('OpenExternalURL', 'https:' + href)
-    return
-  }
+  const label = (link.textContent || '').replace(/\s+/g, ' ').trim()
+  if ((!href || href.startsWith('#') || /^javascript:/i.test(href)) && !label) return
   ev.preventDefault()
-  void openLinkedFile(href)
+  ev.stopPropagation()
+  void openAgentLink(href, label)
 }
 
-async function openLinkedFile(href: string) {
+async function openAgentLink(href: string, label: string) {
   try {
-    const got = await callGo<{ kind: string; name: string; text: string; image: string; path?: string }>('ReadAgentFileLink', href)
-    if (!got?.kind) return
-    const path = got.path || ''
-    doc.value = { ...got, path, editable: !!path && canEditFile(path) }
-    editing.value = false
-    selectedFileId.value = path
+    const got = await callGo<{
+      kind: string
+      book?: number
+      chapter?: number
+      verse?: number
+      url?: string
+      file_kind?: string
+      name?: string
+      text?: string
+      image?: string
+      path?: string
+    }>('ResolveAgentLink', href, label)
+    if (got?.kind === 'bible' && got.book && got.chapter) {
+      store.openInArea1(store.windowBible(), got.book, got.chapter, got.verse || 1)
+      return
+    }
+    if (got?.kind === 'url' && got.url) {
+      void callGo('OpenExternalURL', got.url)
+      return
+    }
+    if (got?.kind === 'file' && got.file_kind) {
+      const path = got.path || ''
+      doc.value = {
+        kind: got.file_kind,
+        name: got.name || '',
+        text: got.text || '',
+        image: got.image || '',
+        path,
+        editable: !!path && canEditFile(path),
+      }
+      editing.value = false
+      selectedFileId.value = path
+      return
+    }
   } catch (err) {
     $q.notify({ message: String(err), type: 'warning' })
   }
