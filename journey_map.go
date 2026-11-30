@@ -82,7 +82,7 @@ func (a *App) fetchOSMTile(client *http.Client, z, x, y int) (image.Image, error
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		io.Copy(io.Discard, resp.Body)
+		_, _ = io.Copy(io.Discard, resp.Body)
 		return nil, fmt.Errorf("tile %s", resp.Status)
 	}
 	img, _, err := image.Decode(io.LimitReader(resp.Body, 1<<20))
