@@ -74,3 +74,69 @@ Run Go unit/integration tests and verify the TypeScript + Vite frontend build:
 go test ./internal/parser/ ./internal/db/ . -count=1
 cd frontend && npm run build
 ```
+
+---
+
+## macOS Code Signing & Notarization
+
+By default, `wails build` only **ad-hoc (self-)signs** `BibleMateAI.app`, which causes macOS Gatekeeper to block the app when downloaded from the internet. To let macOS users open `BibleMateAI.app` normally with no Gatekeeper warnings, sign the bundle with an Apple **Developer ID Application** certificate, notarize it with Apple, and staple the ticket.
+
+### Prerequisites
+1. An **Apple Developer Program** membership (\$99/year).
+2. A **Developer ID Application** certificate installed in your Mac's Keychain (Xcode → **Settings → Accounts → Manage Certificates → `+` → Developer ID Application**). Verify with:
+   ```bash
+   security find-identity -v -p codesigning
+   ```
+3. An **App-Specific Password** generated at account.apple.com (**Sign-In and Security → App-Specific Passwords**).
+
+### Signing, Notarization, and Packaging Steps
+
+1. **Build the Universal app:**
+   ```bash
+   wails build -platform darwin/universal -clean
+   ```
+
+2. **Sign with Hardened Runtime and timestamp:**
+   ```bash
+   codesign --deep --force --verify --verbose \
+     --timestamp \
+     --options runtime \
+     --sign "Developer ID Application: Your Name (TEAMID)" \
+     build/bin/BibleMateAI.app
+   ```
+
+3. **Create a temporary zip for notarization using `ditto`:**
+   ```bash
+   ditto -c -k --keepParent build/bin/BibleMateAI.app /tmp/BibleMateAI-notarize.zip
+   ```
+
+4. **Store notarization credentials in Keychain (one-time setup):**
+   ```bash
+   xcrun notarytool store-credentials "AC_PASSWORD" \
+     --apple-id "your@email.com" \
+     --team-id "TEAMID" \
+     --password "xxxx-xxxx-xxxx-xxxx"
+   ```
+
+5. **Submit to Apple for notarization:**
+   ```bash
+   xcrun notarytool submit /tmp/BibleMateAI-notarize.zip \
+     --keychain-profile "AC_PASSWORD" \
+     --wait
+   ```
+   Wait for `status: Accepted`. If it fails, inspect the log with:
+   ```bash
+   xcrun notarytool log <submission-id> --keychain-profile "AC_PASSWORD"
+   ```
+
+6. **Staple the ticket and create the distributable zip:**
+   ```bash
+   xcrun stapler staple build/bin/BibleMateAI.app
+   ditto -c -k --keepParent build/bin/BibleMateAI.app build/bin/macOS/BibleMateAI.zip
+   ```
+
+7. **Verify Gatekeeper acceptance locally:**
+   ```bash
+   spctl -a -vvv -t install build/bin/BibleMateAI.app
+   ```
+   Expected output includes `accepted` and `source=Notarized Developer ID`.
