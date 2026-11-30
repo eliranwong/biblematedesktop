@@ -29,10 +29,10 @@ Choose the archive that matches your operating system, download it, and unzip it
 Run the [`Linux/install.sh`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux/install.sh) script to automatically download [`BibleMateAI.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux/BibleMateAI.zip), extract `BibleMateAI` to `~/.local/bin/`, install the app icon and Ubuntu desktop entry ([`BibleMateAI.desktop`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux/BibleMateAI.desktop)), and check whether `~/.local/bin` is in your `PATH`:
 
 ```bash
-curl -fsSL https://github.com/eliranwong/biblematedesktop/raw/main/build/bin/Linux/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/eliranwong/biblematedesktop/main/build/bin/Linux/install.sh | bash
 ```
 
-*(If `curl` is not installed, you can use `wget -qO- https://github.com/eliranwong/biblematedesktop/raw/main/build/bin/Linux/install.sh | bash`.)*
+*(If `curl` is not installed, you can use `wget -qO- https://raw.githubusercontent.com/eliranwong/biblematedesktop/main/build/bin/Linux/install.sh | bash`.)*
 
 #### Option 2: Manual installation
 1. Download and unzip [`BibleMateAI.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux/BibleMateAI.zip).

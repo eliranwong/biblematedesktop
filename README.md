@@ -47,6 +47,24 @@
 
 ---
 
+## Download & Install
+
+Prebuilt binaries are available in [`build/bin/`](build/bin/README.md):
+
+| Platform | Architecture | Download / Install |
+| :--- | :--- | :--- |
+| **Windows** | `x86-64` (64-bit) | Download and unzip [`BibleMateAI.exe.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Windows/BibleMateAI.exe.zip) |
+| **macOS** | Universal (`x86_64` Intel + `arm64` Apple Silicon) | Download and unzip [`BibleMateAI.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/macOS/BibleMateAI.zip) |
+| **Linux** | `x86-64` (64-bit) | Run the installer below, or download [`BibleMateAI.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux/BibleMateAI.zip) |
+
+### Linux One-Line Installer (Ubuntu / Desktop)
+```bash
+curl -fsSL https://raw.githubusercontent.com/eliranwong/biblematedesktop/main/build/bin/Linux/install.sh | bash
+```
+This downloads `BibleMateAI`, installs it to `~/.local/bin/`, and sets up the application icon and `.desktop` launcher entry. See [build/bin/README.md](build/bin/README.md) for manual instructions and macOS Gatekeeper notes.
+
+---
+
 ## Quick Start
 
 ### 1. First Launch & Automatic Library Setup

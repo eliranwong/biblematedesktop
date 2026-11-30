@@ -5,9 +5,9 @@ BIN_DIR="$HOME/.local/bin"
 APP_DIR="$HOME/.local/share/applications"
 ICON_DIR="$HOME/.local/share/icons"
 
-ZIP_URL="https://github.com/eliranwong/biblematedesktop/raw/main/build/bin/Linux/BibleMateAI.zip"
-DESKTOP_URL="https://github.com/eliranwong/biblematedesktop/raw/main/build/bin/Linux/BibleMateAI.desktop"
-ICON_URL="https://github.com/eliranwong/biblematedesktop/raw/main/build/appicon.png"
+ZIP_URL="https://raw.githubusercontent.com/eliranwong/biblematedesktop/main/build/bin/Linux/BibleMateAI.zip"
+DESKTOP_URL="https://raw.githubusercontent.com/eliranwong/biblematedesktop/main/build/bin/Linux/BibleMateAI.desktop"
+ICON_URL="https://raw.githubusercontent.com/eliranwong/biblematedesktop/main/build/appicon.png"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
