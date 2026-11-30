@@ -194,6 +194,7 @@ type UserSettings struct {
 	DefaultTool                string            `json:"default_tool"`
 	GoogleClientID             string            `json:"google_client_id"`
 	GoogleClientSecret         string            `json:"google_client_secret"`
+	GoogleRedirectURI          string            `json:"google_redirect_uri"`
 	TabsState                  map[string]any    `json:"tabs_state"`
 }
 
@@ -435,15 +436,29 @@ func (m *Manager) GoogleCredsFromFile() (string, string) {
 	return strings.TrimSpace(disk.GoogleClientID), strings.TrimSpace(disk.GoogleClientSecret)
 }
 
+// GoogleRedirectFromFile reads a loopback redirect saved beside the client id.
+func (m *Manager) GoogleRedirectFromFile() string {
+	raw, err := os.ReadFile(m.SettingsPath)
+	if err != nil {
+		return ""
+	}
+	var disk UserSettings
+	if json.Unmarshal(raw, &disk) != nil {
+		return ""
+	}
+	return strings.TrimSpace(disk.GoogleRedirectURI)
+}
+
 // keepGoogleCreds leaves a client id or secret in place when a save does not send one.
 // The notes screen reads these two fields, and a layout save must not erase them.
 func keepGoogleCreds(path string, current, next UserSettings) UserSettings {
-	diskID, diskSecret := "", ""
+	diskID, diskSecret, diskRedirect := "", "", ""
 	if raw, err := os.ReadFile(path); err == nil {
 		var disk UserSettings
 		if json.Unmarshal(raw, &disk) == nil {
 			diskID = strings.TrimSpace(disk.GoogleClientID)
 			diskSecret = strings.TrimSpace(disk.GoogleClientSecret)
+			diskRedirect = strings.TrimSpace(disk.GoogleRedirectURI)
 		}
 	}
 	if strings.TrimSpace(next.GoogleClientID) == "" {
@@ -458,6 +473,13 @@ func keepGoogleCreds(path string, current, next UserSettings) UserSettings {
 			next.GoogleClientSecret = current.GoogleClientSecret
 		} else {
 			next.GoogleClientSecret = diskSecret
+		}
+	}
+	if strings.TrimSpace(next.GoogleRedirectURI) == "" {
+		if strings.TrimSpace(current.GoogleRedirectURI) != "" {
+			next.GoogleRedirectURI = current.GoogleRedirectURI
+		} else {
+			next.GoogleRedirectURI = diskRedirect
 		}
 	}
 	return next

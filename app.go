@@ -90,6 +90,11 @@ func (a *App) useDriveCreds() {
 		}
 	}
 	a.drive.UseCredentials(id, secret)
+	redirect := strings.TrimSpace(s.GoogleRedirectURI)
+	if redirect == "" {
+		redirect = a.cfg.GoogleRedirectFromFile()
+	}
+	a.drive.UseRedirect(redirect)
 }
 
 func (a *App) startup(ctx context.Context) {

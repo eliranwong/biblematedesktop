@@ -66,6 +66,11 @@ type oauthCreds struct {
 const (
 	credsHint    = "Add google_client_id and google_client_secret in ~/biblemate/biblematedesktop.json."
 	credsMissing = "Google sign-in is not configured in ~/biblemate/biblematedesktop.json"
+	// The web app's OAuth client is a Web client. Google accepts only the
+	// redirect addresses listed for it, which the setup guide sets to this one.
+	defaultGoogleRedirect = "http://127.0.0.1:33355/auth"
+	redirectBusy          = "Google sign-in listens on http://127.0.0.1:33355/auth, the same address as the web app. That address is already in use."
+	redirectRejected      = "Google sign-in only accepts a loopback address such as http://127.0.0.1:33355/auth."
 )
 
 type oauthToken struct {
@@ -81,6 +86,7 @@ type Syncer struct {
 	mu       sync.Mutex
 	desktop  oauthCreds
 	creds    oauthCreds
+	fixedURI string
 	token    *oauthToken
 	state    syncState
 	redirect string
@@ -105,6 +111,30 @@ func (s *Syncer) UseCredentials(id, secret string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.desktop = oauthCreds{ID: strings.TrimSpace(id), Secret: strings.TrimSpace(secret)}
+}
+
+// UseRedirect stores a loopback address already listed on the Google client.
+// An empty value uses http://127.0.0.1:33355/auth.
+func (s *Syncer) UseRedirect(raw string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.fixedURI = strings.TrimSpace(raw)
+}
+
+func signInRedirect(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return defaultGoogleRedirect, nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" || u.Hostname() == "" || u.Port() == "" || u.Path == "" || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("%s", redirectRejected)
+	}
+	host := strings.ToLower(u.Hostname())
+	if host != "127.0.0.1" && host != "localhost" {
+		return "", fmt.Errorf("%s", redirectRejected)
+	}
+	return u.Scheme + "://" + u.Host + u.Path, nil
 }
 
 func (s *Syncer) refreshCredsLocked() {
@@ -163,15 +193,25 @@ func (s *Syncer) BeginLogin() (string, error) {
 		_ = s.server.Close()
 		s.server = nil
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	redirect, err := signInRedirect(s.fixedURI)
 	if err != nil {
 		return "", err
 	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	s.redirect = fmt.Sprintf("http://127.0.0.1:%d/callback", port)
+	u, err := url.Parse(redirect)
+	if err != nil {
+		return "", err
+	}
+	ln, err := net.Listen("tcp", u.Host)
+	if err != nil {
+		if redirect == defaultGoogleRedirect {
+			return "", fmt.Errorf("%s", redirectBusy)
+		}
+		return "", fmt.Errorf("Google sign-in listens on %s. That address is already in use.", redirect)
+	}
+	s.redirect = redirect
 	s.login = make(chan string, 1)
 	mux := http.NewServeMux()
-	mux.HandleFunc("/callback", s.onCallback)
+	mux.HandleFunc(u.Path, s.onCallback)
 	s.server = &http.Server{Handler: mux}
 	go s.server.Serve(ln)
 	state := randomState()

@@ -122,6 +122,8 @@ func TestDrawerLabels(t *testing.T) {
 		"Last sync":                             {"上次同步", "上次同步"},
 		"Add google_client_id and google_client_secret in ~/biblemate/biblematedesktop.json.": {"請在 ~/biblemate/biblematedesktop.json 填上 google_client_id 和 google_client_secret。", "请在 ~/biblemate/biblematedesktop.json 填上 google_client_id 和 google_client_secret。"},
 		"Google sign-in is not configured in ~/biblemate/biblematedesktop.json": {"~/biblemate/biblematedesktop.json 尚未設定 Google 登入", "~/biblemate/biblematedesktop.json 尚未设置 Google 登录"},
+		"Google sign-in listens on http://127.0.0.1:33355/auth, the same address as the web app. That address is already in use.": {"Google 登入使用 http://127.0.0.1:33355/auth，與網頁版相同。這個位址目前被占用。", "Google 登录使用 http://127.0.0.1:33355/auth，与网页版相同。这个地址目前被占用。"},
+		"Google sign-in only accepts a loopback address such as http://127.0.0.1:33355/auth.": {"Google 登入只接受本機位址，例如 http://127.0.0.1:33355/auth。", "Google 登录只接受本机地址，例如 http://127.0.0.1:33355/auth。"},
 		"Live execution":                        {"即時執行", "实时执行"},
 		"Remove":                                {"移除", "移除"},
 		"Google did not return a sign-in code.": {"Google 沒有傳回登入代碼。", "Google 没有返回登录代码。"},

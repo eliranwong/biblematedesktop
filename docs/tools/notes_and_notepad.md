@@ -27,7 +27,7 @@ Verse notes support optional two-way synchronization with Google Drive's app fol
 1. **Local-First Saving**: Notes are always saved to `~/biblemate/notes/` first.
 2. **Automatic Two-Way Sync**: When online and signed in, changes sync both ways with Google Drive.
 3. **Conflict Protection**: If a note was edited on both devices while offline, the newer version is kept as the active note and the older copy is preserved safely under `~/biblemate/notes/conflicts/`.
-4. **Configuration**: Put `google_client_id` and `google_client_secret` in `~/biblemate/biblematedesktop.json`. `~/biblemate/biblemateweb.config` is used only when those two settings are empty. Check sync status, sign in, or trigger **Sync Now** directly from the Notes toolbar.
+4. **Configuration**: Put `google_client_id` and `google_client_secret` in `~/biblemate/biblematedesktop.json`. `~/biblemate/biblemateweb.config` is used only when those two settings are empty. Sign-in returns to `http://127.0.0.1:33355/auth`, the same address the web app registers. The Google client also needs `http://localhost:33355/auth`. A client that uses another loopback address can set `google_redirect_uri` to that exact address. Check sync status, sign in, or trigger **Sync Now** directly from the Notes toolbar.
 
 ---
 

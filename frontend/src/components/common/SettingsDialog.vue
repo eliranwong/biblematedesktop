@@ -293,7 +293,7 @@ const $q = useQuasar()
 const fullscreen = ref(false)
 const sourceURL = 'https://github.com/eliranwong/biblematedesktop'
 const docsURL = 'https://github.com/eliranwong/biblematedesktop/tree/main/docs'
-const keptOnReset = ['bookmarks', 'reading_history', 'verse_highlights', 'reading_plan_completed', 'google_client_id', 'google_client_secret', 'multitool_custom_presets']
+const keptOnReset = ['bookmarks', 'reading_history', 'verse_highlights', 'reading_plan_completed', 'google_client_id', 'google_client_secret', 'google_redirect_uri', 'multitool_custom_presets']
 
 function openLink(url: string) {
   void callGo('OpenExternalURL', url)

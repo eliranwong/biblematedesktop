@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 
 	"BibleMateDesktop/internal/db"
@@ -209,7 +210,17 @@ func startOptionalHTTPAPI(app *App) {
 	}()
 }
 
+// keepWailsMethods marks every exported App method reachable. The window
+// calls them through reflection, and Go drops an uncalled method.
+func keepWailsMethods() {
+	typ := reflect.TypeOf((*App)(nil))
+	for i := 0; i < typ.NumMethod(); i++ {
+		_ = typ.Method(i).Func.Pointer()
+	}
+}
+
 func main() {
+	keepWailsMethods()
 	app := NewApp()
 	startLocalMediaServer(app)
 	startOptionalHTTPAPI(app)

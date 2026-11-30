@@ -2,6 +2,9 @@ package notes
 
 import (
 	"context"
+	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -117,6 +120,41 @@ func TestDesktopGoogleCredentialsComeFirst(t *testing.T) {
 	}
 	if got := resolveOAuthCreds(oauthCreds{ID: " desk ", Secret: " secret "}, oauthCreds{ID: "web", Secret: "web"}); got.ID != "desk" || got.Secret != "secret" {
 		t.Fatalf("desktop pair should win: %+v", got)
+	}
+}
+
+func TestGoogleSignInUsesTheWebRedirect(t *testing.T) {
+	if got, err := signInRedirect(""); err != nil || got != defaultGoogleRedirect {
+		t.Fatalf("default redirect = %q %v", got, err)
+	}
+	if _, err := signInRedirect("https://web.biblemate.ai/auth"); err == nil {
+		t.Fatal("a public redirect cannot receive the desktop sign-in")
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	ln.Close()
+	redirect := fmt.Sprintf("http://127.0.0.1:%d/auth", port)
+
+	prev := loadWebCreds
+	loadWebCreds = func() oauthCreds { return oauthCreds{} }
+	t.Cleanup(func() { loadWebCreds = prev })
+	syncer := NewSyncer(NewStore(t.TempDir()))
+	syncer.UseCredentials("desktop-id", "desktop-secret")
+	syncer.UseRedirect(redirect)
+	authURL, err := syncer.BeginLogin()
+	t.Cleanup(func() {
+		if syncer.server != nil {
+			_ = syncer.server.Close()
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(authURL, url.QueryEscape(redirect)) || strings.Contains(authURL, "/callback") {
+		t.Fatalf("sign-in address = %s", authURL)
 	}
 }
 
