@@ -45,6 +45,57 @@ func TestWorkspaceTreeAndEdit(t *testing.T) {
 	}
 }
 
+func TestAgentFileLink(t *testing.T) {
+	root := t.TempDir()
+	notes := filepath.Join(root, "notes")
+	if err := os.MkdirAll(notes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := []byte("# Note\n\nOpened from a reply.")
+	if err := os.WriteFile(filepath.Join(notes, "hope.md"), body, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside.md")
+	if err := os.WriteFile(outside, []byte("outside"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	homeFile := filepath.Join(home, "biblemate", "notes", "tilde.md")
+	if err := os.MkdirAll(filepath.Dir(homeFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(homeFile, []byte("tilde"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	doc, err := readAgentFileLink(root, "notes/hope.md")
+	if err != nil || doc.Path != "notes/hope.md" || !strings.Contains(doc.Text, "Opened from a reply.") {
+		t.Fatalf("relative = %+v %v", doc, err)
+	}
+	doc, err = readAgentFileLink(root, "./notes/hope.md#section")
+	if err != nil || doc.Path != "notes/hope.md" {
+		t.Fatalf("dotted = %+v %v", doc, err)
+	}
+	doc, err = readAgentFileLink(root, outside)
+	if err != nil || doc.Path != outside || !strings.Contains(doc.Text, "outside") {
+		t.Fatalf("absolute = %+v %v", doc, err)
+	}
+	doc, err = readAgentFileLink(root, "file://"+outside)
+	if err != nil || doc.Text != "outside" {
+		t.Fatalf("file url = %+v %v", doc, err)
+	}
+	if _, err := readAgentFileLink(root, "../secret.md"); err == nil {
+		t.Fatal("a relative path should stay inside ~/biblemate")
+	}
+	if _, err := readAgentFileLink(root, "https://example.com/note.md"); err == nil {
+		t.Fatal("an online address is not a workspace file")
+	}
+	rel, full, err := resolveAgentFile(filepath.Join(home, "biblemate"), "~/biblemate/notes/tilde.md", home)
+	if err != nil || rel != "notes/tilde.md" || full != homeFile {
+		t.Fatalf("tilde = %s %s %v", rel, full, err)
+	}
+}
+
 func TestTimelineImagePath(t *testing.T) {
 	got, err := timelineImagePath("/data", "patriarchs.png")
 	if err != nil || !strings.HasSuffix(got, filepath.Join("books", "Timelines", "patriarchs.png")) {

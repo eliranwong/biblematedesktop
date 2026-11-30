@@ -326,8 +326,67 @@ func (m *Manager) LoadSettings() {
 	defer m.mu.Unlock()
 	if raw, err := os.ReadFile(m.SettingsPath); err == nil {
 		_ = json.Unmarshal(raw, &m.Settings)
+		sanitizeBibleFields(&m.Settings)
 	} else {
 		_ = m.saveSettingsLocked()
+	}
+}
+
+// bibleCode reads a version abbreviation out of a saved Bible field.
+// An older version menu stored the whole group, so history could keep
+// {"label":"Original languages","options":[{"value":"OLB"}]} and the row
+// then opened as "[object Object]".
+func bibleCode(v any) string {
+	switch t := v.(type) {
+	case string:
+		return strings.TrimSpace(t)
+	case map[string]any:
+		if s, ok := t["value"].(string); ok && strings.TrimSpace(s) != "" {
+			return strings.TrimSpace(s)
+		}
+		opts, _ := t["options"].([]any)
+		for _, opt := range opts {
+			if code := bibleCode(opt); code != "" {
+				return code
+			}
+		}
+	}
+	return ""
+}
+
+func fixBibleRow(row map[string]any) {
+	code := bibleCode(row["bible"])
+	if code == "" {
+		return
+	}
+	if _, ok := row["bible"].(string); !ok {
+		row["bible"] = code
+	}
+	if label, ok := row["label"].(string); ok && strings.Contains(label, "[object Object]") {
+		row["label"] = strings.Replace(label, "[object Object]", code, 1)
+	}
+}
+
+func sanitizeBibleFields(s *UserSettings) {
+	for _, row := range s.ReadingHistory {
+		fixBibleRow(row)
+	}
+	for _, row := range s.Bookmarks {
+		fixBibleRow(row)
+	}
+	if s.TabsState == nil {
+		return
+	}
+	for _, key := range []string{"area1", "area2"} {
+		tabs, ok := s.TabsState[key].([]any)
+		if !ok {
+			continue
+		}
+		for _, tab := range tabs {
+			if row, ok := tab.(map[string]any); ok {
+				fixBibleRow(row)
+			}
+		}
 	}
 }
 

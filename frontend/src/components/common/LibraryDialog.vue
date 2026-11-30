@@ -57,7 +57,7 @@
           <q-list v-if="history.length" dense separator>
             <q-item v-for="(item, idx) in history" :key="idx" clickable @click="openHistory(item)">
               <q-item-section avatar><q-icon name="history" /></q-item-section>
-              <q-item-section>{{ item.label }}</q-item-section>
+              <q-item-section>{{ historyLabel(item) }}</q-item-section>
             </q-item>
           </q-list>
           <div v-else class="text-grey q-pa-md">{{ store.t('No reading history yet.') }}</div>
@@ -71,6 +71,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useAppStore } from '../../stores/appStore'
+import { bibleCode } from '../../utils/bibleOptions'
 
 const store = useAppStore()
 const tab = ref('bookmarks')
@@ -101,7 +102,7 @@ function colorLabel(color: string) {
 }
 
 function openBookmark(bm: any) {
-  store.openInArea1(bm.bible || store.currentBible, bm.b, bm.c, bm.v || 1)
+  store.openInArea1(bibleCode(bm.bible) || store.currentBible, bm.b, bm.c, bm.v || 1)
   store.libraryDialogOpen = false
 }
 
@@ -110,8 +111,15 @@ function openHighlight(hl: { b: number; c: number; v: number }) {
   store.libraryDialogOpen = false
 }
 
+function historyLabel(item: any) {
+  const code = bibleCode(item.bible)
+  if (!item?.b || !item?.c) return item?.label || code
+  const ref = item.v > 0 ? `${store.bookName(item.b)} ${item.c}:${item.v}` : `${store.bookName(item.b)} ${item.c}`
+  return code ? `${code} ${ref}` : ref
+}
+
 function openHistory(item: any) {
-  store.openInArea1(item.bible || store.currentBible, item.b, item.c, item.v || 1)
+  store.openInArea1(bibleCode(item.bible) || store.currentBible, item.b, item.c, item.v || 1)
   store.libraryDialogOpen = false
 }
 </script>

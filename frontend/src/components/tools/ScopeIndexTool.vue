@@ -3,7 +3,7 @@
     <div class="row items-center q-gutter-xs q-pa-xs">
       <div class="text-subtitle2">{{ store.t(isChapter ? 'Chapter Indexes' : 'Book Indexes') }}</div>
       <q-btn flat dense round icon="chevron_left" @click="step(-1)" />
-      <q-input v-model="passage" dense outlined style="min-width: 180px" :placeholder="isChapter ? 'John 3' : 'John'" @keyup.enter="jump" />
+      <q-input v-model="passage" dense outlined style="min-width: 180px" :placeholder="store.bookName(43, true) + (isChapter ? ' 3' : '')" @keyup.enter="jump" />
       <q-btn dense color="primary" icon="search" @click="jump" />
       <q-btn flat dense round icon="chevron_right" @click="step(1)" />
       <q-space />

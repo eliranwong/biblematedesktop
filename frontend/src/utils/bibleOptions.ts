@@ -94,6 +94,22 @@ export function activeTranslation(bible: string, primary = 'NET', installed: str
   return installed.find((name) => usable(name)) || primary || 'NET'
 }
 
+// bibleCode is the version abbreviation stored on a tab, bookmark, or history row.
+// A grouped version menu once saved the whole group, which displayed as "[object Object]".
+export function bibleCode(value: unknown): string {
+  if (typeof value === 'string') return value.trim()
+  if (!value || typeof value !== 'object') return ''
+  const obj = value as { value?: unknown; options?: unknown }
+  if (typeof obj.value === 'string' && obj.value.trim()) return obj.value.trim()
+  if (Array.isArray(obj.options)) {
+    for (const opt of obj.options) {
+      const code = bibleCode(opt)
+      if (code) return code
+    }
+  }
+  return ''
+}
+
 export function optionCode(opt: unknown) {
   if (opt && typeof opt === 'object' && 'value' in opt) {
     const value = (opt as { value?: unknown }).value

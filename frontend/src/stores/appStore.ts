@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { Dark, setCssVar } from 'quasar'
 import { callGo } from '../bridge/wails'
-import { activeTranslation } from '../utils/bibleOptions'
+import { activeTranslation, bibleCode } from '../utils/bibleOptions'
 
 export interface AgentQuote {
   label: string
@@ -519,6 +519,7 @@ export const useAppStore = defineStore('app', {
     },
 
     openInArea1(bible: string, b: number, c: number, v = 1, newTab = false, syncTools = true) {
+      bible = bibleCode(bible) || this.settings.primary_bible || 'NET'
       this.rememberArea1(bible, b, c, newTab)
       const titleMap: Record<string, string> = {
         ORB: 'ORB',
@@ -781,6 +782,7 @@ export const useAppStore = defineStore('app', {
 
     recordHistory(b: number, c: number, v: number, bible: string) {
       if (!this.settings.reading_history) this.settings.reading_history = []
+      bible = bibleCode(bible) || this.settings.primary_bible || 'NET'
       const label = `${bible} ${this.bookName(b)} ${c}:${v}`
       this.settings.reading_history = [
         { b, c, v, bible, label, ts: Date.now() },

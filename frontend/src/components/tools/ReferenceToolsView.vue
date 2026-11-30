@@ -132,7 +132,7 @@
       </template>
       <template v-else-if="tab.title === 'Indexes' || tab.title === 'Summary'">
         <q-btn flat dense round icon="chevron_left" @click="stepStudy(-1)" />
-        <q-input v-model="passage" dense outlined style="min-width: 200px" placeholder="John 3:16" @keyup.enter="jumpStudy" />
+        <q-input v-model="passage" dense outlined style="min-width: 200px" :placeholder="store.bookName(43, true) + ' 3:16'" @keyup.enter="jumpStudy" />
         <q-btn dense color="primary" icon="search" @click="jumpStudy" />
         <q-btn flat dense round icon="chevron_right" @click="stepStudy(1)" />
         <q-btn v-if="tab.title === 'Summary'" flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copySummary" />

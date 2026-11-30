@@ -1,5 +1,5 @@
 <template>
-  <div class="column full-height no-wrap bm-agents">
+  <div class="column full-height no-wrap bm-agents" @click="onAgentLink">
     <div class="q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <div class="row items-center q-gutter-xs">
         <div class="text-subtitle2 text-weight-bold q-pl-xs">{{ store.t('BibleMate Agents') }}</div>
@@ -648,10 +648,38 @@ async function onSelectFile(id: string) {
   if (!node || node.dir) return
   selectedFileId.value = id
   try {
-    const got = await callGo<{ kind: string; name: string; text: string; image: string }>('ReadWorkspaceFile', id)
+    const got = await callGo<{ kind: string; name: string; text: string; image: string; path?: string }>('ReadWorkspaceFile', id)
     if (!got) return
-    doc.value = { ...got, path: id, editable: canEditFile(id) }
+    const path = got.path || id
+    doc.value = { ...got, path, editable: canEditFile(path) }
     editing.value = false
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'warning' })
+  }
+}
+
+function onAgentLink(ev: MouseEvent) {
+  const link = (ev.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+  if (!link?.closest('.bm-agent-body, .bm-agent-log')) return
+  const href = (link.getAttribute('href') || '').trim()
+  if (!href || href.startsWith('#') || /^javascript:/i.test(href)) return
+  if (/^(https?:|mailto:)/i.test(href)) return
+  if (href.startsWith('//')) {
+    void callGo('OpenExternalURL', 'https:' + href)
+    return
+  }
+  ev.preventDefault()
+  void openLinkedFile(href)
+}
+
+async function openLinkedFile(href: string) {
+  try {
+    const got = await callGo<{ kind: string; name: string; text: string; image: string; path?: string }>('ReadAgentFileLink', href)
+    if (!got?.kind) return
+    const path = got.path || ''
+    doc.value = { ...got, path, editable: !!path && canEditFile(path) }
+    editing.value = false
+    selectedFileId.value = path
   } catch (err) {
     $q.notify({ message: String(err), type: 'warning' })
   }
