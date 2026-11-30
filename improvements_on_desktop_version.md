@@ -22,7 +22,7 @@ Podcast playlists in `~/biblemate/data/podcast` are classic Mac `.m3u` files: en
 - Possessives in titles are restored (`Paul_s_Gospel` → “Paul's Gospel”).
 - Book 1 resolves to `01_Genesis`, not to `10_2Samuel` or `11_1Kings` by prefix accident.
 - The page shows the book title, a normal audio bar, a loop switch saved in settings, and a chapter list. The toolbar also has a chapter menu, including the overview, so a long book can jump to a chapter the way the web player does. The book menu filters as you type, and the open book stays visible. The chapter menu does the same. The playing row is highlighted and scrolled into view.
-- Previous / next book buttons, a book list, and advancing to the next book when the playlist finishes and loop is off.
+- The previous and next buttons move one episode. From Genesis 1 they open Genesis 2, not Exodus. At the last episode they open the next book, and from the first episode they open the previous book’s last episode. When that last episode finishes and loop is off, the next book starts on its own.
 - With loop on, the book starts again at chapter 1. The overview stays available in the list and is not replayed at the start of every loop.
 - Changing chapter in the Bible pane jumps the podcast to that chapter without restarting on every verse. Daniel’s later chapters are named with a hyphen, such as `Daniel_06-Daniel_and_the_Lions_Den`. Opening Daniel 6 plays the lions’ den, and the title keeps the apostrophe in “Nebuchadnezzar’s Dream.” Obadiah, Philemon, 2 John, 3 John, and Jude keep their one chapter as chapter 1. Jeremiah’s overview stays the overview. A chapter with no recording, such as 1 Samuel 20 or Jeremiah 43, leaves the player stopped and says this chapter has no episode. It does not start the overview or another chapter, and the Bible stays on that chapter.
 
@@ -338,6 +338,10 @@ Choosing Bookmark on a verse or chapter that is already saved removes that bookm
 ## Library setup
 
 Opening BibleMate AI checks the libraries that `biblematedata` used to install. Settings can leave that check off. Check for library updates still checks whenever you ask. The databases, the podcast, the agent workspace, and the default audio (NET, OHGB slow, BHS5, and OGNT) are compared with GitHub. A file that is not on the computer is downloaded. A file whose recorded version differs from GitHub is replaced. A file that is already here, with no recorded version yet, is accepted and remembered, so the first launch does not download the libraries again. The new copy is unpacked before the old file is removed. Notes, settings, and the data folder are left in place when the agent workspace is updated. If GitHub cannot be reached and the libraries are already here, the app opens with those files. Settings can check again, and More Bible audio can add another recording. That choice replaces the audio already installed for that Bible. The custom folders under `~/biblemate/data_custom` are created as well.
+
+## App updates
+
+The installed app can replace itself from the published zip for the system it is running on: `build/bin/macOS/BibleMateAI.zip`, `build/bin/Windows/BibleMateAI.exe.zip`, or `build/bin/Linux/BibleMateAI.zip`. The first time it sees that file, it remembers it and stays as it is. When the file on GitHub changes, the next launch asks before downloading it and restarting onto it. Settings can leave that check off. Check for app updates still looks whenever you ask. A program that is not the installed BibleMateAI app is left in place. Notes, settings, and the libraries stay where they are.
 
 ## What is still thinner than the web app
 

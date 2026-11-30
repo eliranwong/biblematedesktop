@@ -506,6 +506,7 @@ async function finishBoot() {
   await store.init()
   booted = true
   store.applyDeepLink(await callGo('TakePendingDeepLink'))
+  await reviewAppUpdate(false)
 }
 
 async function runLibrary(show: boolean) {
@@ -554,6 +555,44 @@ function onNavKey(e: KeyboardEvent) {
     store.goForward()
   }
 }
+
+async function installAppUpdate() {
+  $q.notify({ message: store.t('Downloading the update…'), timeout: 2000 })
+  const err = await callGo<string>('ApplyAppUpdate')
+  if (err) $q.notify({ message: store.t('The update could not be installed.'), caption: err, type: 'negative', timeout: 6000 })
+}
+
+function askToApplyUpdate() {
+  $q.dialog({
+    title: 'BibleMate AI',
+    message: store.t('A newer BibleMate AI is published. Restart to install it?'),
+    cancel: { label: store.t('Later'), flat: true },
+    ok: { label: store.t('Restart and update'), color: 'primary' },
+    persistent: true,
+  }).onOk(() => { void installAppUpdate() })
+}
+
+async function reviewAppUpdate(manual: boolean) {
+  if (!manual && store.settings.check_app_on_launch === false) return
+  const status = await callGo<{ state?: string }>('CheckAppUpdate')
+  const state = status?.state || 'offline'
+  if (state === 'available') {
+    askToApplyUpdate()
+    return
+  }
+  if (!manual) return
+  const text: Record<string, string> = {
+    current: store.t('This is the published build.'),
+    recorded: store.t('The published build is remembered. A newer file will be offered later.'),
+    skipped: store.t('This copy is not the installed app, so it is left in place.'),
+    offline: store.t('GitHub could not be reached.'),
+  }
+  $q.notify({ message: text[state] || text.offline, type: state === 'offline' ? 'warning' : 'info' })
+}
+
+watch(() => store.appUpdateNonce, (n) => {
+  if (n) void reviewAppUpdate(true)
+})
 
 onMounted(async () => {
   window.addEventListener('resize', () => {

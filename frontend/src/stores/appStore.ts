@@ -151,6 +151,7 @@ export const useAppStore = defineStore('app', {
     libraryDialogOpen: false,
     libraryNonce: 0,
     libraryAudio: '',
+    appUpdateNonce: 0,
     bibleSelectDialogOpen: false,
     bibleSelectTargetArea: 1 as 1 | 2,
     syncScrollEnabled: true,
@@ -184,6 +185,10 @@ export const useAppStore = defineStore('app', {
     askLibrary() {
       this.libraryAudio = ''
       this.libraryNonce += 1
+    },
+
+    askAppUpdate() {
+      this.appUpdateNonce += 1
     },
 
     askAudio(label: string) {

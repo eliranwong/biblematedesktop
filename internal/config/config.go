@@ -175,6 +175,7 @@ type UserSettings struct {
 	BibleSelectButton          bool              `json:"bible_select_button"`
 	ShowTabs                   bool              `json:"show_tabs"`
 	CheckLibraryOnLaunch       bool              `json:"check_library_on_launch"`
+	CheckAppOnLaunch           bool              `json:"check_app_on_launch"`
 	LoopAudio                  bool              `json:"loop_audio"`
 	LoopPodcast                bool              `json:"loop_podcast"`
 	MediaRate                  float64           `json:"media_rate"`
@@ -243,6 +244,7 @@ func DefaultUserSettings() UserSettings {
 		BibleSelectButton:       true,
 		ShowTabs:                true,
 		CheckLibraryOnLaunch:    true,
+		CheckAppOnLaunch:        true,
 		LoopAudio:               true,
 		LoopPodcast:             true,
 		MediaRate:               1,

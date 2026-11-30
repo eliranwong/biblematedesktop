@@ -10,8 +10,16 @@ export function AcceptDeepLinkArgs(arg1) {
   return window['go']['main']['App']['AcceptDeepLinkArgs'](arg1);
 }
 
+export function ApplyAppUpdate() {
+  return window['go']['main']['App']['ApplyAppUpdate']();
+}
+
 export function CancelAIChat() {
   return window['go']['main']['App']['CancelAIChat']();
+}
+
+export function CheckAppUpdate() {
+  return window['go']['main']['App']['CheckAppUpdate']();
 }
 
 export function ClearAgentSession(arg1) {

@@ -2338,15 +2338,18 @@ func searchStudyTitlesQuery(dbPath, table, query string, limit int) []StudyHit {
 	if err != nil {
 		return out
 	}
-	escaped := likeEscape(query)
+	folded := foldSearchApostrophes(query)
+	escaped := likeEscape(folded)
+	entry := sqlFoldApostrophes("entry")
+	pathCol := sqlFoldApostrophes("path")
 	q := fmt.Sprintf(`SELECT path, entry FROM %s
-		WHERE entry LIKE ? ESCAPE '\' OR path LIKE ? ESCAPE '\'
+		WHERE %s LIKE ? ESCAPE '\' OR %s LIKE ? ESCAPE '\'
 		ORDER BY CASE
-			WHEN lower(entry) = lower(?) THEN 0
-			WHEN lower(entry) LIKE ? ESCAPE '\' THEN 1
+			WHEN lower(%s) = lower(?) THEN 0
+			WHEN lower(%s) LIKE ? ESCAPE '\' THEN 1
 			ELSE 2
-		END, length(entry), entry`, table)
-	args := []any{"%" + escaped + "%", "%" + escaped + "%", query, escaped + "%"}
+		END, length(entry), entry`, table, entry, pathCol, entry, entry)
+	args := []any{"%" + escaped + "%", "%" + escaped + "%", folded, escaped + "%"}
 	if limit > 0 {
 		q += ` LIMIT ?`
 		args = append(args, limit)
@@ -2369,6 +2372,23 @@ func searchStudyTitlesQuery(dbPath, table, query string, limit int) []StudyHit {
 	return out
 }
 
+func foldSearchApostrophes(s string) string {
+	return strings.Map(func(r rune) rune {
+		if isSearchApostrophe(r) {
+			return '\''
+		}
+		return r
+	}, s)
+}
+
+func sqlFoldApostrophes(column string) string {
+	expr := column
+	for _, mark := range []string{"’", "‘", "ʼ", "`"} {
+		expr = fmt.Sprintf("replace(%s, '%s', '''')", expr, mark)
+	}
+	return expr
+}
+
 func searchStudyTitlesExact(dbPath, table, query string, limit int) []StudyHit {
 	out := []StudyHit{}
 	if !safeStudyTable(table) {
@@ -2382,8 +2402,8 @@ func searchStudyTitlesExact(dbPath, table, query string, limit int) []StudyHit {
 	if err != nil {
 		return out
 	}
-	q := fmt.Sprintf(`SELECT path, entry FROM %s WHERE lower(entry) = lower(?) ORDER BY length(entry), entry`, table)
-	args := []any{query}
+	q := fmt.Sprintf(`SELECT path, entry FROM %s WHERE lower(%s) = lower(?) ORDER BY length(entry), entry`, table, sqlFoldApostrophes("entry"))
+	args := []any{foldSearchApostrophes(query)}
 	if limit > 0 {
 		q += ` LIMIT ?`
 		args = append(args, limit)

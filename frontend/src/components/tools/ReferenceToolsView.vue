@@ -904,10 +904,35 @@ function goAudioVerse(verse: number) {
 
 async function stepPassage(dir: number) {
   if (props.tab.title === 'Podcast') {
+    const list = tracks.value
+    let at = currentTrackIndex.value
+    if (at < 0) at = list.findIndex((t) => t.verse === props.tab.c)
+    if (dir > 0) {
+      const next = at >= 0 ? list[at + 1] : list.find((t) => t.verse > props.tab.c)
+      if (next) {
+        goPodcastChapter(next.verse)
+        return
+      }
+    } else if (at > 0) {
+      goPodcastChapter(list[at - 1].verse)
+      return
+    } else if (at < 0) {
+      const prev = [...list].reverse().find((t) => t.verse < props.tab.c)
+      if (prev) {
+        goPodcastChapter(prev.verse)
+        return
+      }
+    }
     let b = props.tab.b + dir
     if (b > 66) b = 1
     if (b < 1) b = 66
-    placeMedia('Podcast', { b, c: 1, v: 1, label: store.bookName(b, true) })
+    let chapter = 1
+    if (dir < 0) {
+      const prev = (await callGo<AudioTrack[]>('GetPodcastFilesByBook', b)) || []
+      const last = [...prev].reverse().find((t) => t.verse > 0) || prev[prev.length - 1]
+      chapter = last?.verse ?? 1
+    }
+    placeMedia('Podcast', { b, c: chapter, v: 1, label: store.bookName(b, true) })
     return
   }
   const books = mediaBookIds.value.length ? mediaBookIds.value : Array.from({ length: 66 }, (_, i) => i + 1)

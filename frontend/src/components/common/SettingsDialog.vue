@@ -238,8 +238,10 @@
         <q-separator />
         <div class="text-subtitle2">{{ store.t('Data & Local HTTP API') }}</div>
         <q-toggle v-model="store.settings.check_library_on_launch" :label="store.t('Check for library updates at launch')" />
+        <q-toggle v-model="store.settings.check_app_on_launch" :label="store.t('Check for app updates at launch')" />
         <div class="row q-gutter-sm">
           <q-btn outline no-caps color="secondary" :label="store.t('Check for library updates')" @click="store.askLibrary()" />
+          <q-btn outline no-caps color="secondary" :label="store.t('Check for app updates')" @click="store.askAppUpdate()" />
           <q-btn outline no-caps color="primary" :label="store.t('More Bible audio')" @click="openAudio" />
         </div>
         <q-input v-model="store.settings.data_dir_override" outlined dense :label="store.t('Custom Data Folder (leave blank for ~/biblemate/data)')" />
