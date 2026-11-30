@@ -194,6 +194,7 @@
                   <ReferenceToolsView v-else-if="['Chronology', 'Timelines', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'].includes(t.title)" :tab="t" />
                   <ReadingPlanTool v-else-if="t.title === 'ReadingPlan'" :tab="t" />
                   <MapTool v-else-if="t.title === 'Maps'" :tab="t" />
+                  <JourneyTool v-else-if="t.title === 'Journey'" :tab="t" />
                   <FamilyTool v-else-if="t.title === 'Relationships'" :tab="t" />
                   <ScopeIndexTool v-else-if="t.title === 'BookIndex' || t.title === 'ChapterIndex'" :tab="t" />
                   <ParousiaView v-else-if="t.title === 'Parousia'" :tab="t" />
@@ -269,6 +270,7 @@ import ReadingPlanTool from './components/tools/ReadingPlanTool.vue'
 import VerseSearchView from './components/search/VerseSearchView.vue'
 import ReferenceSearchView from './components/search/ReferenceSearchView.vue'
 import MapTool from './components/tools/MapTool.vue'
+import JourneyTool from './components/tools/JourneyTool.vue'
 import FamilyTool from './components/tools/FamilyTool.vue'
 import ScopeIndexTool from './components/tools/ScopeIndexTool.vue'
 import ParousiaView from './components/teachings/ParousiaView.vue'
@@ -328,6 +330,7 @@ function passageLink() {
     Notes: 'notes',
     Notepad: 'notepad',
     Maps: 'maps',
+    Journey: 'journey',
     Chronology: 'chronology',
     Timelines: 'timelines',
     ReadingPlan: 'reading',

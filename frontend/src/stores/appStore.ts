@@ -66,6 +66,7 @@ const defaultTabKey: Record<string, string> = {
   Characters: 'Characters',
   Locations: 'Locations',
   Maps: 'Maps',
+  Journey: 'Journey Map',
   Names: 'Names',
   Relationships: 'Relationships',
   Promises: 'Promises',

@@ -125,6 +125,7 @@ const searchTools = [
   { id: 'Characters', label: 'Characters', icon: 'person' },
   { id: 'Names', label: 'Names', icon: 'badge' },
   { id: 'Maps', label: 'Maps', icon: 'map' },
+  { id: 'Journey', label: 'Journey Map', icon: 'route' },
   { id: 'Locations', label: 'Locations', icon: 'place' },
   { id: 'Dictionaries', label: 'Dictionaries', icon: 'import_contacts' },
   { id: 'Encyclopedias', label: 'Encyclopedia', icon: 'school' },

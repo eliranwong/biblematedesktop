@@ -5,7 +5,7 @@ export const toolOptions = [
   'VerseComparison', 'Timelines', 'Chronology', 'Audio', 'Podcast',
   'ReadingPlan', 'Books', 'Notes', 'Notepad', 'MultiTool',
   'Verses', 'Parallels', 'Promises', 'Topics', 'Relationships',
-  'Characters', 'Names', 'Maps', 'Locations', 'Dictionaries',
+  'Characters', 'Names', 'Maps', 'Journey', 'Locations', 'Dictionaries',
   'Encyclopedias', 'Lexicons', 'Agents',
 ]
 
@@ -41,6 +41,7 @@ export const toolLabel: Record<string, string> = {
   Characters: 'Characters',
   Locations: 'Locations',
   Maps: 'Maps',
+  Journey: 'Journey Map',
   Names: 'Names',
   Relationships: 'Relationships',
   Promises: 'Promises',

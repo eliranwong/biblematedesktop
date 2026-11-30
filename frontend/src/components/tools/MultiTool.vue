@@ -78,6 +78,7 @@
               <VerseSearchView v-else-if="pane.tool === 'Verses' || pane.tool === 'VerseComparison'" :tab="pane.view" />
               <ReadingPlanTool v-else-if="pane.tool === 'ReadingPlan'" :tab="pane.view" />
               <MapTool v-else-if="pane.tool === 'Maps'" :tab="pane.view" />
+              <JourneyTool v-else-if="pane.tool === 'Journey'" :tab="pane.view" />
               <FamilyTool v-else-if="pane.tool === 'Relationships'" :tab="pane.view" />
               <CollectionTool v-else-if="pane.tool === 'Promises' || pane.tool === 'Parallels'" :tab="pane.view" />
               <NamesTool v-else-if="pane.tool === 'Names'" :tab="pane.view" />
@@ -109,6 +110,7 @@ import VerseSearchView from '../search/VerseSearchView.vue'
 import NotesTool from './NotesTool.vue'
 import ReadingPlanTool from './ReadingPlanTool.vue'
 import MapTool from './MapTool.vue'
+import JourneyTool from './JourneyTool.vue'
 import FamilyTool from './FamilyTool.vue'
 import CollectionTool from './CollectionTool.vue'
 import NamesTool from './NamesTool.vue'

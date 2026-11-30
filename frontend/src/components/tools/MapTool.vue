@@ -18,6 +18,7 @@
       <q-btn flat dense no-caps icon="public" :label="store.t('All')" :title="store.t('Show every mapped place')" :disable="!catalog.length" @click="showAll" />
       <q-btn flat dense round icon="clear" :title="store.t('Clear markers')" :disable="!places.length" @click="clearPlaces" />
       <q-btn flat dense round icon="center_focus_strong" :title="store.t('Fit markers')" @click="fit" />
+      <q-btn flat dense round icon="route" :title="store.t('Draw a journey from these places')" @click="openJourney" />
     </div>
     <div class="row items-center q-gutter-xs q-px-xs q-pb-xs">
       <q-select
@@ -258,6 +259,12 @@ function focus(p: Place) {
   map?.setView([p.lat, p.lng], 10)
   if (!fromId.value) fromId.value = p.id
   else if (fromId.value !== p.id) toId.value = p.id
+}
+
+function openJourney() {
+  const ids = places.value.map((p) => p.id)
+  const query = ids.length ? JSON.stringify({ title: '', ids }) : ''
+  store.openInArea2('Journey', { query, label: store.t('Journey Map') }, true)
 }
 
 function openArticle(place: Place | string) {
