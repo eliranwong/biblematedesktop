@@ -77,6 +77,20 @@
               @click="selectItem(item)"
             >
               <q-item-section>{{ item.label }}</q-item-section>
+              <q-item-section v-if="tab.title === 'Names'" side>
+                <div class="row no-wrap">
+                  <q-btn flat dense round size="sm" icon="manage_search" :color="activeKey === item.key ? 'white' : undefined" @click.stop>
+                    <q-menu>
+                      <q-list dense>
+                        <q-item v-for="tool in nameTools" :key="tool.id" clickable v-close-popup @click="openNameIn(tool.id, item.label)">
+                          <q-item-section>{{ store.t(tool.label) }}</q-item-section>
+                        </q-item>
+                      </q-list>
+                    </q-menu>
+                  </q-btn>
+                  <q-btn flat dense round size="sm" icon="close" :color="activeKey === item.key ? 'white' : undefined" :title="store.t('Remove')" @click.stop="removeName(item)" />
+                </div>
+              </q-item-section>
             </q-item>
           </q-list>
           <div v-if="browseMore" class="q-pa-sm">
@@ -89,7 +103,10 @@
             <div ref="locMapEl" class="bm-leaflet" style="height: 280px" />
             <q-btn class="absolute-top-right q-ma-sm" style="z-index: 500" round dense color="primary" icon="center_focus_strong" :title="store.t('Restore Center')" @click="restoreMapCenter" />
           </div>
-          <div v-if="detailHtml" class="bm-study-html" v-html="detailHtml" />
+          <div v-if="seeTarget" class="bm-study-html">
+            <ref @click="jumpToName(seeTarget)">{{ detailHtml }}</ref>
+          </div>
+          <div v-else-if="detailHtml" class="bm-study-html" v-html="detailHtml" />
           <div v-if="verseQuery || (tab.title === 'Characters' && activeKey) || (tab.title === 'Locations' && activeKey)" class="row justify-center q-gutter-sm q-mt-md">
             <q-btn v-if="verseQuery" color="primary" no-caps icon="auto_stories" size="lg" rounded :label="store.t('Show All Verses')" @click="openVerses" />
             <q-btn v-if="tab.title === 'Characters' && activeKey" color="primary" no-caps icon="hub" size="lg" rounded :label="store.t('Relationships')" @click="openRelations" />
@@ -277,6 +294,42 @@ function enterLexicon(q: string, current: string) {
 }
 
 const canExport = computed(() => (props.tab.title === 'Names' ? items.value.length > 0 : !!detailHtml.value.trim()))
+const seeTarget = computed(() => {
+  if (props.tab.title !== 'Names') return ''
+  const match = String(detailHtml.value || '').match(/^See (.+)$/)
+  return match ? match[1].trim() : ''
+})
+const nameTools = [
+  { id: 'Characters', label: 'Search: Characters' },
+  { id: 'Locations', label: 'Search: Locations' },
+  { id: 'Dictionaries', label: 'Search: Dictionaries' },
+  { id: 'Encyclopedias', label: 'Search: Encyclopedias' },
+]
+
+function openNameIn(title: string, name: string) {
+  store.openInArea2(title, { query: name, label: name }, true)
+}
+
+function jumpToName(name: string) {
+  if (!name) return
+  query.value = name
+  void search()
+}
+
+function removeName(item: { key: string; label: string }) {
+  const idx = items.value.findIndex((row) => row.key === item.key)
+  if (idx < 0) return
+  items.value.splice(idx, 1)
+  if (activeKey.value === item.key) {
+    const next = items.value[idx] || items.value[idx - 1]
+    if (next) void selectItem(next)
+    else {
+      activeKey.value = ''
+      detailHtml.value = ''
+    }
+  }
+  $q.notify({ message: `${store.t('Removed')}: ${item.label}`, type: 'warning', timeout: 1200 })
+}
 
 function htmlPlain(html: string) {
   const tmp = document.createElement('div')

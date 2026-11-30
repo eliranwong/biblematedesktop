@@ -35,7 +35,13 @@
             </q-menu>
           </q-chip>
         </q-item-section>
-        <q-item-section>{{ item.meaning }}</q-item-section>
+        <q-item-section>
+          <span v-if="seeTarget(item.meaning)" class="cursor-pointer text-primary" @click="jumpTo(item.meaning)">{{ item.meaning }}</span>
+          <span v-else>{{ item.meaning }}</span>
+        </q-item-section>
+        <q-item-section side>
+          <q-btn flat dense round size="sm" icon="close" :title="store.t('Remove')" @click="removeName(item)" />
+        </q-item-section>
       </q-item>
     </q-virtual-scroll>
   </div>
@@ -57,11 +63,30 @@ const query = ref(props.tab.query || '')
 const lastQuery = ref('')
 
 const destinations = computed(() => [
-  { title: 'Characters', label: store.t('Characters') },
-  { title: 'Locations', label: store.t('Locations') },
-  { title: 'Dictionaries', label: store.t('Dictionaries') },
-  { title: 'Encyclopedias', label: store.t('Encyclopedias') },
+  { title: 'Characters', label: store.t('Search: Characters') },
+  { title: 'Locations', label: store.t('Search: Locations') },
+  { title: 'Dictionaries', label: store.t('Search: Dictionaries') },
+  { title: 'Encyclopedias', label: store.t('Search: Encyclopedias') },
 ])
+
+function seeTarget(meaning: string) {
+  const match = String(meaning || '').match(/^See (.+)$/)
+  return match ? match[1].trim() : ''
+}
+
+function jumpTo(meaning: string) {
+  const name = seeTarget(meaning)
+  if (!name) return
+  showingSimilar.value = false
+  similar.value = []
+  query.value = name
+}
+
+function removeName(item: BibleName) {
+  if (showingSimilar.value) similar.value = similar.value.filter((n) => n.name !== item.name)
+  else names.value = names.value.filter((n) => n.name !== item.name)
+  $q.notify({ message: `${store.t('Removed')}: ${item.name}`, type: 'warning', timeout: 1200 })
+}
 
 function nameLocale() {
   if (store.settings.ui_language === 'sc') return 'zh-Hans'

@@ -1,61 +1,33 @@
 # BibleMate AI Desktop Documentation
 
-Complete, standalone documentation for **BibleMate AI Desktop** (`BibleMateAI` / `BibleMateAI.app`) — a native, local-first Bible study application built with Go (Wails v2) and Vue 3 + Quasar.
+Complete, standalone documentation for **BibleMate AI Desktop** (`BibleMateAI` / `BibleMateAI.app`) — a native, local-first, AI-powered Bible study desktop application built with Go (Wails v2) and Vue 3 + Quasar.
+
+Project: [https://github.com/eliranwong/biblematedesktop](https://github.com/eliranwong/biblematedesktop)
 
 See the [main README](../README.md) for a high-level overview and build instructions.
 
 ---
 
-## Where to Start
+## Languages / 語言 / 语言
 
-| I want to... | Go to |
+| Language | Documentation |
 |---|---|
-| Install, set up libraries, and learn the basics | [Basics](basics/README.md) |
-| Understand panes, tabs, and Multi-Tool Workspace | [Layout & Workspace](layout/README.md) |
-| Read Bible translations and original-language modes | [Bibles & Original Languages](bibles/README.md) |
-| Use commentaries, cross-references, morphology, audio, or notes | [Study Tools](tools/README.md) |
-| Search verses (Literal/Regex/Semantic), lexicons, maps, or family graphs | [Search & Reference](search/README.md) |
-| Use AI CLIs (`agy`, `claude`, `grok`, `codex`) in BibleMate | [BibleMate Agents](agents/README.md) |
-| Add custom resources, use deep links, or enable the Local HTTP API | [Integrations & API](integrations/README.md) |
-| Configure preferences and `~/biblemate/settings.json` | [Settings Reference](settings/README.md) |
-| Build from source, run tests, or contribute | [Development Guide](development/README.md) |
+| **English** | [English Documentation](english/README.md) |
+| **繁體中文 (Traditional Chinese)** | [繁體中文文檔](traditional_chinese/README.md) |
+| **简体中文 (Simplified Chinese)** | [简体中文文档](simplified_chinese/README.md) |
 
 ---
 
-## Documentation Map
+## Quick Links
 
-### [Basics](basics/README.md)
-- [Getting Started & Library Setup](basics/getting_started.md) — First launch, automatic GitHub library sync, offline mode, Ollama semantic search
-- [Navigation, Quick Search & Shortcuts](basics/navigation_and_shortcuts.md) — Toolbar, Quick Search jump box, Back/Forward (`Alt+Left`/`Alt+Right`), Bookmarks, History, Share & QR Code
-- [Languages, Fonts & Appearance](basics/languages_and_fonts.md) — English / 繁體中文 / 简体中文 UI, Hebrew & Greek fonts, font scaling, dark mode, theme colors
-
-### [Layout & Workspace](layout/README.md)
-- Resizable two-pane splitter, Bible-only / Split / Tools-only layouts, Left Drawer, Bible & Tool tabs (1–10), and **Multi-Tool Workspace** (1–5 columns, presets, per-pane sync)
-
-### [Bibles & Original Languages](bibles/README.md)
-- [Bible Translations & Reader Features](bibles/bible_translations.md) — Prose paragraphs, headings, red-letter text, footnotes, Apocrypha/NT book lists, verse & chapter menus, exports
-- [Original-Language Modes (`ORB`, `OIB`, `OPB`, `ODB`, `OLB`)](bibles/original_language_bibles.md) — Reader, Interlinear, Parallel, Discourse, and Linguistic modes, hover tooltips, audio, and mutual highlighting
-
-### [Study Tools](tools/README.md)
-- [Commentaries, Book Analysis, Chapter Summary & Parousia](tools/commentary_and_analysis.md)
-- [Cross-References, Treasury (TSKe) & Word Morphology](tools/xrefs_treasury_morphology.md)
-- [Indexes, Vocabulary & Chapter/Verse Comparison](tools/indexes_comparison_study.md)
-- [Bible Audio, Podcast, Timelines, Chronology, Reading Plan & Books](tools/audio_podcast_timelines_reading.md)
-- [Notes, Notepad, Google Drive Sync & Archives](tools/notes_and_notepad.md)
-
-### [Search & Reference](search/README.md)
-- [Bible Verse Search](search/verse_search.md) — Literal, Regex, Semantic, scope prefixes, study IDs, distribution charts, word-diff comparison, exports
-- [Study & Reference Search](search/study_and_reference_search.md) — Promises, Parallels, Dictionaries, Encyclopedias, Lexicons, Topics, Characters, Locations, Names, Family Graph, and Maps
-
-### [BibleMate Agents](agents/README.md)
-- Unified AI workspace for `agy`, `claude`, `grok`, and `codex`, personas & skills, `/` slash commands, quoting, live execution panels, and local database lookups
-
-### [Integrations & API](integrations/README.md)
-- [Custom Resources (`~/biblemate/data_custom/`)](integrations/custom_resources.md)
-- [Deep Links (`biblemate://`) & Local HTTP API](integrations/deep_links_and_local_api.md)
-
-### [Settings Reference](settings/README.md)
-- Every option in the Settings dialog and `~/biblemate/settings.json`
-
-### [Development Guide](development/README.md)
-- Go + Wails v2 + Vue 3 + Quasar architecture, media server, pure-Go exporters, building, and testing
+| Topic | English | 繁體中文 | 简体中文 |
+|---|---|---|---|
+| **Basics** | [Basics](english/basics/README.md) | [基礎教學](traditional_chinese/basics/README.md) | [基础教程](simplified_chinese/basics/README.md) |
+| **Layout & Workspace** | [Layout & Workspace](english/layout/README.md) | [介面與工作區](traditional_chinese/layout/README.md) | [界面与工作区](simplified_chinese/layout/README.md) |
+| **Bibles & Original Languages** | [Bibles](english/bibles/README.md) | [聖經與原文](traditional_chinese/bibles/README.md) | [圣经与原文](simplified_chinese/bibles/README.md) |
+| **Study Tools** | [Study Tools](english/tools/README.md) | [研經工具](traditional_chinese/tools/README.md) | [研经工具](simplified_chinese/tools/README.md) |
+| **Search & Reference** | [Search & Reference](english/search/README.md) | [搜索與參考](traditional_chinese/search/README.md) | [搜索与参考](simplified_chinese/search/README.md) |
+| **BibleMate Agents** | [BibleMate Agents](english/agents/README.md) | [BibleMate 代理](traditional_chinese/agents/README.md) | [BibleMate 代理](simplified_chinese/agents/README.md) |
+| **Integrations & API** | [Integrations & API](english/integrations/README.md) | [整合與 API](traditional_chinese/integrations/README.md) | [集成与 API](simplified_chinese/integrations/README.md) |
+| **Settings Reference** | [Settings Reference](english/settings/README.md) | [設定參考](traditional_chinese/settings/README.md) | [设置参考](simplified_chinese/settings/README.md) |
+| **Development Guide** | [Development Guide](english/development/README.md) | [開發指南](traditional_chinese/development/README.md) | [开发指南](simplified_chinese/development/README.md) |

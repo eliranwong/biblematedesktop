@@ -1,0 +1,82 @@
+# BibleMate Agents
+
+**BibleMate Agents** is the unified AI workspace in BibleMate AI Desktop (replacing the separate Chat, Partner, Agent, and Studio modes of the web version). Open it anytime from the **robot icon** in the top toolbar, the Left Drawer, or a Tool Pane `+` menu.
+
+---
+
+## How It Impacts Bible Study
+
+Instead of copy-pasting verses into a browser chatbot without context, **BibleMate Agents** runs directly inside your `~/biblemate/` study directory:
+- **Zero Separate API Keys**: Uses your existing signed-in local AI CLIs (`agy`, `claude`, `grok`, `codex`).
+- **Scripture-Linked Replies**: Every Bible reference in an AI response is clickable and opens directly in your Bible pane.
+- **Workspace-Aware**: Agents can read and write Markdown study files in `~/biblemate/`, use BibleMate's personas and skills, and combine AI reasoning with instant local database lookups.
+
+---
+
+## Supported Local CLIs
+
+BibleMate Agents automatically detects signed-in CLIs on `PATH` and common install locations (`~/.local/bin`, `~/.grok/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/.nvm`):
+
+| CLI | Label | Workspace Folder |
+|---|---|---|
+| `agy` | **Antigravity** | `~/biblemate/.agents` |
+| `claude` | **Claude Code** | `~/biblemate/.claude` |
+| `grok` | **Grok Build** | `~/biblemate/.grok` |
+| `codex` | **Codex** | `~/biblemate/.codex` |
+
+Uninstalled or unavailable CLIs appear disabled.
+
+---
+
+## Personas, Skills & Slash Commands (`/`)
+
+- **Personas & Skills**: Toggle **Persona** and **Skill** selectors to shape how the agent approaches your study; options load dynamically from the active CLI's workspace folder in `~/biblemate/` and can be filtered by typing.
+- **Slash Command Autocomplete (`/`)**: Type `/` in the prompt box to open a scrollable menu of every local lookup, skill, and command file in that CLI's workspace folder. Use `Arrow Up` / `Arrow Down` to navigate and `Tab` or `Enter` to insert.
+- **New Conversation**: Clears the current CLI session to start fresh.
+
+---
+
+## Live Execution Panels & Workspace Files
+
+While a CLI is running, three collapsible panels stream live progress and collapse automatically when the turn finishes (you can reopen them anytime):
+1. **Thinking Monologue**: Live reasoning stream (from Antigravity's transcript, Grok's message stream, or Codex's reasoning summary).
+2. **Tool Execution**: Live tool calls and subagent planner steps.
+3. **System Log**: CLI execution status and diagnostics.
+
+### Interactive Links & Workspace Browser
+- **Scripture Links**: Clicking any scripture reference in an Agent reply (e.g., `Psalm 121:3–4`) opens it in the Bible pane.
+- **File & Web Links**: Relative file links resolve from `~/biblemate/` and open in the built-in workspace file viewer/editor; external URLs open in your default browser.
+- **Workspace Folder Browser**: Click the **Folder** button to browse `~/biblemate/` study files, read or edit Markdown files, or export them.
+
+---
+
+## Quoting Text & Verses
+
+- **Quote Highlight**: Highlight text anywhere in the Bible pane, a study tool, an Agent reply, or the prompt box, then click **Quote highlight** (or use **Quote in Agents** from a verse context menu or search hit).
+- **Quote This Verse**: Inserts the currently selected Bible verse into the prompt.
+- Quoted snippets appear as a removable chip above the prompt until sent.
+
+---
+
+## Instant Local Lookups (No CLI Required)
+
+The quick-action buttons below the conversation—or typing the corresponding `/` command—query your local `~/biblemate/data/` databases instantaneously without invoking an AI CLI:
+
+| Command | Example | Action |
+|---|---|---|
+| `/bible` | `/bible NET John 3:16` | Load Bible verse(s) |
+| `/commentary` | `/commentary AIC John 3:16` | Load commentary entry |
+| `/lexicon` | `/lexicon BDB H430` | Load lexicon entry |
+| `/search` | `/search NET love` | Search Bible verses |
+| `/summary` | `/summary John 3` | Load chapter summary |
+| `/analysis` | `/analysis John` | Load book analysis |
+| `/testimony` | `/testimony faith` | List or search local testimonies |
+
+Any prompt that is not one of these local lookups streams from your selected AI CLI.
+
+---
+
+## Shortcuts
+
+- `Ctrl + S` / `Cmd + S`: Send prompt
+- `Ctrl + Enter` / `Cmd + Enter`: Send prompt
