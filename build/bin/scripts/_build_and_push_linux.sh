@@ -10,7 +10,7 @@ PLATFORM="$1"
 OUT_SUBDIR="$2"
 COMMIT_MSG="${3:-chore: rebuild Linux ($PLATFORM) binary}"
 
-export PATH="/usr/local/go/bin:$HOME/go/bin:$HOME/.local/bin:/usr/local/bin:$PATH"
+export PATH="/usr/local/go/bin:$HOME/go/bin:$HOME/.local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin:$PATH"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
@@ -27,8 +27,18 @@ done
 cd "$REPO_ROOT"
 mkdir -p "$BIN_DIR/$OUT_SUBDIR"
 
+if ! (cd "$REPO_ROOT/frontend" && node -e "require('rollup')" >/dev/null 2>&1); then
+  echo "==> Installing Linux frontend dependencies..."
+  (cd "$REPO_ROOT/frontend" && npm ci)
+fi
+
+WAILS_TAGS=()
+if command -v pkg-config >/dev/null 2>&1 && ! pkg-config --exists webkit2gtk-4.0 && pkg-config --exists webkit2gtk-4.1; then
+  WAILS_TAGS=(-tags webkit2_41)
+fi
+
 echo "==> Building Linux ($PLATFORM)..."
-wails build -platform "$PLATFORM"
+wails build -platform "$PLATFORM" "${WAILS_TAGS[@]}"
 
 rm -f "$REPO_ROOT/$ARCHIVE_REL"
 (cd "$BIN_DIR" && zip -q "$OUT_SUBDIR/BibleMateAI.zip" BibleMateAI)
