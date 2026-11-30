@@ -213,6 +213,14 @@
     <LibraryDialog />
     <VerseContextMenu ref="verseCtxMenu" @highlighted="() => {}" />
     <TooltipPopup />
+    <LibrarySetup
+      v-if="library.visible"
+      :running="library.running"
+      :progress="library.progress"
+      :report="library.report"
+      @retry="runLibrary(true)"
+      @dismiss="dismissLibrary"
+    />
     <q-dialog v-model="shareOpen">
       <q-card style="min-width: 320px; max-width: 420px">
         <q-card-section class="text-h6 text-secondary text-center">{{ store.t('URL & QR Code') }}</q-card-section>
@@ -232,7 +240,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useAppStore } from './stores/appStore'
 import { callGo, onGoEvent } from './bridge/wails'
@@ -245,6 +253,7 @@ import LeftDrawer from './components/layout/LeftDrawer.vue'
 import BibleSelectionDialog from './components/common/BibleSelectionDialog.vue'
 import QuickSearch from './components/common/QuickSearch.vue'
 import LibraryDialog from './components/common/LibraryDialog.vue'
+import LibrarySetup from './components/common/LibrarySetup.vue'
 import SettingsDialog from './components/common/SettingsDialog.vue'
 import VerseContextMenu from './components/common/VerseContextMenu.vue'
 import TooltipPopup from './components/common/TooltipPopup.vue'
@@ -474,6 +483,66 @@ function addArea2Tab(title: string) {
 }
 
 let offDeepLink: (() => void) | null = null
+let offLibrary: (() => void) | null = null
+let booted = false
+
+const library = reactive({
+  visible: false,
+  running: false,
+  progress: {} as { phase?: string; action?: string; index?: number; total?: number; name?: string; bytes?: number; size?: number; message?: string },
+  report: null as { changed?: number; errors?: string[]; offline?: boolean; missing?: boolean } | null,
+})
+
+function onLibraryProgress(progress: typeof library.progress) {
+  library.progress = progress || {}
+  if (progress?.action === 'download' || progress?.action === 'upgrade') library.visible = true
+}
+
+async function finishBoot() {
+  if (booted) {
+    await store.rescanResources()
+    return
+  }
+  await store.init()
+  booted = true
+  store.applyDeepLink(await callGo('TakePendingDeepLink'))
+}
+
+async function runLibrary(show: boolean) {
+  if (library.running) return
+  library.running = true
+  library.report = null
+  library.progress = { phase: 'databases', action: 'check' }
+  if (show) library.visible = true
+  const timer = window.setTimeout(() => {
+    if (library.running) library.visible = true
+  }, 450)
+  try {
+    const audio = store.libraryAudio
+    store.libraryAudio = ''
+    library.report = audio
+      ? await callGo('InstallBibleAudio', audio)
+      : await callGo('PrepareLibrary')
+  } catch (err) {
+    library.report = { missing: !booted, errors: [String(err)] }
+  } finally {
+    window.clearTimeout(timer)
+    library.running = false
+  }
+  const report = library.report
+  const failed = !!report?.errors?.length && !report?.offline
+  if (report?.missing || failed || (report?.changed || 0) > 0) {
+    library.visible = true
+    return
+  }
+  library.visible = false
+  await finishBoot()
+}
+
+async function dismissLibrary() {
+  library.visible = false
+  if (!library.report?.missing) await finishBoot()
+}
 
 function onNavKey(e: KeyboardEvent) {
   if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
@@ -497,12 +566,24 @@ onMounted(async () => {
   initTooltipListeners()
   initOriginalHighlightListeners()
   offDeepLink = onGoEvent('deeplink', (link) => store.applyDeepLink(link))
-  await store.init()
-  store.applyDeepLink(await callGo('TakePendingDeepLink'))
+  offLibrary = onGoEvent('library-progress', onLibraryProgress)
+  const [settings, translations] = await Promise.all([
+    callGo('GetSettings'),
+    callGo('GetTranslations'),
+  ])
+  store.settings = settings
+  store.translations = translations
+  store.applyTheme()
+  await runLibrary(false)
+})
+
+watch(() => store.libraryNonce, (n) => {
+  if (n) void runLibrary(true)
 })
 
 onUnmounted(() => {
   offDeepLink?.()
+  offLibrary?.()
   window.removeEventListener('keydown', onNavKey)
 })
 </script>

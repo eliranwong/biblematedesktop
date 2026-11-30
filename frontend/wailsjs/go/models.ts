@@ -838,6 +838,35 @@ export namespace i18n {
 
 }
 
+export namespace install {
+	
+	export class Report {
+	    changed: number;
+	    seeded: number;
+	    skipped: number;
+	    errors: string[];
+	    offline: boolean;
+	    missing: boolean;
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Report(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.changed = source["changed"];
+	        this.seeded = source["seeded"];
+	        this.skipped = source["skipped"];
+	        this.errors = source["errors"];
+	        this.offline = source["offline"];
+	        this.missing = source["missing"];
+	        this.message = source["message"];
+	    }
+	}
+
+}
+
 export namespace main {
 	
 	export class AgentLink {

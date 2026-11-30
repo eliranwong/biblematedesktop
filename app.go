@@ -21,6 +21,7 @@ import (
 	"BibleMateDesktop/internal/deeplink"
 	"BibleMateDesktop/internal/export"
 	"BibleMateDesktop/internal/i18n"
+	"BibleMateDesktop/internal/install"
 	"BibleMateDesktop/internal/notes"
 	"BibleMateDesktop/internal/parser"
 	"BibleMateDesktop/internal/staticdata"
@@ -54,6 +55,9 @@ type App struct {
 	pendingLink   *deeplink.Link
 	frontendReady bool
 	mediaBaseURL  string
+	libraryMu     sync.Mutex
+	libraryRun    sync.Mutex
+	libraryCancel context.CancelFunc
 }
 
 func NewApp() *App {
@@ -117,8 +121,56 @@ func (a *App) TakePendingDeepLink() *deeplink.Link {
 }
 
 func (a *App) shutdown(ctx context.Context) {
+	a.libraryMu.Lock()
+	if a.libraryCancel != nil {
+		a.libraryCancel()
+	}
+	a.libraryMu.Unlock()
 	a.aiClient.Cancel()
 	db.CloseAll()
+}
+
+// PrepareLibrary checks ~/biblemate on launch. Missing libraries are
+// downloaded and libraries GitHub has replaced are upgraded.
+func (a *App) PrepareLibrary() install.Report {
+	return a.runLibrary(install.Request{})
+}
+
+// ListBibleAudio lists the recordings that can be installed.
+func (a *App) ListBibleAudio() []map[string]any {
+	return install.AudioChoices(a.cfg.DataDir)
+}
+
+// InstallBibleAudio downloads one recording, replacing that Bible's audio.
+func (a *App) InstallBibleAudio(label string) install.Report {
+	report := a.runLibrary(install.Request{AudioLabel: label})
+	return report
+}
+
+func (a *App) runLibrary(req install.Request) install.Report {
+	a.libraryMu.Lock()
+	if a.libraryCancel != nil {
+		a.libraryCancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.libraryCancel = cancel
+	a.libraryMu.Unlock()
+	defer cancel()
+	a.libraryRun.Lock()
+	defer a.libraryRun.Unlock()
+
+	req.UserDir = a.cfg.UserDir
+	req.DataDir = a.cfg.DataDir
+	req.CustomDir = a.cfg.CustomDir
+	req.BeforeReplace = func() { db.CloseAll() }
+	req.Progress = func(p install.Progress) {
+		if a.ctx != nil {
+			runtime.EventsEmit(a.ctx, "library-progress", p)
+		}
+	}
+	report := install.Prepare(ctx, req)
+	a.cfg.ScanResources()
+	return report
 }
 
 // --- Settings & Resources ---

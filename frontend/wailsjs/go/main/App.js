@@ -322,12 +322,20 @@ export function ImportNotesArchive() {
   return window['go']['main']['App']['ImportNotesArchive']();
 }
 
+export function InstallBibleAudio(arg1) {
+  return window['go']['main']['App']['InstallBibleAudio'](arg1);
+}
+
 export function LinkNoteHTML(arg1) {
   return window['go']['main']['App']['LinkNoteHTML'](arg1);
 }
 
 export function ListAllNotes() {
   return window['go']['main']['App']['ListAllNotes']();
+}
+
+export function ListBibleAudio() {
+  return window['go']['main']['App']['ListBibleAudio']();
 }
 
 export function ListBibleNames() {
@@ -372,6 +380,10 @@ export function NotesSyncStatus() {
 
 export function OpenExternalURL(arg1) {
   return window['go']['main']['App']['OpenExternalURL'](arg1);
+}
+
+export function PrepareLibrary() {
+  return window['go']['main']['App']['PrepareLibrary']();
 }
 
 export function ReadAgentFileLink(arg1) {

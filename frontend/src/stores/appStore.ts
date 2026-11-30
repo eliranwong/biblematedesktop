@@ -149,6 +149,8 @@ export const useAppStore = defineStore('app', {
     leftDrawerOpen: false,
     settingsDialogOpen: false,
     libraryDialogOpen: false,
+    libraryNonce: 0,
+    libraryAudio: '',
     bibleSelectDialogOpen: false,
     bibleSelectTargetArea: 1 as 1 | 2,
     syncScrollEnabled: true,
@@ -179,6 +181,16 @@ export const useAppStore = defineStore('app', {
   },
 
   actions: {
+    askLibrary() {
+      this.libraryAudio = ''
+      this.libraryNonce += 1
+    },
+
+    askAudio(label: string) {
+      this.libraryAudio = label
+      this.libraryNonce += 1
+    },
+
     async init() {
       const [mediaBaseURL, settings, resources, translations, booksData, palette, crBooks] = await Promise.all([
         callGo<string>('GetMediaBaseURL'),

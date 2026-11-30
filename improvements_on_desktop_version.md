@@ -335,6 +335,10 @@ Verse search has a Books list beside All, OT, and NT. Choosing Psalms and Prover
 
 Choosing Bookmark on a verse or chapter that is already saved removes that bookmark. The menu says Remove bookmark while it is saved. The tab menu beside New Bible Tab and New Tool Tab has Close other tabs, which keeps the tab you are looking at. Settings has a Bible Tabs count and a Tool Tabs count, from 1 to 10. On launch, and again when those counts are saved, each window gains tabs until it reaches that count. A new Bible tab asks for a version. A new tool tab asks for a tool. Tabs already open stay open. A verse-search hit has a close button. Removing it drops that verse from the list and from the book and chapter counts, and the notice uses the interface language, so a Chinese window says 已移除.
 
+## Library setup
+
+Opening BibleMate AI checks the libraries that `biblematedata` used to install. The databases, the podcast, the agent workspace, and the default audio (NET, OHGB slow, BHS5, and OGNT) are compared with GitHub. A file that is not on the computer is downloaded. A file whose recorded version differs from GitHub is replaced. A file that is already here, with no recorded version yet, is accepted and remembered, so the first launch does not download the libraries again. The new copy is unpacked before the old file is removed. Notes, settings, and the data folder are left in place when the agent workspace is updated. If GitHub cannot be reached and the libraries are already here, the app opens with those files. Settings can check again, and More Bible audio can add another recording. That choice replaces the audio already installed for that Bible. The custom folders under `~/biblemate/data_custom` are created as well.
+
 ## What is still thinner than the web app
 
 - Maps use public OpenStreetMap tiles, so the picture itself is online-only.

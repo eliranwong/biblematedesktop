@@ -237,6 +237,10 @@
 
         <q-separator />
         <div class="text-subtitle2">{{ store.t('Data & Local HTTP API') }}</div>
+        <div class="row q-gutter-sm">
+          <q-btn outline no-caps color="secondary" :label="store.t('Check for library updates')" @click="store.askLibrary()" />
+          <q-btn outline no-caps color="primary" :label="store.t('More Bible audio')" @click="openAudio" />
+        </div>
         <q-input v-model="store.settings.data_dir_override" outlined dense :label="store.t('Custom Data Folder (leave blank for ~/biblemate/data)')" />
         <div class="row items-center q-gutter-md">
           <q-toggle v-model="store.settings.enable_local_http_api" :label="store.t('Enable Local HTTP API (restart required)')" />
@@ -253,6 +257,22 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <q-dialog v-model="audioOpen">
+    <q-card style="min-width: 360px; max-width: 520px">
+      <q-card-section class="text-h6">{{ store.t('More Bible audio') }}</q-card-section>
+      <q-card-section class="q-pt-none text-body2">
+        {{ store.t('NET, OHGB, BHS5, and OGNT are installed automatically. Choosing another recording replaces the audio already installed for that Bible.') }}
+      </q-card-section>
+      <q-card-section>
+        <q-select v-model="audioLabel" :options="audioOptions" emit-value map-options outlined dense :label="store.t('Bible Audio')" />
+      </q-card-section>
+      <q-card-actions align="right">
+        <q-btn flat no-caps :label="store.t('Cancel')" v-close-popup />
+        <q-btn color="primary" no-caps :label="store.t('Download')" :disable="!audioLabel" @click="downloadAudio" />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup lang="ts">
@@ -263,6 +283,24 @@ import { useAppStore } from '../../stores/appStore'
 const store = useAppStore()
 const $q = useQuasar()
 const fullscreen = ref(false)
+const audioOpen = ref(false)
+const audioLabel = ref('')
+const audioOptions = ref<{ label: string; value: string }[]>([])
+
+async function openAudio() {
+  const rows = (await callGo<{ label: string; installed: boolean }[]>('ListBibleAudio')) || []
+  audioOptions.value = rows.map((row) => ({
+    label: row.installed ? `${row.label} ✓` : row.label,
+    value: row.label,
+  }))
+  audioOpen.value = true
+}
+
+function downloadAudio() {
+  const label = audioLabel.value
+  audioOpen.value = false
+  if (label) store.askAudio(label)
+}
 let snapshot: Record<string, any> | null = null
 let saving = false
 

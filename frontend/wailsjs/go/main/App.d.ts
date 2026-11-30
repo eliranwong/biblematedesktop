@@ -9,6 +9,7 @@ import {staticdata} from '../models';
 import {config} from '../models';
 import {mcp_tools} from '../models';
 import {i18n} from '../models';
+import {install} from '../models';
 import {deeplink} from '../models';
 
 export function AcceptDeepLink(arg1:string):Promise<void>;
@@ -171,9 +172,13 @@ export function HasStudyArticle(arg1:string,arg2:number):Promise<boolean>;
 
 export function ImportNotesArchive():Promise<number>;
 
+export function InstallBibleAudio(arg1:string):Promise<install.Report>;
+
 export function LinkNoteHTML(arg1:string):Promise<string>;
 
 export function ListAllNotes():Promise<Array<string>>;
+
+export function ListBibleAudio():Promise<Array<Record<string, any>>>;
 
 export function ListBibleNames():Promise<Array<staticdata.BibleName>>;
 
@@ -196,6 +201,8 @@ export function ListWorkspaceFiles():Promise<Array<main.WorkspaceNode>>;
 export function NotesSyncStatus():Promise<notes.SyncStatus>;
 
 export function OpenExternalURL(arg1:string):Promise<void>;
+
+export function PrepareLibrary():Promise<install.Report>;
 
 export function ReadAgentFileLink(arg1:string):Promise<main.WorkspaceDoc>;
 
