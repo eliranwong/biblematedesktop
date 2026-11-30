@@ -316,6 +316,14 @@ func TestApplyStudyDarkInk(t *testing.T) {
 	if !strings.Contains(note, "#d1d5db") || !strings.Contains(note, "#93c5fd") || !strings.Contains(note, "#e5e7eb") || !strings.Contains(note, "#86efac") || !strings.Contains(note, "border-color:blue") || !strings.Contains(note, "border-color:navy") || !strings.Contains(note, ">Note</font>") {
 		t.Fatalf("light note ink missing: %s", note)
 	}
+	bookInk := ApplyStudyDark(`<span style="color:#990000;font-weight:bold;">6.</span> <span style="color:#9A0000">96</span> <p style="color:#365F91">Bolton</p> <span style="color:#804DB3">Psa 57:5</span> <span style="color:#CC3333"><sup>£</sup></span> <span style="color:#DA3737"><sup>1</sup></span> <a style="color:#238554;">1</a> <a style="color:#2E78C2;">Ap. 2</a> <span style="border-color:#990000">keep</span>`)
+	bookLow := strings.ToLower(bookInk)
+	if strings.Contains(bookLow, `style="color:#990000`) || strings.Contains(bookLow, "color:#9a0000") || strings.Contains(bookLow, "color:#365f91") || strings.Contains(bookLow, "color:#804db3") || strings.Contains(bookLow, "color:#cc3333") || strings.Contains(bookLow, "color:#da3737") || strings.Contains(bookLow, "color:#238554") || strings.Contains(bookLow, "color:#2e78c2") {
+		t.Fatalf("dark book ink remains: %s", bookInk)
+	}
+	if !strings.Contains(bookInk, ">6.</span>") || !strings.Contains(bookInk, ">Bolton</p>") || !strings.Contains(bookInk, ">Psa 57:5</span>") || !strings.Contains(bookInk, ">£</sup>") || !strings.Contains(bookInk, "#fca5a5") || !strings.Contains(bookInk, "#93c5fd") || !strings.Contains(bookInk, "#e9d5ff") || !strings.Contains(bookInk, "#86efac") || !strings.Contains(bookInk, "border-color:#990000") {
+		t.Fatalf("light book ink missing: %s", bookInk)
+	}
 	cba := ApplyStudyDark(`<table bgcolor="#f0f0f0" border="1"><tr><td>God (or He) created</td></tr></table>`)
 	if strings.Contains(strings.ToLower(cba), "#f0f0f0") || !strings.Contains(cba, `bgcolor="#212121"`) || !strings.Contains(cba, "God (or He) created") {
 		t.Fatalf("companion table: %s", cba)

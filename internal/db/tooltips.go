@@ -522,7 +522,7 @@ var (
 	bibleAttrRe              = regexp.MustCompile(`(?i)<a\s+bible=['"][^'"]+['"]>([^<]*)</a>`)
 	strongHrefRe             = regexp.MustCompile(`(?i)<a href=['"]S:([HG])(\d+)['"]>(.*?)</a>`)
 	personMarkRe             = regexp.MustCompile(`(?is)<exlbp\s+class=["'](\d+)["']\s*>(.*?)</exlbp>`)
-	darkInkRe                = regexp.MustCompile(`(?i)(^|[^-\w])(color\s*[:=]\s*["']?)(#000080|#008000|#800000|#808080|#666666|#333333|#000000|#000|black|gray|grey|blue|green|purple|navy)\b`)
+	darkInkRe                = regexp.MustCompile(`(?i)(^|[^-\w])(color\s*[:=]\s*["']?)(#000080|#008000|#800000|#808080|#666666|#333333|#000000|#000|#990000|#9a0000|#cc3333|#da3737|#365f91|#2e78c2|#804db3|#238554|black|gray|grey|blue|green|purple|navy)\b`)
 	chartFillRe              = regexp.MustCompile(`(?i)background:\s*(#ddddff|#b4ffff|#b4cab4|#ffffb4|#ffb4ff|#b4b4ca|#e2e2e2|#cacaca|#b4ffb4|#b4caca|fuchsia)\b`)
 	windowBorderRe           = regexp.MustCompile(`(?i)(border(?:-[a-z]+)?\s*:[^;"]{0,48}?)windowtext`)
 	boldThenItalicRe         = regexp.MustCompile(`<b>([^<]*)</i>(</b>)?`)
@@ -2363,13 +2363,13 @@ func ApplyStudyDark(s string) string {
 		}
 		ink := "#d1d5db"
 		switch strings.ToLower(sub[3]) {
-		case "#000080", "blue", "navy":
+		case "#000080", "#365f91", "#2e78c2", "blue", "navy":
 			ink = "#93c5fd"
-		case "#008000", "green":
+		case "#008000", "#238554", "green":
 			ink = "#86efac"
-		case "#800000":
+		case "#800000", "#990000", "#9a0000", "#cc3333", "#da3737":
 			ink = "#fca5a5"
-		case "purple":
+		case "#804db3", "purple":
 			ink = "#e9d5ff"
 		case "#808080", "#666666", "gray", "grey":
 			ink = "#d1d5db"
