@@ -58,8 +58,14 @@ wails build -platform darwin/universal -clean
 # Windows (amd64 + NSIS installer)
 wails build -platform windows/amd64 -nsis -clean
 
+# Windows (arm64)
+wails build -platform windows/arm64 -clean
+
 # Linux (amd64)
 wails build -platform linux/amd64 -clean
+
+# Linux (arm64)
+wails build -platform linux/arm64 -clean
 ```
 
 ### Verification Tests

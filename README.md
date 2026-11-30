@@ -54,6 +54,7 @@ Prebuilt binaries are available in [`build/bin/`](build/bin/README.md):
 | Platform | Architecture | Download / Install |
 | :--- | :--- | :--- |
 | **Windows** | `x86-64` (64-bit) | Download and unzip [`BibleMateAI.exe.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Windows/BibleMateAI.exe.zip) |
+| **Windows (ARM64)** | `arm64` | Download and unzip [`BibleMateAI.exe.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Windows-arm/BibleMateAI.exe.zip) |
 | **macOS** | Universal (`x86_64` Intel + `arm64` Apple Silicon) | Download and unzip [`BibleMateAI.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/macOS/BibleMateAI.zip) |
 | **Linux** | `x86-64` (64-bit) | Run the `x86-64` installer below, or download [`BibleMateAI.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux/BibleMateAI.zip) |
 | **Linux (ARM64)** | `arm64` / `aarch64` | Run the ARM64 installer below, or download [`BibleMateAI.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux-arm/BibleMateAI.zip) |
@@ -136,8 +137,14 @@ wails build -platform darwin/universal -clean
 # Windows (amd64 + NSIS installer)
 wails build -platform windows/amd64 -nsis -clean
 
+# Windows (arm64)
+wails build -platform windows/arm64 -clean
+
 # Linux (amd64)
 wails build -platform linux/amd64 -clean
+
+# Linux (arm64)
+wails build -platform linux/arm64 -clean
 ```
 
 ### Running Tests

@@ -164,6 +164,20 @@ func realVerse(book, chapter, verse int) bool {
 	return true
 }
 
+// gluedVerseSpan reads a missing hyphen, as in 2 Chr 24:2022 for verses 20–22.
+// A verse the chapter actually contains, such as Psalm 119:100, stays one verse.
+func gluedVerseSpan(book, chapter, verse int) (start, end int, ok bool) {
+	if verse < 1000 || verse > 9999 || realVerse(book, chapter, verse) {
+		return 0, 0, false
+	}
+	start = verse / 100
+	end = verse % 100
+	if start < 1 || end <= start || !realVerse(book, chapter, start) || !realVerse(book, chapter, end) {
+		return 0, 0, false
+	}
+	return start, end, true
+}
+
 func GetVersesCount(b, c int) int {
 	loadBooks()
 	if m, ok := booksData.Verses[strconv.Itoa(b)]; ok {
@@ -346,6 +360,11 @@ func (p *VerseParser) ExtractAllReferences(input string, tagged bool) []VerseRef
 			}
 			v1, _ := strconv.Atoi(m[2])
 			if !realVerse(bookNum, c1, v1) {
+				if m[3] == "" {
+					if start, end, ok := gluedVerseSpan(bookNum, c1, v1); ok {
+						refs = append(refs, VerseRef{Book: bookNum, Chapter: c1, Verse: start, EndChapter: c1, EndVerse: end})
+					}
+				}
 				continue
 			}
 			if m[3] != "" && m[4] != "" {

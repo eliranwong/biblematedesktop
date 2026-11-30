@@ -36,6 +36,17 @@ func TestChronologyReferences(t *testing.T) {
 		t.Fatalf("range = %+v", got)
 	}
 	one("Acts 12: 25", 44, 12, 25)
+	zechariah := p.ExtractAllReferences("2 Chr 24:2022", false)
+	if len(zechariah) != 1 || zechariah[0].Book != 14 || zechariah[0].Chapter != 24 || zechariah[0].Verse != 20 || zechariah[0].EndVerse != 22 {
+		t.Fatalf("zechariah = %+v", zechariah)
+	}
+	if !CitesVerse("2 Chr 24:2022") {
+		t.Fatal("the Zechariah chronology note was not linked")
+	}
+	psalm := p.ExtractAllReferences("Psa 119:100", false)
+	if len(psalm) != 1 || psalm[0].Chapter != 119 || psalm[0].Verse != 100 || psalm[0].EndVerse != 0 {
+		t.Fatalf("psalm 119 = %+v", psalm)
+	}
 	one("Isaiah 6", 23, 6, 1)
 	one("1 Sam 11", 9, 11, 1)
 	one("Mark 16", 41, 16, 1)
