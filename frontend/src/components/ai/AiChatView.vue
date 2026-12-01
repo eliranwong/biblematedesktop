@@ -160,6 +160,24 @@
               <pre class="bm-agent-log q-ma-sm">{{ m.logs }}</pre>
             </q-expansion-item>
             <div class="bm-agent-body" v-html="renderMarkdown(m.content)" />
+            <div
+              v-if="m.content && !(streaming && idx === messages.length - 1)"
+              class="row justify-end q-mt-xs"
+            >
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                class="bm-agent-copy"
+                :icon="copiedIdx === idx ? 'check' : 'content_copy'"
+                :color="copiedIdx === idx ? 'positive' : undefined"
+                :aria-label="store.t('Copy')"
+                @click="copyResponse(m.content, idx)"
+              >
+                <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
+              </q-btn>
+            </div>
           </div>
         </q-chat-message>
       </div>
@@ -303,6 +321,8 @@ const fileNodes = ref<WorkspaceNode[]>([])
 const selectedFileId = ref('')
 const doc = ref<WorkspaceDoc | null>(null)
 const editing = ref(false)
+const copiedIdx = ref<number | null>(null)
+let copiedTimer: ReturnType<typeof setTimeout> | null = null
 
 interface WorkspaceNode {
   id: string
@@ -493,13 +513,30 @@ async function stop() {
 
 function clearChat() {
   messages.value = []
+  copiedIdx.value = null
 }
 
 async function newConversation() {
   messages.value = []
+  copiedIdx.value = null
   quotes.value = []
   input.value = ''
   await callGo('ClearAgentSession', backend.value)
+}
+
+async function copyResponse(text: string, idx: number) {
+  if (!text) return
+  try {
+    await navigator.clipboard.writeText(text)
+    copiedIdx.value = idx
+    if (copiedTimer) clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => {
+      if (copiedIdx.value === idx) copiedIdx.value = null
+    }, 1500)
+    $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'warning' })
+  }
 }
 
 async function exportChat() {
@@ -580,6 +617,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   offWorkspace?.()
+  if (copiedTimer) clearTimeout(copiedTimer)
 })
 
 watch(backend, async (id) => {
@@ -811,6 +849,14 @@ watch(() => store.agentInbox, () => takeInbox())
 .bm-agent-body {
   font-size: 1.12rem;
   line-height: 1.6;
+}
+.bm-agent-copy {
+  opacity: 0.6;
+  transition: opacity 0.15s ease;
+}
+.bm-agent-copy:hover,
+.bm-agent-copy:focus-visible {
+  opacity: 1;
 }
 .bm-agent-panel {
   border: 1px solid rgba(128, 128, 128, 0.35);
