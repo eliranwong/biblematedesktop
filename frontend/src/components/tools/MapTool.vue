@@ -84,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -482,6 +482,10 @@ onMounted(async () => {
   layer = L.layerGroup().addTo(map)
   if (query.value.trim()) await runIncoming(query.value)
   setTimeout(() => map?.invalidateSize(), 200)
+})
+
+onActivated(() => {
+  setTimeout(() => map?.invalidateSize(), 50)
 })
 
 onUnmounted(() => {

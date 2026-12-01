@@ -179,8 +179,14 @@ async function load(id = personId.value) {
   }
 }
 
+function rememberPerson(id: number) {
+  const next = `BP${id}`
+  if (props.tab.query !== next) props.tab.query = next
+}
+
 function select(id: number) {
   personId.value = id
+  rememberPerson(id)
   if (!filtered.value.some((o) => o.value === id)) {
     const p = people.value.find((x) => x.id === id)
     if (p) filtered.value = [{ label: p.name, value: p.id }, ...filtered.value]
@@ -212,6 +218,7 @@ watch(() => props.tab.query, () => {
 onMounted(async () => {
   people.value = (await callGo<Person[]>('ListPeople')) || []
   personId.value = resolveId() || null
+  if (personId.value) rememberPerson(personId.value)
   showMatches(personId.value || 0)
   if (personId.value) await load()
 })

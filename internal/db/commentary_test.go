@@ -1323,6 +1323,51 @@ func TestStrayBoldDoesNotSwallowTheParagraph(t *testing.T) {
 	}
 }
 
+func TestBoldBeforeTheVerseRuleDoesNotRunOn(t *testing.T) {
+	leaked := prepareVerseCommentary("", `<b><hr><vid id="v23.5.5"></vid> <p><b>5:5</b></p><p>The vineyard stays.</p>`, "eng", 23, 5)
+	if strings.Contains(strings.ToLower(leaked), "<b><hr") || !strings.Contains(leaked, "<b>5:5</b>") || !strings.Contains(leaked, "The vineyard stays.") {
+		t.Fatalf("rule = %s", leaked)
+	}
+	kept := prepareVerseCommentary("", `<b><hr>Woe</b> next`, "eng", 23, 5)
+	if !strings.Contains(kept, "<b><hr>Woe</b>") || !strings.Contains(kept, " next") {
+		t.Fatalf("kept = %s", kept)
+	}
+	home, _ := os.UserHomeDir()
+	kd := home + "/biblemate/data/commentaries/cKD.commentary"
+	if _, err := os.Stat(kd); err != nil {
+		return
+	}
+	live := FetchCommentary(kd, 23, 5, 0, "eng")
+	low := strings.ToLower(live)
+	opens := strings.Count(low, "<b>") + strings.Count(low, "<b ")
+	closes := strings.Count(low, "</b>")
+	if strings.Contains(low, "<b><hr") || opens-closes > 1 || !strings.Contains(live, "<b>5:5</b>") {
+		t.Fatalf("Isaiah 5 bold still runs on: open %d close %d", opens, closes)
+	}
+}
+
+func TestUnderlineEndsWithTheSummary(t *testing.T) {
+	raw := `<u><span style='color:green;text-transform:uppercase'><ref onclick="bcv(46,9,15)">1Co 9:15</ref>. The glorying.</p><p>The next paragraph stays plain.`
+	got := prepareVerseCommentary("", raw, "eng", 46, 9)
+	plain := strings.Index(got, "The next paragraph")
+	if plain < 0 || strings.LastIndex(got[:plain], "</u>") < 0 {
+		t.Fatalf("summary = %s", got)
+	}
+	kept := prepareVerseCommentary("", `<u>word</u> stays.`, "eng", 46, 9)
+	if strings.Count(kept, "</u>") != 1 || !strings.Contains(kept, "<u>word</u>") {
+		t.Fatalf("kept = %s", kept)
+	}
+	home, _ := os.UserHomeDir()
+	barnes := home + "/biblemate/data/commentaries/cBarnes.commentary"
+	if _, err := os.Stat(barnes); err != nil {
+		return
+	}
+	live := strings.ToLower(FetchCommentary(barnes, 46, 9, 0, "eng"))
+	if strings.Count(live, "<u>") != strings.Count(live, "</u>") || strings.Contains(live, "glorying,</u>") {
+		t.Fatalf("1 Corinthians 9 underline still open: open %d close %d", strings.Count(live, "<u>"), strings.Count(live, "</u>"))
+	}
+}
+
 func TestStyledSpanEndsAtTheParagraph(t *testing.T) {
 	byline := prepareVerseCommentary("", `<SPAN STYLE="FONT-VARIANT: SMALL-CAPS" LANG="EN-US"> REV. ALFRED PLUMMER, M.A., D.D.</p> <p>THIS volume has no such ambition`, "eng", 42, 1)
 	if strings.Contains(byline, "D.D.</p>") || !strings.Contains(byline, "D.D.</span></p>") || strings.Contains(byline, "THIS volume</span>") {

@@ -53,6 +53,13 @@ if git diff --cached --quiet; then
 fi
 
 git commit -m "$COMMIT_MSG"
-git push
+if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+  GIT_TERMINAL_PROMPT=0 git \
+    -c credential.helper= \
+    -c credential.helper='!f() { if [ "$1" = "get" ]; then printf "username=x-access-token\npassword=%s\n" "$GITHUB_TOKEN"; fi; }; f' \
+    push
+else
+  git push
+fi
 
 echo "==> Done!"

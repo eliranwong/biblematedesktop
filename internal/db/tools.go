@@ -607,10 +607,88 @@ func repairUnclosedStyledSpans(s string) string {
 	return b.String()
 }
 
+// underlineOpenRe matches an underline that Barnes put on a green summary and
+// never closed, so the rest of the chapter stayed underlined. It now ends at
+// the paragraph, with the summary.
+var (
+	underlineOpenRe  = regexp.MustCompile(`(?i)<u\b[^>]*>`)
+	underlineCloseRe = regexp.MustCompile(`(?i)</u>`)
+)
+
+func repairUnclosedUnderlines(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<u") {
+		return s
+	}
+	matches := underlineOpenRe.FindAllStringIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	closes := map[int]int{}
+	for _, m := range matches {
+		rest := s[m[1]:]
+		boundary := spanBlockEndRe.FindStringIndex(rest)
+		if boundary == nil {
+			continue
+		}
+		if close := underlineCloseRe.FindStringIndex(rest); close != nil && close[0] < boundary[0] {
+			continue
+		}
+		closes[m[1]+boundary[0]]++
+	}
+	if len(closes) == 0 {
+		return s
+	}
+	positions := make([]int, 0, len(closes))
+	for pos := range closes {
+		positions = append(positions, pos)
+	}
+	sort.Ints(positions)
+	var b strings.Builder
+	last := 0
+	for _, pos := range positions {
+		b.WriteString(s[last:pos])
+		for i := 0; i < closes[pos]; i++ {
+			b.WriteString("</u>")
+		}
+		last = pos
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+// boldBeforeRuleRe matches a bold mark stored immediately before the line that
+// separates verses in Keil and Delitzsch. The mark never closes, so the rest of
+// the chapter stays bold. A bold line that does close after the rule stays.
+var boldBeforeRuleRe = regexp.MustCompile(`(?i)<b>\s*(<hr\b[^>]*>)`)
+
+func dropUnclosedBoldBeforeRule(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<b") || !strings.Contains(strings.ToLower(s), "<hr") {
+		return s
+	}
+	matches := boldBeforeRuleRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range matches {
+		b.WriteString(s[last:m[0]])
+		if nextBoldIsOpen(s[m[1]:]) {
+			b.WriteString(s[m[2]:m[3]])
+		} else {
+			b.WriteString(s[m[0]:m[1]])
+		}
+		last = m[1]
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
 func repairStrayBold(s string) string {
 	if !strings.Contains(strings.ToLower(s), "<b") {
 		return s
 	}
+	s = dropUnclosedBoldBeforeRule(s)
 	s = dropUnclosedBoldBeforeBreak(s)
 	s = closeBoldTitleBeforeParagraph(s)
 	return doubledBoldRe.ReplaceAllString(s, "<b>$1")
@@ -781,6 +859,7 @@ func finishCommentaryLinks(content string) string {
 	content = repairDoubledItalics(content)
 	content = repairStrayBold(content)
 	content = repairUnclosedStyledSpans(content)
+	content = repairUnclosedUnderlines(content)
 	content = repairFileListNoise(content)
 	content = repairImageDataTags(content)
 	content = markTranslationQuotes(content)

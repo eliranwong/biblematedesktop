@@ -245,7 +245,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useQuasar } from 'quasar'
@@ -746,6 +746,9 @@ watch(chipFilter, async () => {
 
 watch(() => [props.tab.title, props.tab.b, props.tab.c, store.windowBible()], load)
 onMounted(load)
+onActivated(() => {
+  setTimeout(() => placeMap?.invalidateSize(), 50)
+})
 onUnmounted(clearPlaceMap)
 </script>
 

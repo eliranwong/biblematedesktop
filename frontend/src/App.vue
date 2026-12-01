@@ -108,7 +108,7 @@
                   </q-menu>
                 </q-btn>
               </div>
-              <q-tab-panels v-model="store.activeArea1Tab" animated class="col">
+              <q-tab-panels v-model="store.activeArea1Tab" animated keep-alive :keep-alive-max="24" class="col">
                 <q-tab-panel v-for="t in store.area1Tabs" :key="t.id" :name="t.id" class="q-pa-none full-height">
                   <div v-if="t.title === 'PickBible'" class="column full-height no-wrap q-pa-md">
                     <div class="text-subtitle1 q-mb-sm">{{ store.t('Please select a Bible from the menu.') }}</div>
@@ -173,7 +173,7 @@
                 </q-btn>
               </div>
               <div class="col relative-position">
-              <q-tab-panels v-model="store.activeArea2Tab" class="absolute-full">
+              <q-tab-panels v-model="store.activeArea2Tab" keep-alive :keep-alive-max="24" class="absolute-full">
                 <q-tab-panel v-for="t in store.area2Tabs" :key="t.id + ':' + t.title" :name="t.id" class="q-pa-none full-height">
                   <div v-if="t.title === 'PickTool'" class="column full-height no-wrap q-pa-md">
                     <div class="text-subtitle1 q-mb-sm">{{ store.t('Please select a tool from the menu.') }}</div>
