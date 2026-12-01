@@ -309,7 +309,27 @@
         <q-input v-model="store.settings.data_dir_override" outlined dense :label="store.t('Custom Data Folder (leave blank for ~/biblemate/data)')" />
         <div class="bm-inline">
           <q-toggle v-model="store.settings.enable_local_http_api" :label="store.t('Enable Local HTTP API (restart required)')" />
-          <q-input v-model.number="store.settings.http_port" type="number" outlined dense :label="store.t('Port')" style="width: 110px" />
+          <q-input
+            :model-value="httpPort"
+            type="number"
+            outlined
+            class="bm-verse-limit bm-port"
+            :min="1"
+            :max="65535"
+            :label="store.t('Port')"
+            @update:model-value="store.settings.http_port = clampPort($event)"
+          >
+            <template #append>
+              <div class="bm-limit-step column">
+                <button type="button" class="bm-limit-btn" @click="stepPort(1)">
+                  <q-icon name="arrow_drop_up" />
+                </button>
+                <button type="button" class="bm-limit-btn" @click="stepPort(-1)">
+                  <q-icon name="arrow_drop_down" />
+                </button>
+              </div>
+            </template>
+          </q-input>
         </div>
         </div>
         </div>
@@ -439,6 +459,17 @@ function stepVerseLimit(delta: number) {
 }
 const verseLimit = computed(() => clampVerseLimit(store.settings.verses_limit))
 
+function clampPort(raw: unknown) {
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n <= 0) return 33355
+  return Math.min(65535, Math.max(1, Math.round(n)))
+}
+
+function stepPort(delta: number) {
+  store.settings.http_port = clampPort(httpPort.value + delta)
+}
+const httpPort = computed(() => clampPort(store.settings.http_port))
+
 const fontSize = computed(() => {
   const n = Number(store.settings.font_size)
   if (!n) return 100
@@ -496,6 +527,7 @@ async function saveAndClose() {
   saving = true
   try {
     store.settings.verses_limit = clampVerseLimit(store.settings.verses_limit)
+    store.settings.http_port = clampPort(store.settings.http_port)
     store.settings.google_client_id = String(store.settings.google_client_id || '').trim()
     store.settings.google_client_secret = String(store.settings.google_client_secret || '').trim()
     store.ensureDefaultTabs()
@@ -610,6 +642,9 @@ async function saveAndClose() {
 }
 .bm-limit-btn:hover {
   background: rgba(140, 120, 60, 0.16);
+}
+.bm-port {
+  width: 168px;
 }
 @media (max-width: 860px) {
   .bm-settings-columns { grid-template-columns: 1fr; }

@@ -8,6 +8,18 @@
 
 **BibleMate AI Desktop** (`BibleMateAI` / `BibleMateAI.app`) brings together deep biblical scholarship, instant in-memory original-language analysis, local-first study notes, native exports, and agentic AI CLI workflows in a fast, distraction-free two-pane desktop workspace. It directly uses the `~/biblemate/data/` and `~/biblemate/data_custom/` SQLite libraries with **zero database migration**.
 
+<p align="center">
+  <img width="1512" height="982" alt="dark_mode" src="https://github.com/user-attachments/assets/5554ee20-6b27-4c7e-b815-d04d648adc2d" />
+  <br />
+  <em>Dark Mode</em>
+</p>
+
+<p align="center">
+  <img width="1512" height="982" alt="light_mode" src="https://github.com/user-attachments/assets/b404d924-d3b3-4501-b1b3-cb808005ef57" />
+  <br />
+  <em>Light Mode</em>
+</p>
+
 ---
 
 ## Key Features

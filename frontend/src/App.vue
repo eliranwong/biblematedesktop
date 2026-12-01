@@ -8,7 +8,7 @@
         </q-toolbar-title>
         <q-btn flat dense round icon="arrow_back" :title="store.t('Back')" :disable="!store.navBack.length" @click="store.goBack()" />
         <q-btn flat dense round icon="arrow_forward" :title="store.t('Forward')" :disable="!store.navForward.length" @click="store.goForward()" />
-        <QuickSearch />
+        <QuickSearch ref="quickSearch" />
         <q-btn flat dense round icon="bookmarks" :title="store.t('Bookmarks & History')" @click="store.libraryDialogOpen = true" class="q-ml-xs" />
 
         <q-btn flat dense round icon="menu_book" :title="store.t('Bible')" @click="openBiblePicker(1)" class="q-mr-xs" />
@@ -568,7 +568,15 @@ async function dismissLibrary() {
   if (!library.report?.missing) await finishBoot()
 }
 
+const quickSearch = ref<{ focus: () => void } | null>(null)
+
 function onNavKey(e: KeyboardEvent) {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !e.repeat && (e.key === 'f' || e.key === 'F')) {
+    if (document.querySelector('.q-dialog')) return
+    e.preventDefault()
+    quickSearch.value?.focus()
+    return
+  }
   if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
   if (e.key === 'ArrowLeft' && store.navBack.length) {
     e.preventDefault()
@@ -621,7 +629,7 @@ onMounted(async () => {
   window.addEventListener('resize', () => {
     isPortrait.value = window.innerWidth < window.innerHeight
   })
-  window.addEventListener('keydown', onNavKey)
+  window.addEventListener('keydown', onNavKey, true)
   setupGlobalBibleEvents((b, c, v, bible, root) => {
     verseCtxMenu.value?.show(b, c, v, bible, root)
   })
@@ -647,7 +655,7 @@ watch(() => store.libraryNonce, (n) => {
 onUnmounted(() => {
   offDeepLink?.()
   offLibrary?.()
-  window.removeEventListener('keydown', onNavKey)
+  window.removeEventListener('keydown', onNavKey, true)
 })
 </script>
 

@@ -1,5 +1,6 @@
 <template>
   <q-input
+    ref="field"
     v-model="text"
     dense
     dark
@@ -24,13 +25,37 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { callGo } from '../../bridge/wails'
 import { useAppStore } from '../../stores/appStore'
 
 const store = useAppStore()
 const text = ref('')
 const menu = ref(false)
+const field = ref<{ $el?: HTMLElement; focus?: () => void } | null>(null)
+const searchTitle = computed(() => {
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+  return `${store.t('Quick search')} (${mac ? '⌘F' : 'Ctrl+F'})`
+})
+
+function applyTitle() {
+  field.value?.$el?.setAttribute('title', searchTitle.value)
+}
+
+onMounted(applyTitle)
+watch(searchTitle, applyTitle)
+
+function focus() {
+  const input = field.value?.$el?.querySelector('input')
+  if (input instanceof HTMLInputElement) {
+    input.focus()
+    input.select()
+    return
+  }
+  field.value?.focus?.()
+}
+
+defineExpose({ focus })
 
 const toolTitles: Record<string, string> = {
   analysis: 'Analysis',
