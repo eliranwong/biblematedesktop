@@ -23,7 +23,7 @@ ollama pull paraphrase-multilingual
 Make sure the Ollama service is running in the background before running a Semantic Search.
 
 ### Why is an AI CLI (`agy`, `claude`, `grok`, `codex`) disabled in BibleMate Agents?
-BibleMate AI Desktop only enables CLIs that are installed and executable on your system (`PATH`, `~/.local/bin`, `~/.grok/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, or `~/.nvm`). Install and sign in to the CLI in your terminal, then restart BibleMate AI Desktop (or reopen the Agents tab).
+BibleMate AI Desktop only enables CLIs that are installed and executable on your system (`PATH`, `~/.local/bin`, `~/.grok/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, or `~/.nvm`). Install and sign in to the CLI in your terminal, then restart BibleMate AI Desktop (or reopen the Agents tab). See [BibleMate Agents](../agents/README.md#supported-local-clis) for download links and sign-in details.
 
 ---
 

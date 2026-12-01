@@ -9,6 +9,16 @@ export const toolOptions = [
   'Encyclopedias', 'Lexicons', 'Agents',
 ]
 
+export const searchToolIds = [
+  'Verses', 'Parallels', 'Promises', 'Topics', 'Relationships',
+  'Characters', 'Names', 'Maps', 'Journey', 'Locations', 'Dictionaries',
+  'Encyclopedias', 'Lexicons',
+]
+
+export function isSearchTool(id: string) {
+  return (searchToolIds as readonly string[]).includes(id)
+}
+
 // A pane cannot contain the workspace that holds the panes.
 export const paneToolOptions = toolOptions.filter((id) => id !== 'MultiTool')
 

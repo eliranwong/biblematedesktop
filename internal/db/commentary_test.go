@@ -598,6 +598,30 @@ func TestSameBookChapterOpens(t *testing.T) {
 	}
 }
 
+func TestRomanChapterOpens(t *testing.T) {
+	got := prepareVerseCommentary("", `interpretation of chap. viii, later. indicated in chap. vii. (note, chap. xxiii, 1,) recorded in chap. x cannot.`, "eng", 10, 10)
+	for _, want := range []string{"[10,8,1]", "[10,7,1]", "[10,23,1]", "[10,10,1]"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if !strings.Contains(got, ">chap. xxiii, 1</ref>") {
+		t.Fatalf("verse label: %s", got)
+	}
+	named := prepareVerseCommentary("", `vision by Ezekiel, (chap. xli,) and Nehemiah chap. iii are listed.`, "eng", 11, 6)
+	if !strings.Contains(named, "[26,41,1]") || !strings.Contains(named, "[16,3,1]") || strings.Contains(named, "[11,41,") {
+		t.Fatalf("named book: %s", named)
+	}
+	work := prepareVerseCommentary("", `Kenrick, Phoenicia, chap. vi; Aristotle (i, chap. ix) read.`, "eng", 18, 1)
+	if strings.Contains(work, "[18,6,") || strings.Contains(work, "[18,9,") {
+		t.Fatalf("other work linked: %s", work)
+	}
+	short := prepareVerseCommentary("", `depends upon chap. xli later`, "eng", 11, 6)
+	if strings.Contains(short, "[11,41,") {
+		t.Fatalf("1 Kings has no chapter 41: %s", short)
+	}
+}
+
 func TestLegacyFontColorInCommentary(t *testing.T) {
 	got := applyLegacyFontColors(`<font color='3'><b>GENESIS 1</b></font><font color='4'>note</font>`)
 	if !strings.Contains(got, `<font color='brown'>`) || !strings.Contains(got, `<font color='navy'>`) {
@@ -754,6 +778,25 @@ func TestInstalledCommentaries(t *testing.T) {
 	}
 }
 
+func TestCrossedGreekTagDoesNotSwallowTheNote(t *testing.T) {
+	got := closeLanguageSpans(`<gu>,</grk> and <grk><gu>τοὺς</grk> to the people`)
+	if strings.Contains(got, "<gu>") || !strings.Contains(got, "<grk>,</grk>") || !strings.Contains(got, "<grk>τοὺς</grk>") || !strings.Contains(got, "and") {
+		t.Fatalf("crossed greek: %s", got)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return
+	}
+	path := home + "/biblemate/data/commentaries/cEGNT.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 58, 10, 1, "eng")
+	if strings.Contains(live, "<gu>") || !strings.Contains(live, "τοὺς") || !strings.Contains(live, "and") {
+		t.Fatalf("hebrews 10 greek tag: gu=%v tous=%v", strings.Contains(live, "<gu>"), strings.Contains(live, "τοὺς"))
+	}
+}
+
 func TestSplitBibleLinksOpenTheNamedBook(t *testing.T) {
 	isa := finishCommentaryLinks(`<ref onclick="bcv(9,51,17)"><a href='bible://1Sa.51.1'>Isa 51</ref>:17</a>`)
 	if !strings.Contains(isa, `emitEvent('bcv', [23,51,17])`) || !strings.Contains(isa, ">Isa 51:17</ref>") || strings.Contains(isa, "bible://") {
@@ -762,6 +805,30 @@ func TestSplitBibleLinksOpenTheNamedBook(t *testing.T) {
 	echo := finishCommentaryLinks(`<ref onclick="bcv(9,21,4)"><a href='bible://1Sa.21.1'>Isa 21</ref>:4</a>"><ref onclick="bcv(9,21,1)"><a href='bible://1Sa.2.1'>Isa. 2</ref>1</a>:4</a>`)
 	if strings.Count(echo, "emitEvent('bcv'") != 1 || !strings.Contains(echo, `emitEvent('bcv', [23,21,4])`) || strings.Contains(echo, "Isa. 2") {
 		t.Fatalf("echo: %s", echo)
+	}
+	plainEcho := finishCommentaryLinks(`fulfilled of <ref onclick="bcv(9,1,3)"><a href='bible://1Sa.1.1'>Isa 1</ref>:3</a>"><ref onclick="bcv(9,1,1)">Isa. 1</ref>:3</a> (the Nativity)`)
+	if strings.Count(plainEcho, "emitEvent('bcv'") != 1 || !strings.Contains(plainEcho, `emitEvent('bcv', [23,1,3])`) || strings.Contains(plainEcho, "Isa. 1") || strings.Contains(plainEcho, "bible://") {
+		t.Fatalf("plain echo: %s", plainEcho)
+	}
+	repeated := finishCommentaryLinks(`<i> e.g.</i> <ref onclick="bcv(9,11,1)"><a href='bible://1Sa.11.1'>Isa 11</ref>:1</a>"><ref onclick="bcv(9,11,1)"><a href='bible://1Sa.1.1'>Isa. 1</ref>1</a>:1</a>, <ref onclick="bcv(9,60,3)"><a href='bible://1Sa.60.1'>Isa 60</ref>:3</a>">60:3</a>.`)
+	if strings.Contains(repeated, "bible://") || strings.Contains(repeated, "60:3</a>") || !strings.Contains(repeated, `emitEvent('bcv', [23,11,1])`) || !strings.Contains(repeated, `emitEvent('bcv', [23,60,3])`) || !strings.Contains(repeated, ">Isa 60:3</ref>.") {
+		t.Fatalf("repeated: %s", repeated)
+	}
+	acts := finishCommentaryLinks(`and <ref onclick="bcv(44,16,13)">Act 16:13</ref>">16:13: but comp.`)
+	if strings.Contains(acts, `16:13</ref>">`) || !strings.Contains(acts, ">Act 16:13</ref>: but comp.") {
+		t.Fatalf("acts tail: %s", acts)
+	}
+	glued := finishCommentaryLinks(`<ref onclick="bcv(52,5,2)">1 Th 5:2</ref>"><ref onclick="bcv(53,2,1)">2 Thes. 2:1-12</ref>.`)
+	if strings.Contains(glued, `</ref>"><ref`) || !strings.Contains(glued, ">1 Th 5:2</ref><ref") || !strings.Contains(glued, ">2 Thes. 2:1-12</ref>.") {
+		t.Fatalf("glued: %s", glued)
+	}
+	span := finishCommentaryLinks(`idols (<ref onclick="bcv(46,10,19)">1 Co 10:19-33</ref>">10:19-33). In that case`)
+	if strings.Contains(span, `</ref>">`) || !strings.Contains(span, ">1 Co 10:19-33</ref>). In that case") {
+		t.Fatalf("span: %s", span)
+	}
+	missing := finishCommentaryLinks(`<ref onclick="bcv(9,44,33)"><a href='bible://1Sa.44.1'>Isa 44</ref>:33</a></a>`)
+	if strings.Contains(missing, "bible://") || strings.Contains(missing, "emitEvent") || strings.Contains(missing, "<ref") || !strings.Contains(missing, "Isa 44:33") {
+		t.Fatalf("missing verse: %s", missing)
 	}
 	chapter := finishCommentaryLinks(`cites <ref onclick="bcv(9,53,1)"><a href='bible://1Sa.5.1'>Isa 5</ref>3</a>`)
 	if !strings.Contains(chapter, `emitEvent('bcv', [23,53,1])`) || !strings.Contains(chapter, ">Isa 53</ref>") {

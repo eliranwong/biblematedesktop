@@ -73,7 +73,7 @@
           style="height: 100%"
         >
           <template #before>
-            <div v-show="layout !== 3" class="column full-height no-wrap">
+            <div v-show="layout !== 3" data-bm-area="1" class="column full-height no-wrap">
               <div v-if="store.settings.show_tabs !== false" class="row items-center bg-transparent" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
                 <q-tabs v-model="store.activeArea1Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area1Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
@@ -128,7 +128,7 @@
           </template>
 
           <template #after>
-            <div v-show="layout !== 1" class="column full-height no-wrap">
+            <div v-show="layout !== 1" data-bm-area="2" class="column full-height no-wrap">
               <div v-if="store.settings.show_tabs !== false" class="row items-center bg-transparent" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
                 <q-tabs v-model="store.activeArea2Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area2Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
@@ -147,10 +147,10 @@
                     </q-list>
                   </q-menu>
                 </q-btn>
-                <q-btn flat dense round icon="add" size="sm" :title="store.t('Add Tool Tab')">
+                <q-btn flat dense round icon="add" size="sm" class="bm-tool-launch" :title="store.t('Add Tool Tab')">
                   <q-menu>
                     <q-list dense class="scroll" style="min-width: 240px; max-height: 420px">
-                      <q-item v-for="id in toolOptions" :key="id" clickable v-close-popup @click="addArea2Tab(id)">
+                      <q-item v-for="id in toolOptions" :key="id" clickable v-close-popup class="bm-tool-launch" @click="addArea2Tab(id)">
                         <q-item-section>{{ store.t(toolLabel[id] || id) }}</q-item-section>
                       </q-item>
                     </q-list>
@@ -177,7 +177,7 @@
                   <div v-if="t.title === 'PickTool'" class="column full-height no-wrap q-pa-md">
                     <div class="text-subtitle1 q-mb-sm">{{ store.t('Please select a tool from the menu.') }}</div>
                     <q-list dense class="col scroll" style="max-width: 420px">
-                      <q-item v-for="id in toolOptions" :key="'pick2-' + id" clickable @click="chooseTool(t.id, id)">
+                      <q-item v-for="id in toolOptions" :key="'pick2-' + id" clickable class="bm-tool-launch" @click="chooseTool(t.id, id)">
                         <q-item-section>{{ store.t(toolLabel[id] || id) }}</q-item-section>
                       </q-item>
                     </q-list>
@@ -245,7 +245,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useAppStore } from './stores/appStore'
 import { callGo, onGoEvent } from './bridge/wails'
-import { setupGlobalBibleEvents } from './composables/useBibleEvents'
+import { selectionForSearch, setupGlobalBibleEvents } from './composables/useBibleEvents'
 import { initTooltipListeners } from './composables/useTooltip'
 import { initOriginalHighlightListeners } from './composables/useOriginalHighlight'
 import { setupSyncScrollForActiveTabs } from './composables/useSyncScroll'
@@ -277,7 +277,7 @@ import ParousiaView from './components/teachings/ParousiaView.vue'
 import CollectionTool from './components/tools/CollectionTool.vue'
 import NamesTool from './components/tools/NamesTool.vue'
 import AiChatView from './components/ai/AiChatView.vue'
-import { toolLabel, toolOptions } from './utils/toolMenu'
+import { isSearchTool, toolLabel, toolOptions } from './utils/toolMenu'
 import { groupedBibleOptions, verseComparisonBibles } from './utils/bibleOptions'
 
 const store = useAppStore()
@@ -459,7 +459,11 @@ function chooseTool(id: string, title: string) {
     })
     return
   }
-  store.fillToolPick(id, title, { label: store.t(toolLabel[title] || title) })
+  const query = isSearchTool(title) ? selectionForSearch() : ''
+  store.fillToolPick(id, title, {
+    label: store.t(toolLabel[title] || title),
+    ...(query ? { query } : {}),
+  })
 }
 
 function addArea2Tab(title: string) {
@@ -482,7 +486,11 @@ function addArea2Tab(title: string) {
     }, true)
     return
   }
-  store.openInArea2(title, { label: store.t(toolLabel[title] || title) }, true)
+  const query = isSearchTool(title) ? selectionForSearch() : ''
+  store.openInArea2(title, {
+    label: store.t(toolLabel[title] || title),
+    ...(query ? { query } : {}),
+  }, true)
 }
 
 let offDeepLink: (() => void) | null = null

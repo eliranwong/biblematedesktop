@@ -115,15 +115,20 @@ const suggestions = computed((): SuggestItem[] => {
   if (q.length < 1 || q.includes(':') || q.includes('：') || /^bl\d/i.test(q)) return []
   const out: SuggestItem[] = []
   if (q.length >= 2) {
+    const exact: Place[] = []
     const starts: Place[] = []
     const contains: Place[] = []
     for (const place of catalog.value) {
       const name = place.name.toLowerCase()
-      if (name === q) continue
-      if (name.startsWith(q)) starts.push(place)
+      if (name === q) exact.push(place)
+      else if (name.startsWith(q)) starts.push(place)
       else if (name.includes(q) || place.id.toLowerCase().includes(q)) contains.push(place)
     }
-    for (const place of [...starts, ...contains]) {
+    const seen = new Set<string>()
+    for (const place of [...exact, ...starts, ...contains]) {
+      const key = place.name.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
       out.push({ kind: 'place', label: place.name })
       if (out.length >= 8) return out
     }
@@ -149,12 +154,28 @@ function applyToken(name: string) {
   const lastComma = raw.lastIndexOf(',')
   query.value = lastComma >= 0 ? `${raw.slice(0, lastComma + 1)} ${name}` : name
 }
+function addNamedPlaces(name: string) {
+  const want = name.toLowerCase()
+  const matches = catalog.value.filter((p) => p.name.toLowerCase() === want)
+  if (!matches.length) return false
+  const seen = new Set(places.value.map((p) => p.id))
+  const added = matches.filter((p) => !seen.has(p.id))
+  if (!added.length) {
+    $q.notify({ message: store.t('Those places are already on the map'), type: 'info' })
+  } else {
+    places.value = [...places.value, ...added]
+    $q.notify({ message: `${added.length} ${store.t('locations found')}`, type: 'positive' })
+  }
+  draw()
+  return true
+}
+
 async function pickSuggestion(item: SuggestItem) {
   window.clearTimeout(hideTimer)
   suggestOpen.value = false
   if (item.kind === 'place') {
     applyToken(item.label)
-    await search(false)
+    if (!addNamedPlaces(item.label)) await search(false)
     return
   }
   applyToken(`${item.label} `)
@@ -236,6 +257,14 @@ function pin() {
 
 function restoreLast() {
   if (!query.value.trim() && lastQuery.value) query.value = lastQuery.value
+}
+
+async function runIncoming(q: string) {
+  const text = q.trim()
+  if (!text) return
+  query.value = text
+  if (addNamedPlaces(text)) return
+  await search(true)
 }
 
 async function search(replace = false) {
@@ -451,7 +480,7 @@ onMounted(async () => {
     maxZoom: 18,
   }).addTo(map)
   layer = L.layerGroup().addTo(map)
-  if (query.value) await search(true)
+  if (query.value.trim()) await runIncoming(query.value)
   setTimeout(() => map?.invalidateSize(), 200)
 })
 
@@ -466,10 +495,7 @@ watch(query, () => {
 })
 
 watch(() => props.tab.query, (q) => {
-  if (q && q !== query.value) {
-    query.value = q
-    search(true)
-  }
+  if (q && q !== query.value) void runIncoming(q)
 })
 watch([fromId, toId], () => {
   fromOptions.value = catalogOptions('', fromId.value)

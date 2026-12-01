@@ -228,8 +228,21 @@ const chartBars = computed(() => {
 async function loadTopics() {
   topics.value = (await callGo<Topic[]>('ListCollectionTopics', table.value, '')) || []
   const wanted = (props.tab.query || '').trim()
-  const match = topics.value.find((t) => t.key === wanted) || filteredTopics.value[0]
-  if (match) await openTopic(match)
+  const exact = topics.value.find((t) => t.key === wanted)
+  if (exact) {
+    await openTopic(exact)
+    return
+  }
+  if (!wanted) {
+    const first = filteredTopics.value[0]
+    if (first) await openTopic(first)
+    return
+  }
+  if (titleMatches(wanted).length) {
+    await openTopic(filteredTopics.value[0])
+    return
+  }
+  await applyQuery()
 }
 
 async function openTopic(item: Topic) {

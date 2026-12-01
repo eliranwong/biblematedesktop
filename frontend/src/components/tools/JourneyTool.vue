@@ -423,6 +423,23 @@ async function exportImage() {
   }
 }
 
+function plainJourneyQuery(raw: string) {
+  const text = raw.trim()
+  if (!text || text.startsWith('{')) return ''
+  return text
+}
+
+async function openJourneyQuery(raw: string) {
+  if (!raw || raw === ownQuery) return
+  const typed = plainJourneyQuery(raw)
+  if (!typed) {
+    await restore(raw)
+    return
+  }
+  query.value = typed
+  await search()
+}
+
 async function restore(raw: string) {
   if (!raw || raw === ownQuery) return
   let saved: { title?: string; unit?: string; ids?: string[] } | null = null
@@ -448,7 +465,7 @@ async function restore(raw: string) {
 
 onMounted(async () => {
   catalog.value = (await callGo<Place[]>('ListMapPlaces')) || []
-  await restore(props.tab.query || '')
+  await openJourneyQuery(props.tab.query || '')
   await nextTick()
   if (!mapEl.value) return
   map = L.map(mapEl.value, { center: [31.777, 35.235], zoom: 8 })
@@ -478,7 +495,7 @@ watch(unit, () => {
   if (!restoring) remember()
 })
 watch(() => props.tab.query, (q) => {
-  if (q && q !== ownQuery) void restore(q)
+  if (q && q !== ownQuery) void openJourneyQuery(q)
 })
 </script>
 

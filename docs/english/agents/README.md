@@ -26,6 +26,23 @@ BibleMate Agents automatically detects signed-in CLIs on `PATH` and common insta
 
 Uninstalled or unavailable CLIs appear disabled.
 
+### Installing & Signing In
+
+Install and sign in to any of the CLIs in your terminal, then restart BibleMate AI Desktop (or reopen the **Agents** tab) so it can detect them:
+
+- **Antigravity (`agy`)**
+  - **Download**: [antigravity.google/download](https://antigravity.google/download) (this page offers downloads for different platforms—be sure to look for the **CLI** download).
+  - **Sign in**: Run `agy` in your terminal and follow the sign-in prompt to authenticate.
+- **Claude Code (`claude`)**
+  - **Download**: [code.claude.com/docs/en/quickstart](https://code.claude.com/docs/en/quickstart)
+  - **Sign in**: After installing, run `claude` in your terminal and complete the interactive sign-in flow.
+- **Grok Build (`grok`)**
+  - **Download**: [grok.com/news/grok-build-cli](https://grok.com/news/grok-build-cli)
+  - **Sign in**: After installing, run `grok` in your terminal and follow the sign-in prompt to authenticate.
+- **Codex (`codex`)**
+  - **Download**: [learn.chatgpt.com/docs/codex/cli#getting-started](https://learn.chatgpt.com/docs/codex/cli#getting-started)
+  - **Sign in**: After installing, run `codex` in your terminal and complete the sign-in flow.
+
 ---
 
 ## Personas, Skills & Slash Commands (`/`)

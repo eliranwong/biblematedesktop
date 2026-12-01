@@ -15,6 +15,11 @@ let verseMenuOpener: ((b: number, c: number, v: number, bible?: string, root?: H
 let clickRoot: VerseClickContext | null = null
 let lastClickEl: Element | null = null
 let lastSelection = ''
+let biblePick = ''
+let toolPick = ''
+let lastLiveArea: 'bible' | 'tool' | '' = ''
+let pointerDown = false
+let downArea: 'bible' | 'tool' | '' = ''
 let clauseMark: { root: HTMLElement; key: string } | null = null
 let pinnedWord = ''
 
@@ -92,25 +97,74 @@ function openDiscourseLexicon(wordKey: string) {
   app.openInArea2('Lexicons', { query: strong, label: `${app.t('Lexicon')}: ${strong}` }, true)
 }
 
-function rememberSelection() {
+function areaOf(el: Element | null): 'bible' | 'tool' | '' {
+  const pane = el?.closest?.('[data-bm-area]')
+  if (!pane) return ''
+  return pane.getAttribute('data-bm-area') === '1' ? 'bible' : 'tool'
+}
+
+function cleanSelection(raw: string) {
+  return raw.replace(/\s+/g, ' ').trim().slice(0, 4000)
+}
+
+function usableSearchText(text: string) {
+  if (!text) return false
+  const chars = Array.from(text)
+  if (chars.length === 1 && text.charCodeAt(0) < 128) return false
+  return true
+}
+
+function currentPick(): { area: 'bible' | 'tool' | ''; text: string } {
   const field = document.activeElement
   const quoteField = field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type !== 'checkbox' && field.type !== 'radio' && field.type !== 'button' && field.type !== 'range')
   if (quoteField && !field.closest('.q-select')) {
     const start = field.selectionStart ?? 0
     const end = field.selectionEnd ?? 0
     if (end > start) {
-      const picked = field.value.slice(start, end).replace(/\s+/g, ' ').trim()
-      if (picked) lastSelection = picked.slice(0, 4000)
-      return
+      const text = cleanSelection(field.value.slice(start, end))
+      if (text) return { area: areaOf(field), text }
     }
   }
   const sel = window.getSelection()
-  if (!sel || sel.isCollapsed || !sel.rangeCount) return
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return { area: '', text: '' }
   const node = sel.anchorNode
   const el = node instanceof Element ? node : node?.parentElement
-  if (!el || el.closest('button, .q-btn, .q-tab, .q-menu, .q-toolbar')) return
-  const picked = sel.toString().replace(/\s+/g, ' ').trim()
-  if (picked) lastSelection = picked.slice(0, 4000)
+  if (!el || el.closest('button, .q-btn, .q-tab, .q-menu, .q-toolbar')) return { area: '', text: '' }
+  const text = cleanSelection(sel.toString())
+  if (!text) return { area: '', text: '' }
+  return { area: areaOf(el), text }
+}
+
+function rememberSelection() {
+  const live = currentPick()
+  if (live.text) {
+    if (live.area === 'bible') biblePick = live.text
+    else if (live.area === 'tool') toolPick = live.text
+    if (live.area) lastLiveArea = live.area
+    lastSelection = live.text
+    return
+  }
+  // The click that opens a menu collapses the highlight. Keep the text
+  // from each pane, and forget a pane only when the click landed in it.
+  if (pointerDown) {
+    if (downArea === 'bible') biblePick = ''
+    else if (downArea === 'tool') toolPick = ''
+    return
+  }
+  if (lastLiveArea === 'bible') biblePick = ''
+  else if (lastLiveArea === 'tool') toolPick = ''
+  lastLiveArea = ''
+}
+
+// Bible text wins when both panes have a selection. A single English letter
+// is ignored, so a stray verse number does not become the search.
+export function selectionForSearch() {
+  const live = currentPick()
+  const bible = live.area === 'bible' && live.text ? live.text : biblePick
+  const tool = live.area === 'tool' && live.text ? live.text : toolPick
+  if (usableSearchText(bible)) return bible
+  if (usableSearchText(tool)) return tool
+  return ''
 }
 
 export function selectedText() {
@@ -192,6 +246,22 @@ function verseNumber(el: Element | null) {
 export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: number, v: number, bible?: string, root?: HTMLElement | null) => void) {
   const store = useAppStore()
 
+  document.addEventListener('mousedown', (ev) => {
+    pointerDown = true
+    const target = ev.target as Element | null
+    // The tool + button and the empty-tab list sit in the tool pane. A click
+    // there opens a tool, so it must not wipe the selection it should search.
+    const launching = !!target?.closest('.bm-tool-launch')
+    downArea = launching ? '' : areaOf(target)
+    const live = currentPick()
+    if (live.area === 'bible' && live.text) biblePick = live.text
+    else if (live.area === 'tool' && live.text) toolPick = live.text
+  }, true)
+  document.addEventListener('mouseup', () => {
+    window.setTimeout(() => {
+      pointerDown = false
+    }, 0)
+  }, true)
   document.addEventListener('selectionchange', rememberSelection)
   document.addEventListener('mouseup', rememberSelection)
   document.addEventListener('keyup', rememberSelection)

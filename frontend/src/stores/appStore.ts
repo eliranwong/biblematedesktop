@@ -271,7 +271,7 @@ export const useAppStore = defineStore('app', {
 
     pushNav(spot: NavSpot) {
       const last = this.navBack[this.navBack.length - 1]
-      if (last && last.area === spot.area && last.id === spot.id && last.title === spot.title && (last.bible || '') === (spot.bible || '') && last.b === spot.b && last.c === spot.c && (last.query || '') === (spot.query || '')) {
+      if (last && last.area === spot.area && last.id === spot.id && last.title === spot.title && (last.bible || '') === (spot.bible || '') && last.b === spot.b && last.c === spot.c && last.v === spot.v && (last.query || '') === (spot.query || '')) {
         return
       }
       this.navBack.push(spot)
@@ -279,11 +279,11 @@ export const useAppStore = defineStore('app', {
       this.navForward = []
     },
 
-    rememberArea1(bible: string, b: number, c: number, newTab: boolean) {
+    rememberArea1(bible: string, b: number, c: number, v: number, newTab: boolean) {
       if (this.navSilent) return
       const cur = this.activeTab1
       if (!cur) return
-      if (!newTab && (cur.bible || '') === bible && cur.b === b && cur.c === c) return
+      if (!newTab && (cur.bible || '') === bible && cur.b === b && cur.c === c && cur.v === v) return
       const spot = this.captureNav(1)
       if (spot) this.pushNav(spot)
     },
@@ -293,8 +293,9 @@ export const useAppStore = defineStore('app', {
       const cur = this.activeTab2
       if (!cur) return
       const bible = opts.bible ?? cur.bible
+      const verse = opts.v ?? cur.v
       const query = 'query' in opts ? opts.query : (cur.title === title ? cur.query : '')
-      if (!newTab && cur.title === title && (cur.bible || '') === (bible || '') && cur.b === b && cur.c === c && (cur.query || '') === (query || '')) return
+      if (!newTab && cur.title === title && (cur.bible || '') === (bible || '') && cur.b === b && cur.c === c && cur.v === verse && (cur.query || '') === (query || '')) return
       const spot = this.captureNav(2)
       if (spot) this.pushNav(spot)
     },
@@ -556,7 +557,7 @@ export const useAppStore = defineStore('app', {
 
     openInArea1(bible: string, b: number, c: number, v = 1, newTab = false, syncTools = true) {
       bible = bibleCode(bible) || this.settings.primary_bible || 'NET'
-      this.rememberArea1(bible, b, c, newTab)
+      this.rememberArea1(bible, b, c, v, newTab)
       const titleMap: Record<string, string> = {
         ORB: 'ORB',
         OIB: 'OIB',

@@ -25,7 +25,7 @@ var (
 	hideAttrRe     = regexp.MustCompile(`(?i)\b(?:text|hide)\s*=\s*['"]([^'"]*)['"]`)
 	qereRe         = regexp.MustCompile(`(?s)<qere\b([^>]*)>(.*?)</qere>`)
 	ketivAttrRe    = regexp.MustCompile(`(?i)\bketiv\s*=\s*['"]([^'"]*)['"]`)
-	bibleSchemeRe  = regexp.MustCompile(`(?i)<a href=['"]bible://([1-3]?[A-Za-z]+)\.(\d+)\.(\d+)['"]>`)
+	bibleSchemeRe  = regexp.MustCompile(`(?i)<a\s+href=['"]bible://([1-3]?[A-Za-z]+)[.\s]+(\d+)[:.](\d+)['"]>`)
 	isvParallelRe  = regexp.MustCompile(`(?i)<RX\s+(\d+)\.(\d+)\.(\d+)([a-z])?(?:-(ff|\d+)(?::(\d+))?([a-z])?)?\s*/?>`)
 	t4tHeadingRe   = regexp.MustCompile(`(?s)<TS>\s*(.*?)\s*</b></u>`)
 	brSpaceRe      = regexp.MustCompile(`<br\s*/?>`)
@@ -362,8 +362,9 @@ func HTMLToPlainText(s string) string {
 // words run together.
 // OpenBibleSchemeLinks turns a NET alternate-verse link such as bible://1Sa.21.1
 // into a passage click. The short form 1Sa is the one NET writes for 1 Samuel.
+// A topical note writes the same address as Bible://1Ki 6:1.
 func OpenBibleSchemeLinks(content string) string {
-	if content == "" || !strings.Contains(content, "bible://") {
+	if content == "" || (!strings.Contains(content, "bible://") && !strings.Contains(content, "Bible://")) {
 		return content
 	}
 	return bibleSchemeRe.ReplaceAllStringFunc(content, func(m string) string {

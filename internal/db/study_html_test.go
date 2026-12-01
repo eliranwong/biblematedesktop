@@ -395,6 +395,30 @@ func TestDictionaryPlainCitationOpens(t *testing.T) {
 	}
 }
 
+func TestBibliographyNumberIsNotAMissingFootnote(t *testing.T) {
+	got := PrepareStudyHTML(`See Lightfoot, <i>Philippians</i><a href="#fn4" name="ft4">4</a>, 1878, p. 174f.`)
+	if strings.Contains(got, "#fn") || strings.Contains(got, "ft4") || !strings.Contains(got, "Philippians</i>4, 1878") {
+		t.Fatalf("volume = %s", got)
+	}
+	fraction := PrepareStudyHTML(`only about <a href="#fn1" name="ft1">1</a>/6th the size`)
+	if strings.Contains(fraction, "#fn") || !strings.Contains(fraction, "1/6th") {
+		t.Fatalf("fraction = %s", fraction)
+	}
+	kept := PrepareStudyHTML(`<a href="#fn4" name="ft9">4</a>`)
+	if !strings.Contains(kept, `href="#fn4"`) {
+		t.Fatalf("different numbers should stay: %s", kept)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/data/encyclopedia.data"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchDataEntry(path, "DAC", "DAC6")
+	if strings.Contains(live, "#fn4") || !strings.Contains(live, "Philippians") || !strings.Contains(live, "1878") {
+		t.Fatalf("live lightfoot: %.200s", live)
+	}
+}
+
 func TestTopicalBibleSpeaksInRed(t *testing.T) {
 	got := PrepareStudyHTML(`<font color="brown">"Saying, <r>I am Alpha and Omega</r> <i>it</i>"</font>`)
 	if strings.Contains(got, "<r>") || strings.Contains(got, "</r>") || !strings.Contains(got, "<j>I am Alpha and Omega</j>") {
@@ -590,6 +614,10 @@ func TestPrepareStudyHTML(t *testing.T) {
 		!strings.Contains(apoc, `emitEvent('bcv', [79,1,66])`) || !strings.Contains(apoc, `bcv2(345,9,9)`) {
 		t.Fatalf("second canon: %s", apoc)
 	}
+	atonement := PrepareStudyHTML(`(See <a href="searchFAU.html?"atonement"" target="_blank">"ATONEMENT"; <ref onclick="searchDictionary('FAU')">SACRIFICE; <a href="searchFAU.html">PROPITIATION</ref>.)`)
+	if strings.Contains(atonement, "searchFAU") || !strings.Contains(atonement, `emitEvent('searchEntry', ['FAU', 'ATONEMENT'])`) || !strings.Contains(atonement, `emitEvent('searchEntry', ['FAU', 'SACRIFICE'])`) || !strings.Contains(atonement, `emitEvent('searchEntry', ['FAU', 'PROPITIATION'])`) {
+		t.Fatalf("atonement = %s", atonement)
+	}
 	fausset := PrepareStudyHTML(`(See <ref onclick="searchDictionary('FAU')">AARON; <a href="searchFAU.html">KORAH</ref>.) (See <ref onclick="searchDictionary('FAU')"><ref onclick="cr(30,10,8)">Lev 10:8-9</ref></ref>)`)
 	if strings.Contains(fausset, "searchFAU.html") || strings.Contains(fausset, "searchDictionary") {
 		t.Fatalf("dictionary module link left in place: %s", fausset)
@@ -613,8 +641,35 @@ func TestPrepareStudyHTML(t *testing.T) {
 	if strings.Contains(buck, `href="dict/`) || !strings.Contains(buck, `emitEvent('searchEntry', ['BUC', 'MONASTERY'])`) || !strings.Contains(buck, `emitEvent('searchEntry', ['PMD', 'Devil'])`) {
 		t.Fatalf("dictionary folder links: %s", buck)
 	}
+	scheme := PrepareStudyHTML(`According To <A Href="Bible://1Ki 6:1">1 Kings 6:1</A>, It Was Only 331 Years.`)
+	if strings.Contains(scheme, "Bible://") || !strings.Contains(scheme, `onclick="bcv(11,6,1); return false;"`) || !strings.Contains(scheme, ">1 Kings 6:1</A>") {
+		t.Fatalf("topical bible scheme: %s", scheme)
+	}
+	nachon := PrepareStudyHTML(`from kuwn <a href="ssbook:shebrew|3559. kuwn">SHebrew: 3559. kuwn.</p></div>`)
+	if strings.Contains(nachon, "ssbook:") || !strings.Contains(nachon, `emitEvent('lex', ['H3559'])`) || !strings.Contains(nachon, ">SHebrew: 3559. kuwn.</ref></p>") {
+		t.Fatalf("nachon strong link: %s", nachon)
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		data := home + "/biblemate/data/data"
+		if _, err := os.Stat(data + "/exlb3.data"); err == nil {
+			live := FetchDataEntry(data+"/exlb3.data", "exlbt", "HIT955")
+			if strings.Contains(live, "Bible://") || !strings.Contains(live, `onclick="bcv(11,6,1); return false;"`) || !strings.Contains(live, ">1 Kings 6:1</A>") {
+				t.Fatalf("live judges note: %s", live[max(0, strings.Index(live, "Kings")-40):])
+			}
+			zh := FetchDataEntry(data+"/exlb3.data", "exlbt_tc", "HIT955")
+			if strings.Contains(zh, "Bible://") || !strings.Contains(zh, `bcv(11,6,1)`) || !strings.Contains(zh, ">列王紀上 6:1</A>") {
+				t.Fatalf("live chinese judges note missing 1 Kings")
+			}
+		}
+		if _, err := os.Stat(data + "/dictionary.data"); err == nil {
+			live := FetchDataEntry(data+"/dictionary.data", "Dictionary", "PMD901")
+			if strings.Contains(live, "ssbook:") || !strings.Contains(live, `emitEvent('lex', ['H3559'])`) {
+				t.Fatalf("live nachon: %s", live)
+			}
+		}
+	}
 	kings := PrepareStudyHTML(`<a href='B:110 4-13'>1 Kings 4-13</a> <a href='B:290 36:22'>Isa 36:22</a> <a href='B:90 36:1-38'>Isaiah 36:1-38:22.</a>`)
-	if strings.Contains(kings, "href='B:") || !strings.Contains(kings, `emitEvent('bcv', [11,4,1])`) || !strings.Contains(kings, `emitEvent('bcv', [23,36,22])`) || !strings.Contains(kings, `emitEvent('bcv', [23,36,1])`) || strings.Contains(kings, `emitEvent('bcv', [9,36,1])`) {
+	if strings.Contains(kings, "href='B:") || strings.Contains(kings, "</a>") || !strings.Contains(kings, `>1 Kings 4-13</ref>`) || !strings.Contains(kings, `emitEvent('bcv', [11,4,1])`) || !strings.Contains(kings, `emitEvent('bcv', [23,36,22])`) || !strings.Contains(kings, `emitEvent('bcv', [23,36,1])`) || strings.Contains(kings, `emitEvent('bcv', [9,36,1])`) {
 		t.Fatalf("book code links: %s", kings)
 	}
 	ziklag := PrepareStudyHTML(`<a href='B:90 27:1-29'>27:1-29:11.</a>`)
@@ -969,7 +1024,7 @@ func TestEncyclopediaBibliographyStaysReadable(t *testing.T) {
 		t.Skip("encyclopedia not installed")
 	}
 	dac := FetchDataEntry(enc, "DAC", "DAC560")
-	if strings.Contains(dac, "dict/H-DAC") || !strings.Contains(dac, "J. G. Droysen") || !strings.Contains(dac, `href="#fn2"`) || strings.Count(dac, "J. G. Droysen") != 1 {
+	if strings.Contains(dac, "dict/H-DAC") || strings.Contains(dac, `href="#fn2"`) || !strings.Contains(dac, "J. G. Droysen") || !strings.Contains(dac, "1877-78") || strings.Count(dac, "J. G. Droysen") != 1 {
 		t.Fatalf("DAC bibliography = %.300s", dac)
 	}
 	keys := FetchDataEntry(enc, "DAC", "DAC671")

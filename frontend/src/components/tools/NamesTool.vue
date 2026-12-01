@@ -109,6 +109,7 @@ async function load() {
   names.value = Object.keys(res)
     .map((name) => ({ name, meaning: res[name] || '' }))
     .sort((a, b) => a.name.localeCompare(b.name, locale))
+  if (query.value.trim()) await remember()
 }
 
 async function remember() {
@@ -156,7 +157,9 @@ watch(query, () => {
   showingSimilar.value = false
 })
 watch(() => props.tab.query, (q) => {
-  if (q) query.value = q
+  if (!q) return
+  query.value = q
+  void remember()
 })
 watch(() => store.settings.ui_language, () => {
   void load()

@@ -509,11 +509,12 @@ var (
 	searchModuleAnchorRe     = regexp.MustCompile(`(?i)<a href="search([A-Z0-9]+)\.html">([^<]*)`)
 	searchModuleQueryRe      = regexp.MustCompile(`(?i)<a href="search([A-Z0-9]+)\.html\?[^"]*"[^>]*>([^<]{1,60})</a>`)
 	quotedSearchLinkRe       = regexp.MustCompile(`(?i)<a href="search([A-Z0-9]+)\.html\?([^"]*)"([^>]*)>([^<]*)</a>`)
+	doubledQuoteSearchRe     = regexp.MustCompile(`(?i)<a\s+href="search([A-Z0-9]+)\.html\?"([A-Za-z][^"]{0,40})""[^>]*>"([A-Za-z][^"<]{0,40})"`)
 	studyRefLabelRe          = regexp.MustCompile(`(?i)(onclick=(['"])cr\(\d+\s*,\s*\d+\s*,\s*\d+\)['"]>)([^<]*)`)
 	searchWindowHeadingRe    = regexp.MustCompile(`(?s)<h1 class="window"><a href="search([A-Z0-9]*)\.html\?(.*?)</a></h1>(\s*<div class="topic">)(.*?)(</div>)`)
 	searchTagRe              = regexp.MustCompile(`(?s)<[^>]*>`)
 	dictFolderLinkRe         = regexp.MustCompile(`(?i)<a href="dict/(Buck|PrMD)/([^"]+)">([^<]*)</a>`)
-	bookCodeHrefRe           = regexp.MustCompile(`(?i)<a href=['"]B:(\d+)\s+(\d+)(?::(\d+))?[^'"]*['"]>([^<]{0,80})`)
+	bookCodeHrefRe           = regexp.MustCompile(`(?i)<a href=['"]B:(\d+)\s+(\d+)(?::(\d+))?[^'"]*['"]>([^<]{0,80})</a>`)
 	bookCodeLabelVerseRe     = regexp.MustCompile(`^(\d{1,3}):(\d{1,3})\b`)
 	crossRefLabelRe          = regexp.MustCompile(`(?i)onclick=(['"])cr\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)['"]>([^<]{0,80})`)
 	bcv2Re                   = regexp.MustCompile(`(?i)<ref2\s+onclick=['"]bcv2\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)['"]>([^<]{0,80})</ref2>`)
@@ -521,6 +522,8 @@ var (
 	baruchSixRe              = regexp.MustCompile(`(?i)^(?:baruch|bar)\s+6:(\d+)\b`)
 	bibleAttrRe              = regexp.MustCompile(`(?i)<a\s+bible=['"][^'"]+['"]>([^<]*)</a>`)
 	strongHrefRe             = regexp.MustCompile(`(?i)<a href=['"]S:([HG])(\d+)['"]>(.*?)</a>`)
+	ssbookHrefRe             = regexp.MustCompile(`(?i)<a\s+href=["']ssbook:s([gh])ebrew\|(\d+)[^"']*["']>(.*?)</p>`)
+	mismatchedFootnoteRe     = regexp.MustCompile(`(?i)<a href="#fn(\d+)" name="ft(\d+)">([^<]*)</a>`)
 	personMarkRe             = regexp.MustCompile(`(?is)<exlbp\s+class=["'](\d+)["']\s*>(.*?)</exlbp>`)
 	darkInkRe                = regexp.MustCompile(`(?i)(^|[^-\w])(color\s*[:=]\s*["']?)(#000080|#008000|#800000|#808080|#666666|#333333|#000000|#000|#990000|#9a0000|#cc3333|#da3737|#365f91|#2e78c2|#804db3|#238554|#003300|#006600|#333300|#666600|#330033|#330000|#993300|#008080|black|gray|grey|blue|green|purple|navy)\b`)
 	chartFillRe              = regexp.MustCompile(`(?i)background:\s*(#ddddff|#b4ffff|#b4cab4|#ffffb4|#ffb4ff|#b4b4ca|#e2e2e2|#cacaca|#b4ffb4|#b4caca|fuchsia)\b`)
@@ -629,6 +632,17 @@ func repairQuotedSearchLinks(s string) string {
 	if !strings.Contains(s, ".html?") && !strings.Contains(s, ".HTML?") {
 		return s
 	}
+	s = doubledQuoteSearchRe.ReplaceAllStringFunc(s, func(m string) string {
+		parts := doubledQuoteSearchRe.FindStringSubmatch(m)
+		if len(parts) != 4 || !strings.EqualFold(parts[2], parts[3]) {
+			return m
+		}
+		safe := sanitizeSearchTitle(parts[3])
+		if safe == "" {
+			return m
+		}
+		return fmt.Sprintf(`<ref onclick="emitEvent('searchEntry', ['%s', '%s']); return false;">%s</ref>`, strings.ToUpper(parts[1]), safe, parts[3])
+	})
 	return quotedSearchLinkRe.ReplaceAllStringFunc(s, func(m string) string {
 		parts := quotedSearchLinkRe.FindStringSubmatch(m)
 		if len(parts) != 5 {
@@ -1427,7 +1441,7 @@ func rewriteBookCodeLinks(s string) string {
 		if book <= 0 || chapter <= 0 {
 			return m
 		}
-		return fmt.Sprintf(`<ref onclick="bcv(%d,%d,%d)">%s`, book, chapter, verse, label)
+		return fmt.Sprintf(`<ref onclick="bcv(%d,%d,%d)">%s</ref>`, book, chapter, verse, label)
 	})
 }
 
@@ -1577,6 +1591,34 @@ func rewriteStrongHrefs(s string) string {
 	})
 }
 
+// rewriteSSBookLinks opens a Poor Man's Dictionary pointer such as
+// ssbook:shebrew|3559. The stored tag never closes, so the number could not
+// open the Hebrew lexicon.
+func rewriteSSBookLinks(s string) string {
+	if !strings.Contains(s, "ssbook:") {
+		return s
+	}
+	return ssbookHrefRe.ReplaceAllStringFunc(s, func(m string) string {
+		sub := ssbookHrefRe.FindStringSubmatch(m)
+		if len(sub) != 4 {
+			return m
+		}
+		letter := strings.ToUpper(sub[1])
+		n, err := strconv.Atoi(sub[2])
+		if err != nil || n <= 0 {
+			return m
+		}
+		limit := 8674
+		if letter == "G" {
+			limit = 5624
+		}
+		if n > limit {
+			return m
+		}
+		return fmt.Sprintf(`<ref onclick="emitEvent('lex', ['%s%d']); return false;">%s</ref></p>`, letter, n, sub[3])
+	})
+}
+
 func rewriteStudyImage(s string) string {
 	return studyImageRe.ReplaceAllStringFunc(s, func(m string) string {
 		parts := studyImageRe.FindStringSubmatch(m)
@@ -1602,7 +1644,15 @@ func rewriteHebrewReflink(s string) string {
 	})
 }
 
+// crossedGreekRe matches a Greek word opened as gu and closed as grk.
+// In the Expositor's Greek Testament on Hebrews 10 that close never came,
+// so the rest of the note used the Greek type.
+var crossedGreekRe = regexp.MustCompile(`(?i)<gu>([^<]{0,40})</grk>`)
+
 func closeLanguageSpans(s string) string {
+	if strings.Contains(strings.ToLower(s), "<gu>") && strings.Contains(strings.ToLower(s), "</grk>") {
+		s = crossedGreekRe.ReplaceAllString(s, "<grk>$1</grk>")
+	}
 	lower := strings.ToLower(s)
 	if !strings.Contains(lower, "<lat>") && !strings.Contains(lower, "<heb>") && !strings.Contains(lower, "<grk>") {
 		return s
@@ -1714,6 +1764,23 @@ var quotedOutlineAttrRe = regexp.MustCompile(`(href|name)="((?:#)?(?:fn|hd)-)"([
 // one heading fits. A title that differs by one letter, or only by a period,
 // opens that same heading. An item stored on the heading mark matches the
 // note with the same words when only one heading fits.
+// repairMismatchedFootnoteMarks leaves a bibliography number as text.
+// The Dictionary of the Apostolic Church stores Lightfoot's volume as
+// <a href="#fn4" name="ft4">4</a>. The article has no footnote 4, so the
+// click went nowhere. The 1 in "1/6th" was the same kind of mark.
+func repairMismatchedFootnoteMarks(s string) string {
+	if !strings.Contains(s, `href="#fn`) || !strings.Contains(s, `name="ft`) {
+		return s
+	}
+	return mismatchedFootnoteRe.ReplaceAllStringFunc(s, func(m string) string {
+		parts := mismatchedFootnoteRe.FindStringSubmatch(m)
+		if len(parts) != 4 || parts[1] != parts[2] {
+			return m
+		}
+		return parts[3]
+	})
+}
+
 func repairStudyOutlineAnchors(s string) string {
 	if strings.Contains(s, `fn-"`) || strings.Contains(s, `hd-"`) {
 		s = quotedOutlineAttrRe.ReplaceAllString(s, `$1="$2$3$4"`)
@@ -2295,14 +2362,17 @@ func PrepareStudyHTML(s string) string {
 	s = rewriteBibleAttributeLinks(s)
 	s = repairSecondCanonRefs(s)
 	s = rewriteStrongHrefs(s)
+	s = rewriteSSBookLinks(s)
 	s = repairStudyMarkup(s)
 	s = rewriteMorphSearch(s)
 	s = glossCloseRe.ReplaceAllString(s, "$1<br>")
 	s = rewriteHebrewReflink(s)
 	s = repairStudyOutlineAnchors(s)
+	s = repairMismatchedFootnoteMarks(s)
 	s = repairCheckedReferences(s)
 	s = repairImpossibleVerseLinks(s)
 	s = rewriteLinkEvents(s)
+	s = parser.OpenBibleSchemeLinks(s)
 	s = strings.ReplaceAll(s, `<div id="map" style="width:100%;height:500px"></div>`, "")
 	s = studyScriptRe.ReplaceAllString(s, "")
 	s = rewriteStudyImage(s)

@@ -147,7 +147,16 @@ function resolveId() {
   const starts = people.value.find((p) => p.name.toLowerCase().startsWith(needle))
   if (starts) return starts.id
   const partial = people.value.find((p) => p.name.toLowerCase().includes(needle))
-  return partial?.id || 994
+  return partial?.id || 0
+}
+
+function showMatches(id: number) {
+  const needle = (props.tab.query || '').trim().toLowerCase()
+  let rows = needle ? people.value.filter((p) => p.name.toLowerCase().includes(needle)) : people.value.slice()
+  const current = people.value.find((p) => p.id === id)
+  if (current && !rows.some((p) => p.id === current.id)) rows = [current, ...rows]
+  else if (current && !needle) rows = [current, ...rows.filter((p) => p.id !== current.id)]
+  filtered.value = rows.map((p) => ({ label: p.name, value: p.id }))
 }
 
 function onFilter(val: string, update: (fn: () => void) => void) {
@@ -191,16 +200,20 @@ function openVerses() {
 watch(() => props.tab.query, () => {
   if (!people.value.length) return
   const id = resolveId()
-  if (id && id !== personId.value) select(id)
+  showMatches(id)
+  if (!id) {
+    personId.value = null
+    graph.value = { id: 0, name: '', sex: '', parents: [], spouses: [], children: [], siblings: [], siblings_same_father: [], siblings_same_mother: [] }
+    return
+  }
+  if (id !== personId.value) select(id)
 })
 
 onMounted(async () => {
   people.value = (await callGo<Person[]>('ListPeople')) || []
-  personId.value = resolveId()
-  const current = people.value.find((p) => p.id === personId.value)
-  filtered.value = (current ? [current, ...people.value.filter((p) => p.id !== current.id)] : people.value)
-    .map((p) => ({ label: p.name, value: p.id }))
-  await load()
+  personId.value = resolveId() || null
+  showMatches(personId.value || 0)
+  if (personId.value) await load()
 })
 </script>
 

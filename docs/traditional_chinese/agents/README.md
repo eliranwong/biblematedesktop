@@ -26,6 +26,23 @@ BibleMate 代理會自動從 `PATH` 與常見安裝路徑（`~/.local/bin`、`~/
 
 未安裝或不可用的 CLI 會顯示為停用狀態。
 
+### 安裝與登入
+
+在終端機中安裝並登入以下任一 CLI，然後重新啟動 BibleMate AI Desktop（或重新開啟**代理**標籤頁）即可自動偵測：
+
+- **Antigravity (`agy`)**
+  - **下載**：[antigravity.google/download](https://antigravity.google/download)（該頁面提供不同平台的下載選項，請注意選擇 **CLI** 版本）。
+  - **登入**：在終端機執行 `agy`，依提示完成登入驗證。
+- **Claude Code (`claude`)**
+  - **下載**：[code.claude.com/docs/en/quickstart](https://code.claude.com/docs/en/quickstart)
+  - **登入**：安裝後在終端機執行 `claude`，依互動提示完成登入流程。
+- **Grok Build (`grok`)**
+  - **下載**：[grok.com/news/grok-build-cli](https://grok.com/news/grok-build-cli)
+  - **登入**：安裝後在終端機執行 `grok`，依提示完成登入驗證。
+- **Codex (`codex`)**
+  - **下載**：[learn.chatgpt.com/docs/codex/cli#getting-started](https://learn.chatgpt.com/docs/codex/cli#getting-started)
+  - **登入**：安裝後在終端機執行 `codex`，依提示完成登入流程。
+
 ---
 
 ## 角色、技能與斜線指令（`/`）

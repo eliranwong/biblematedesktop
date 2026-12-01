@@ -8,6 +8,21 @@ import (
 	"testing"
 )
 
+func TestMissingFilePlaceholderIsLeftOff(t *testing.T) {
+	chart := PrepareBookHTML(`<p><strong>TABLE OF ALPHABETS</strong></p><p><<<a class='ref' href='r<p%3EFile:C:\\\\.gif</p%3E'>File:C:\\.gif</a>>></p><p>NOTE ON TABLE OF ALPHABET</p>`, false)
+	if strings.Contains(chart, "File:") || !strings.Contains(chart, "TABLE OF ALPHABETS") || !strings.Contains(chart, "NOTE ON TABLE OF ALPHABET") {
+		t.Fatalf("alphabet chart: %s", chart)
+	}
+	modern := PrepareBookHTML(`<p>26. From a modern MS.</p><p><<<<a class='ref' href='r<p%3EFile:C:\\\\.gif</p%3E'>File:C:\\.gif</a>>>></p>`, false)
+	if strings.Contains(modern, "File:") || !strings.Contains(modern, "modern MS") {
+		t.Fatalf("modern manuscript: %s", modern)
+	}
+	caption := PrepareBookHTML(`<img src="data:image/jpeg;base64,QQ=="/><br /><br />[File: map1.jpg]`, false)
+	if strings.Contains(caption, "[File:") || !strings.Contains(caption, "data:image/jpeg") {
+		t.Fatalf("map caption: %s", caption)
+	}
+}
+
 func TestPrepareBookHTML(t *testing.T) {
 	in := `<!DOCTYPE html><html><head><style>p{color:red}</style><script>alert(1)</script></head><body><p onclick="harmony(0, 1)">Hi</p><font color='3'>x</font><a href="javascript:evil()">x</a><button onclick="doEvil()">no</button></body></html>`
 	out := PrepareBookHTML(in, false)

@@ -110,6 +110,10 @@ func TestOpenBibleSchemeLinks(t *testing.T) {
 	if !strings.Contains(got, ">21:1</a>") {
 		t.Fatalf("link text lost: %s", got)
 	}
+	kings := OpenBibleSchemeLinks(`According To <A Href="Bible://1Ki 6:1">1 Kings 6:1</A>, It Was Only 331 Years.`)
+	if strings.Contains(kings, "Bible://") || !strings.Contains(kings, `onclick="bcv(11,6,1); return false;"`) || !strings.Contains(kings, ">1 Kings 6:1</A>") {
+		t.Fatalf("topical scheme: %s", kings)
+	}
 }
 
 func TestKeepWordSpaces(t *testing.T) {
