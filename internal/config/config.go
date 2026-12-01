@@ -178,6 +178,7 @@ type UserSettings struct {
 	CheckAppOnLaunch           bool              `json:"check_app_on_launch"`
 	LoopAudio                  bool              `json:"loop_audio"`
 	LoopPodcast                bool              `json:"loop_podcast"`
+	KeepAudioPlaying           bool              `json:"keep_audio_playing"`
 	MediaRate                  float64           `json:"media_rate"`
 	PromptEngineering          bool              `json:"prompt_engineering"`
 	UseAgent                   bool              `json:"use_agent"`
@@ -248,6 +249,7 @@ func DefaultUserSettings() UserSettings {
 		CheckAppOnLaunch:        true,
 		LoopAudio:               true,
 		LoopPodcast:             true,
+		KeepAudioPlaying:        false,
 		MediaRate:               1,
 		PromptEngineering:       true,
 		UseAgent:                true,

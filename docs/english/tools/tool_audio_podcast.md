@@ -20,6 +20,7 @@ Listen to Scripture chapters, word-by-word Hebrew/Greek pronunciation, and Bible
 - **Playback Controls**:
   - Variable speed: **`0.75×` to `2×`** (saved in `media_rate`).
   - **Loop Audio** toggle (`loop_audio`).
+  - **Keep Audio** (`keep_audio_playing` in **Settings → Appearance**): Keeps **Bible Audio** and **Bible Podcast** (including inside **Multi-Tool Workspace**) playing in the background when you switch to another tab in the Tool Area, until another recording starts.
   - Auto-advance to the next verse/chapter.
 - **Custom Audio**: Drop your own `.mp3`/audio folders into `~/biblemate/data_custom/audio/` (see [Custom Resources](../integrations/custom_resources.md)).
 

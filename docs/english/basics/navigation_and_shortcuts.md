@@ -13,11 +13,12 @@ The top toolbar gives you single-click access to core controls:
 - **Quick Search Box**: Jump directly to any verse, tool, search, or query syntax.
 - **Back / Forward Buttons**: Step backward or forward through your reading history (`Alt+Left` / `Alt+Right`).
 - **Bookmarks & History**: Save favorite passages and revisit recently read chapters.
-- **Layout Toggle**: Switch between **Bible Only**, **Split (Both)**, and **Tools Only**.
+- **Layout Toggle**: Switch between **Bible Area Only**, **Bible + Tool Areas**, and **Tools Only**.
+- **Fullscreen Toggle**: Expand the window to fill the screen, or click again to exit fullscreen.
 - **Sync Toggle**: Enable or disable synchronized navigation between the Bible pane and Tool pane.
 - **BibleMate Agents (Robot Icon)**: Open the unified AI workspace directly.
 - **Share / QR Code**: Copy a `biblemate://` deep link or display a scannable QR code for the current passage and active tool.
-- **Settings (Gear Icon)**: Open preferences, library updates, audio downloads, and app updates.
+- **Settings (Gear Icon)**: Open preferences (including Dark Mode, Font Size, Keep Audio, Fullscreen, Semantic Searches, Cloud Notes Sync, Study Resources), library updates, audio downloads, and app updates.
 
 ---
 

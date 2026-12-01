@@ -1237,4 +1237,126 @@ func TestCommentaryAbbreviationsReadAsWords(t *testing.T) {
 	if strings.Contains(liveSon, "?Song of Solomon 7") || !strings.Contains(liveSon, "his son? as I have served") {
 		t.Fatal("Lange 2 Samuel 16 still hides the word son")
 	}
+	act := prepareVerseCommentary("", `a double error in this ?Acts 1 st, In that they offered females`, "eng", 9, 6)
+	if strings.Contains(act, "?Acts") || !strings.Contains(act, "this act? 1st,") {
+		t.Fatalf("act = %s", act)
+	}
+	is := prepareVerseCommentary("", `Who do men say that the Son of man ?Isaiah 14 And they said`, "eng", 40, 16)
+	if strings.Contains(is, "?Isaiah") || !strings.Contains(is, "Son of man is? 14 And they") {
+		t.Fatalf("is = %s", is)
+	}
+	acts := prepareVerseCommentary("", `according to thy mighty ?Acts 25 Let me go over`, "eng", 5, 3)
+	if strings.Contains(acts, "?Acts") || !strings.Contains(acts, "mighty acts? 25 Let me") {
+		t.Fatalf("acts = %s", acts)
+	}
+	song := prepareVerseCommentary("", `Is it our boast, and joy, and ?Song of Solomon 3. The infatuation`, "eng", 23, 52)
+	if strings.Contains(song, "Song of Solomon") || !strings.Contains(song, "joy, and song? 3.") {
+		t.Fatalf("song = %s", song)
+	}
+	heb := prepareVerseCommentary("", `these long-time enemies of the ?Hebrews 3. The present Hebrew text`, "eng", 36, 1)
+	if strings.Contains(heb, "?Hebrews") || !strings.Contains(heb, "enemies of the Hebrews? 3.") {
+		t.Fatalf("heb = %s", heb)
+	}
+	phc := home + "/biblemate/data/commentaries/cPHC.commentary"
+	liveSong := FetchCommentary(phc, 23, 52, 0, "eng")
+	if strings.Contains(liveSong, "?Song of Solomon") || !strings.Contains(liveSong, "joy, and song? 3.") {
+		t.Fatal("the Gospel homily still hides the word song")
+	}
+	whedon := home + "/biblemate/data/commentaries/cWhedon.commentary"
+	liveHeb := FetchCommentary(whedon, 36, 1, 0, "eng")
+	if strings.Contains(liveHeb, "?Hebrews") || !strings.Contains(liveHeb, "enemies of the Hebrews? 3.") {
+		t.Fatal("Whedon Zephaniah 1 still hides Hebrews")
+	}
+	escaped := prepareVerseCommentary("", `Trench, &amp;amp; Co. <gu>de&amp;lt; pro&amp;gt;</gu>`, "eng", 1, 1)
+	if strings.Contains(escaped, "&amp;amp;") || strings.Contains(escaped, "&amp;lt;") || strings.Contains(escaped, "&amp;gt;") || !strings.Contains(escaped, "Trench, &amp; Co.") || !strings.Contains(escaped, "de&lt; pro&gt;") {
+		t.Fatalf("escaped = %s", escaped)
+	}
+	phcJohn := FetchCommentary(phc, 43, 1, 0, "eng")
+	if strings.Contains(phcJohn, "&amp;amp;") || !strings.Contains(phcJohn, "Trench, &amp; Co.") {
+		t.Fatal("the publisher name still shows a doubled ampersand")
+	}
+	calvin := home + "/biblemate/data/commentaries/cCalvin.commentary"
+	liveGreek := FetchCommentary(calvin, 1, 47, 0, "eng")
+	if strings.Contains(liveGreek, "&amp;lt;") || !strings.Contains(liveGreek, "de&lt;") {
+		t.Fatal("Calvin Genesis 47 still shows a doubled bracket")
+	}
+	title := `<i>Psalms in Hebrew, with a Critical, Exegetical, and Philological Commentary.<i>)`
+	italic := prepareVerseCommentary("", `<i>yatsar,<i>) which signifies `+title+` <i>Acts. 1 <i>Tim.</i>`, "eng", 1, 1)
+	if strings.Contains(italic, "<i>yatsar,<i>") || strings.Contains(italic, "Commentary.<i>") || !strings.Contains(italic, "<i>yatsar,</i>)") || !strings.Contains(italic, "Commentary.</i>)") || !strings.Contains(italic, "<i>Acts. 1 <i>Tim.</i>") {
+		t.Fatalf("italic = %s", italic)
+	}
+	liveItalic := FetchCommentary(calvin, 19, 105, 0, "eng")
+	if strings.Contains(liveItalic, "Philological Commentary.<i>") || !strings.Contains(liveItalic, "Philological Commentary.</i>") {
+		t.Fatal("Calvin Psalm 105 still leaves the book title italic open")
+	}
+}
+
+func TestStrayBoldDoesNotSwallowTheParagraph(t *testing.T) {
+	lead := prepareVerseCommentary("", `references. <b></p><p>Fell to </b><b> the earth </b>`, "eng", 10, 1)
+	if !strings.Contains(lead, "<b></p><p>Fell to </b>") {
+		t.Fatalf("lead = %s", lead)
+	}
+	number := prepareVerseCommentary("", `<b></p><p><b>1</b>. The strange composure`, "eng", 18, 20)
+	if strings.Contains(number, "<b></p><p><b>1</b>") || !strings.Contains(number, "<p><b>1</b>. The strange composure") {
+		t.Fatalf("number = %s", number)
+	}
+	title := prepareVerseCommentary("", `<b> EXCURSUS No. VIII.</p><p><b> BEHEMOTH AND LEVIATHAN.</b></p><p>The word behemoth`, "eng", 18, 1)
+	if strings.Contains(title, "VIII.</p>") || !strings.Contains(title, "VIII.</b></p>") || !strings.Contains(title, "<p>The word behemoth") {
+		t.Fatalf("title = %s", title)
+	}
+	section := prepareVerseCommentary("", `<b> SECTION 2. —<b> PRIESTLY.</b><p>This chapter contains`, "eng", 3, 16)
+	if strings.Contains(section, "—<b>") || !strings.Contains(section, "<b> SECTION 2. — PRIESTLY.</b><p>This chapter contains") {
+		t.Fatalf("section = %s", section)
+	}
+	home, _ := os.UserHomeDir()
+	whedon := home + "/biblemate/data/commentaries/cWhedon.commentary"
+	if _, err := os.Stat(whedon); err != nil {
+		return
+	}
+	live := FetchCommentary(whedon, 18, 20, 0, "eng")
+	if strings.Contains(live, "<b></p><p><b>1</b>. The strange composure") || !strings.Contains(live, "<p><b>1</b>. The strange composure") {
+		t.Fatal("Whedon Job 20 still opens bold across the paragraph")
+	}
+	lev := FetchCommentary(whedon, 3, 16, 0, "eng")
+	if strings.Contains(lev, "SECTION 2. —<b>") || !strings.Contains(lev, "SECTION 2. — PRIESTLY.</b>") {
+		t.Fatal("Whedon Leviticus 16 still leaves the section heading open")
+	}
+}
+
+func TestStyledSpanEndsAtTheParagraph(t *testing.T) {
+	byline := prepareVerseCommentary("", `<SPAN STYLE="FONT-VARIANT: SMALL-CAPS" LANG="EN-US"> REV. ALFRED PLUMMER, M.A., D.D.</p> <p>THIS volume has no such ambition`, "eng", 42, 1)
+	if strings.Contains(byline, "D.D.</p>") || !strings.Contains(byline, "D.D.</span></p>") || strings.Contains(byline, "THIS volume</span>") {
+		t.Fatalf("byline = %s", byline)
+	}
+	kept := prepareVerseCommentary("", `<span style="font-variant:small-caps">S. LUKE.</span></p><p>Next`, "eng", 42, 1)
+	if strings.Count(kept, "</span>") != 1 {
+		t.Fatalf("kept = %s", kept)
+	}
+	home, _ := os.UserHomeDir()
+	icc := home + "/biblemate/data/commentaries/cICCNT.commentary"
+	if _, err := os.Stat(icc); err != nil {
+		return
+	}
+	live := FetchCommentary(icc, 42, 1, 0, "eng")
+	if !strings.Contains(live, "D.D.</span></p>") || strings.Contains(live, "D.D.</p>") {
+		t.Fatal("Luke's introduction still keeps the small capitals open")
+	}
+}
+
+func TestFileListNoiseIsLeftOut(t *testing.T) {
+	nt := `read by 'Aleph (') 001-splitFiles.sh 002-renameONTChapters.sh 003-remove-trailer.sh convertCommentaryToMarvelBible.py file.csv file.json file0 file1 file2 min. Copt.`
+	ot := `evil 001-splitFiles.sh 002-renameOTChapters.sh 003-remove-trailer.sh convertCommentaryToMarvelBible.py file.csv file.json file0 file10 in the sight`
+	got := prepareVerseCommentary("", nt+" "+ot, "eng", 44, 11)
+	if strings.Contains(got, "001-splitFiles.sh") || strings.Contains(got, "file.json") || strings.Contains(got, "file10") || !strings.Contains(got, "Aleph (')") || !strings.Contains(got, "min. Copt.") || !strings.Contains(got, "evil") || !strings.Contains(got, "in the sight") {
+		t.Fatalf("noise = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	jfb := home + "/biblemate/data/commentaries/cJFB.commentary"
+	if _, err := os.Stat(jfb); err != nil {
+		return
+	}
+	live := FetchCommentary(jfb, 44, 11, 0, "eng")
+	if strings.Contains(live, "001-splitFiles.sh") || strings.Contains(live, "convertCommentaryToMarvelBible.py") || !strings.Contains(live, "is read by") {
+		t.Fatal("JFB Acts 11 still shows the conversion file list")
+	}
 }

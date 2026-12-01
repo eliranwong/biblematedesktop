@@ -2,6 +2,9 @@
 
 BibleMate AI Desktop includes **12 specialized reference & discovery tools**—many supporting **Semantic Search** via Ollama alongside keyword and browse modes.
 
+> [!TIP]
+> **Search with Selected Text**: Highlight text in the Bible Area or Tool Area and open any search tool (`Parallels`, `Promises`, `Topics`, `Relationships`, `Characters`, `Names`, `Maps`, `Journey`, `Locations`, `Dictionaries`, `Encyclopedias`, or `Lexicons`) from the **Left Drawer** or the **`+` Add Tool Tab** menu. The tool opens and searches your selected text automatically (Bible Area selection takes priority if text is selected in both areas).
+
 ---
 
 ## Topical & Thematic Reference

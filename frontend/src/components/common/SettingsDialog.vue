@@ -81,21 +81,30 @@
           </div>
         </div>
 
-        <div class="bm-grid items-center">
+        <div class="bm-grid items-center bm-toggles">
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.dark_mode" :label="store.t('Dark Mode')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Use dark colors for the window.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.hover_tooltip" :label="store.t('Hover Tooltip')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show a short note when the pointer rests on a word.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.notes" :label="store.t('Note marks')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Place a mark beside a verse that has a saved note.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.show_tabs" :label="store.t('Show Tabs')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show the Bible and tool tabs.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
-            <q-toggle :model-value="fullscreen" :label="store.t('Fullscreen')" @update:model-value="setFullscreen" />
+            <q-toggle v-model="store.settings.keep_audio_playing" :label="store.t('Keep Audio')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Bible Audio and the Bible Podcast keep playing until another recording starts.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle :model-value="store.windowFullscreen" :label="store.t('Fullscreen')" @update:model-value="store.setWindowFullscreen" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Fill the screen. Choose it again to leave fullscreen.') }}</q-tooltip>
           </div>
         </div>
 
@@ -135,6 +144,39 @@
           {{ store.t('Agents run through the signed-in Antigravity, Claude Code, Grok Build, or Codex CLI. Choose the CLI, a persona, and a skill in the Agents panel. No API key is used.') }}
         </div>
         <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Agents instructions')" @click="openLink(agentsDocsURL)" />
+
+        <q-separator />
+        <div class="text-subtitle2">{{ store.t('Cloud Notes Sync') }}</div>
+        <div class="text-caption text-grey-7">
+          {{ store.t('Notes can sync through Google Drive. The client id and secret come from a Google Cloud OAuth client.') }}
+        </div>
+        <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Notes sync instructions')" @click="openLink(notesDocsURL)" />
+        <q-input
+          v-model="store.settings.google_client_id"
+          :type="showGoogleId ? 'text' : 'password'"
+          outlined
+          dense
+          autocomplete="off"
+          class="q-mt-sm"
+          :label="store.t('Google client ID')"
+        >
+          <template #append>
+            <q-icon :name="showGoogleId ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showGoogleId = !showGoogleId" />
+          </template>
+        </q-input>
+        <q-input
+          v-model="store.settings.google_client_secret"
+          :type="showGoogleSecret ? 'text' : 'password'"
+          outlined
+          dense
+          autocomplete="off"
+          class="q-mt-sm"
+          :label="store.t('Google client secret')"
+        >
+          <template #append>
+            <q-icon :name="showGoogleSecret ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showGoogleSecret = !showGoogleSecret" />
+          </template>
+        </q-input>
 
         </div>
         <div class="bm-settings-col">
@@ -257,32 +299,6 @@
             </div>
           </template>
         </q-input>
-        <q-input
-          v-model="store.settings.google_client_id"
-          :type="showGoogleId ? 'text' : 'password'"
-          outlined
-          dense
-          autocomplete="off"
-          class="q-mb-sm"
-          :label="store.t('Google client ID')"
-        >
-          <template #append>
-            <q-icon :name="showGoogleId ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showGoogleId = !showGoogleId" />
-          </template>
-        </q-input>
-        <q-input
-          v-model="store.settings.google_client_secret"
-          :type="showGoogleSecret ? 'text' : 'password'"
-          outlined
-          dense
-          autocomplete="off"
-          class="q-mb-sm"
-          :label="store.t('Google client secret')"
-        >
-          <template #append>
-            <q-icon :name="showGoogleSecret ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showGoogleSecret = !showGoogleSecret" />
-          </template>
-        </q-input>
         <q-toggle v-model="store.settings.check_library_on_launch" :label="store.t('Check for library updates at launch')" />
         <q-toggle v-model="store.settings.check_app_on_launch" :label="store.t('Check for app updates at launch')" />
         <div class="bm-inline">
@@ -300,13 +316,11 @@
       </q-card-section>
 
       <q-separator />
-      <div class="bm-settings-links">
-        <q-btn flat dense no-caps color="primary" icon="code" :label="store.t('Source code')" @click="openLink(sourceURL)" />
-        <q-btn flat dense no-caps color="primary" icon="menu_book" :label="store.t('Documentation')" @click="openLink(docsURL)" />
-      </div>
       <q-card-actions align="right" class="bm-settings-actions">
         <q-btn flat no-caps :label="store.t('Rescan Data')" color="secondary" @click="store.rescanResources()" />
         <q-btn flat no-caps :label="store.t('Reset All Preferences')" color="secondary" @click="confirmReset" />
+        <q-btn flat dense no-caps color="primary" icon="code" :label="store.t('Source code')" @click="openLink(sourceURL)" />
+        <q-btn flat dense no-caps color="primary" icon="menu_book" :label="store.t('Documentation')" @click="openLink(docsURL)" />
         <q-space />
         <q-btn flat :label="store.t('Cancel')" @click="cancel" />
         <q-btn color="primary" :label="store.t('Save')" @click="saveAndClose" />
@@ -338,7 +352,6 @@ import { callGo } from '../../bridge/wails'
 import { useAppStore } from '../../stores/appStore'
 const store = useAppStore()
 const $q = useQuasar()
-const fullscreen = ref(false)
 const showGoogleId = ref(false)
 const showGoogleSecret = ref(false)
 const sourceURL = 'https://github.com/eliranwong/biblematedesktop'
@@ -347,6 +360,11 @@ const agentsDocsURL = computed(() => {
   if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/traditional_chinese/agents/README.md'
   if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/simplified_chinese/agents/README.md'
   return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/english/agents/README.md'
+})
+const notesDocsURL = computed(() => {
+  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/traditional_chinese/tools/tool_notes_notepad.md'
+  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/simplified_chinese/tools/tool_notes_notepad.md'
+  return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/english/tools/tool_notes_notepad.md'
 })
 const keptOnReset = ['bookmarks', 'reading_history', 'verse_highlights', 'reading_plan_completed', 'google_client_id', 'google_client_secret', 'google_redirect_uri', 'multitool_custom_presets']
 
@@ -474,11 +492,6 @@ function onHide() {
   restore()
 }
 
-async function setFullscreen(on: boolean) {
-  fullscreen.value = on
-  await callGo('SetFullscreen', on)
-}
-
 async function saveAndClose() {
   saving = true
   try {
@@ -548,6 +561,7 @@ async function saveAndClose() {
 .bm-span-12 { grid-column: span 12; min-width: 0; }
 .bm-span-6 { grid-column: span 6; min-width: 0; }
 .bm-span-4 { grid-column: span 4; min-width: 0; }
+.bm-toggles :deep(.q-toggle) { white-space: nowrap; }
 .bm-inline {
   display: flex;
   flex-wrap: wrap;

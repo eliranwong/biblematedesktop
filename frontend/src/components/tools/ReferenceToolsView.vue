@@ -386,7 +386,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { bindAudioPlayer, claimAudioPlayer, unbindAudioPlayer } from '../../composables/audioPlayback'
 import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
@@ -803,6 +804,7 @@ const clipLabel = computed(() => {
 
 async function playTrack(idx: number) {
   if (idx < 0 || idx >= tracks.value.length) return
+  claimAudioPlayer(props.tab.id)
   currentTrackIndex.value = idx
   clipIndex.value = 0
   isPlaying.value = true
@@ -1220,6 +1222,7 @@ async function load() {
       break
     }
     case 'Audio': {
+      claimAudioPlayer(props.tab.id)
       await loadMediaOutline()
       tracks.value = (await callGo<AudioTrack[]>('GetAudioFiles', selectedAudio.value, props.tab.b, props.tab.c)) || []
       const idx = tracks.value.findIndex((t) => t.verse === props.tab.v)
@@ -1235,6 +1238,7 @@ async function load() {
       break
     }
     case 'Podcast': {
+      claimAudioPlayer(props.tab.id)
       tracks.value = (await callGo<AudioTrack[]>('GetPodcastFilesByBook', props.tab.b)) || []
       const idx = tracks.value.findIndex((t) => t.verse === props.tab.c)
       if (idx >= 0) {
@@ -1448,7 +1452,16 @@ watch(
 )
 onMounted(() => {
   filteredBibleBooks.value = bibleBooks.value
+  if (props.tab.title === 'Audio' || props.tab.title === 'Podcast') {
+    bindAudioPlayer(props.tab.id, () => {
+      audioPlayerEl.value?.pause()
+      isPlaying.value = false
+    })
+  }
   load()
+})
+onUnmounted(() => {
+  if (props.tab.title === 'Audio' || props.tab.title === 'Podcast') unbindAudioPlayer(props.tab.id)
 })
 </script>
 

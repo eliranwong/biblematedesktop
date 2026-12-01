@@ -298,6 +298,7 @@ func prepareVerseCommentary(dbPath, content, lang string, b, c int) string {
 	content = repairManIe(content)
 	content = repairIeAbbreviation(content)
 	content = repairShortWordsStoredAsBooks(content)
+	content = repairDoubleEntities(content)
 	content = repairBrokenCommentaryAnchors(content, lang)
 	content = linkColonHyphenCitations(content, lang)
 	content = linkBareCommentaryRefs(content, lang)
@@ -514,16 +515,154 @@ func repairBrokenFileImages(s string) string {
 	return brokenFileImgRe.ReplaceAllString(s, "<")
 }
 
-// doubledItalicRe matches a transliteration whose closing italic was stored as
-// another opening tag. Calvin wrote (<i>yatsar,<i>), so the English after it
-// was italic too. A second italic that starts a word, as in kat', stays open.
-var doubledItalicRe = regexp.MustCompile(`(?i)<i>([^<]{1,40})<i>([^A-Za-z])`)
+// doubledItalicRe matches an italic whose closing tag was stored as another
+// opening tag. Calvin wrote (<i>yatsar,<i>) and a book title the same way, so
+// the English after it was italic too. A second italic that starts a word, as
+// in kat', stays open.
+var doubledItalicRe = regexp.MustCompile(`(?i)<i>([^<]{1,160})<i>([^A-Za-z])`)
 
 func repairDoubledItalics(s string) string {
 	if !strings.Contains(strings.ToLower(s), "<i>") {
 		return s
 	}
 	return doubledItalicRe.ReplaceAllString(s, "<i>$1</i>$2")
+}
+
+// A Whedon heading opens bold and the next paragraph opens bold again, so the
+// first mark never closes and the rest of the chapter stays bold. A lead-in
+// such as "Fell to" closes before the next bold mark and stays as it is.
+var (
+	strayEmptyBoldRe = regexp.MustCompile(`(?i)<b>(\s*</(?:p|div)>)`)
+	strayTitleBoldRe = regexp.MustCompile(`(?i)<b>([^<]{1,160})</p>`)
+	doubledBoldRe    = regexp.MustCompile(`(?i)<b>([^<]{0,80})<b>`)
+	boldOpenRe       = regexp.MustCompile(`(?i)<b(?:\s|>)`)
+	boldCloseRe      = regexp.MustCompile(`(?i)</b>`)
+)
+
+func nextBoldIsOpen(rest string) bool {
+	open := boldOpenRe.FindStringIndex(rest)
+	close := boldCloseRe.FindStringIndex(rest)
+	return close == nil || (open != nil && open[0] < close[0])
+}
+
+// styledSpanRe matches a span that carries a style, such as the small capitals
+// on an International Critical Commentary byline. The span was never closed,
+// so the rest of the chapter kept that style. It now ends at the paragraph.
+var (
+	styledSpanRe   = regexp.MustCompile(`(?i)<span\b[^>]*\bstyle\s*=[^>]*>`)
+	spanBlockEndRe = regexp.MustCompile(`(?i)</(?:p|td|div)>`)
+	spanCloseRe    = regexp.MustCompile(`(?i)</span>`)
+)
+
+// fileListNoiseRe matches a conversion directory listing that was stored in
+// place of manuscript symbols. It begins 001-splitFiles.sh and runs through
+// file0, file1, and the rest. The names are left out.
+var fileListNoiseRe = regexp.MustCompile(`001-splitFiles\.sh\s+002-rename[A-Z]*Chapters\.sh\s+003-remove-trailer\.sh\s+convertCommentaryToMarvelBible\.py\s+file\.csv\s+file\.json(?:\s+file\d+)+`)
+
+func repairFileListNoise(s string) string {
+	if !strings.Contains(s, "001-splitFiles.sh") {
+		return s
+	}
+	return fileListNoiseRe.ReplaceAllString(s, "")
+}
+
+func repairUnclosedStyledSpans(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<span") || !strings.Contains(strings.ToLower(s), "style") {
+		return s
+	}
+	matches := styledSpanRe.FindAllStringIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	closes := map[int]int{}
+	for _, m := range matches {
+		rest := s[m[1]:]
+		boundary := spanBlockEndRe.FindStringIndex(rest)
+		if boundary == nil {
+			continue
+		}
+		if close := spanCloseRe.FindStringIndex(rest); close != nil && close[0] < boundary[0] {
+			continue
+		}
+		closes[m[1]+boundary[0]]++
+	}
+	if len(closes) == 0 {
+		return s
+	}
+	positions := make([]int, 0, len(closes))
+	for pos := range closes {
+		positions = append(positions, pos)
+	}
+	sort.Ints(positions)
+	var b strings.Builder
+	last := 0
+	for _, pos := range positions {
+		b.WriteString(s[last:pos])
+		for i := 0; i < closes[pos]; i++ {
+			b.WriteString("</span>")
+		}
+		last = pos
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func repairStrayBold(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<b") {
+		return s
+	}
+	s = dropUnclosedBoldBeforeBreak(s)
+	s = closeBoldTitleBeforeParagraph(s)
+	return doubledBoldRe.ReplaceAllString(s, "<b>$1")
+}
+
+func dropUnclosedBoldBeforeBreak(s string) string {
+	matches := strayEmptyBoldRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	changed := false
+	for _, m := range matches {
+		if !nextBoldIsOpen(s[m[1]:]) {
+			continue
+		}
+		b.WriteString(s[last:m[0]])
+		b.WriteString(s[m[2]:m[3]])
+		last = m[1]
+		changed = true
+	}
+	if !changed {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func closeBoldTitleBeforeParagraph(s string) string {
+	matches := strayTitleBoldRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	changed := false
+	for _, m := range matches {
+		if !nextBoldIsOpen(s[m[1]:]) {
+			continue
+		}
+		b.WriteString(s[last:m[3]])
+		b.WriteString("</b>")
+		b.WriteString(s[m[3]:m[1]])
+		last = m[1]
+		changed = true
+	}
+	if !changed {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
 }
 
 // okOutlineRe matches an outline marker such as <OK2.10.1.1.1.1> in front of
@@ -640,6 +779,9 @@ func finishCommentaryLinks(content string) string {
 	content = repairLanguageMarkers(content)
 	content = repairBrokenFileImages(content)
 	content = repairDoubledItalics(content)
+	content = repairStrayBold(content)
+	content = repairUnclosedStyledSpans(content)
+	content = repairFileListNoise(content)
 	content = repairImageDataTags(content)
 	content = markTranslationQuotes(content)
 	content = repairWindowsPunctuation(content)
@@ -762,6 +904,25 @@ var shortWordsStoredAsBooks = [][2]string{
 	{"them that do ?Song of Solomon 2. The grace", "them that do so? 2. The grace"},
 	{"(?Song of Solomon 2 B. D.", "(so 2 B. D."},
 	{"What it ?Isaiah 2. What are", "What it is? 2. What are"},
+	{"in this ?Acts 1 st,", "in this act? 1st,"},
+	{"Son of man ?Isaiah 14 And they", "Son of man is? 14 And they"},
+	{"thy mighty ?Acts 25 Let me", "thy mighty acts? 25 Let me"},
+	{"reject the ?Song of Solomon 8.", "reject the Son? 8."},
+	{"joy, and ?Song of Solomon 3.", "joy, and song? 3."},
+	{"gave of His ?Song of Solomon 2.", "gave of His Son? 2."},
+	{"rejoice the ?Song of Solomon 3.", "rejoice the Son? 3."},
+	{"enemies of the ?Hebrews 3.", "enemies of the Hebrews? 3."},
+}
+
+func repairDoubleEntities(s string) string {
+	if !strings.Contains(s, "&amp;amp;") && !strings.Contains(s, "&amp;lt;") && !strings.Contains(s, "&amp;gt;") && !strings.Contains(s, "&amp;quot;") {
+		return s
+	}
+	s = strings.ReplaceAll(s, "&amp;amp;", "&amp;")
+	s = strings.ReplaceAll(s, "&amp;lt;", "&lt;")
+	s = strings.ReplaceAll(s, "&amp;gt;", "&gt;")
+	s = strings.ReplaceAll(s, "&amp;quot;", "&quot;")
+	return s
 }
 
 func repairShortWordsStoredAsBooks(s string) string {

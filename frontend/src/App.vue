@@ -36,21 +36,21 @@
           @click="toggleSyncScroll"
           class="q-mr-xs"
         />
-        <q-btn-toggle
-          :model-value="store.settings.layout || 2"
-          dense
+        <q-btn-group flat dense class="q-mr-xs">
+          <q-btn flat dense icon="looks_one" :color="layout === 1 ? 'secondary' : 'white'" :title="store.t('Bible Area Only')" @click="store.setLayout(1)" />
+          <q-btn flat dense icon="vertical_split" :color="layout === 2 ? 'secondary' : 'white'" :title="store.t('Bible + Tool Areas')" @click="store.setLayout(2)" />
+          <q-btn flat dense icon="looks_two" :color="layout === 3 ? 'secondary' : 'white'" :title="store.t('Tool Area Only')" @click="store.setLayout(3)" />
+        </q-btn-group>
+        <q-btn
           flat
-          color="white"
-          toggle-color="secondary"
-          :options="[
-            { icon: 'looks_one', value: 1 },
-            { icon: 'vertical_split', value: 2 },
-            { icon: 'looks_two', value: 3 },
-          ]"
-          @update:model-value="(val) => store.setLayout(val)"
+          dense
+          round
+          :icon="store.windowFullscreen ? 'fullscreen_exit' : 'fullscreen'"
+          :title="store.t(store.windowFullscreen ? 'Exit fullscreen' : 'Fullscreen')"
+          class="q-mr-xs"
+          @click="store.setWindowFullscreen(!store.windowFullscreen)"
         />
-        <q-btn flat dense round :icon="store.settings.dark_mode ? 'light_mode' : 'dark_mode'" @click="toggleDark" class="q-ml-xs" />
-        <q-btn flat dense round icon="settings" @click="store.settingsDialogOpen = true" />
+        <q-btn flat dense round icon="settings" :title="store.t('Settings')" @click="store.settingsDialogOpen = true" />
       </q-toolbar>
     </q-header>
 
@@ -172,7 +172,8 @@
                   </q-menu>
                 </q-btn>
               </div>
-              <q-tab-panels v-model="store.activeArea2Tab" class="col">
+              <div class="col relative-position">
+              <q-tab-panels v-model="store.activeArea2Tab" class="absolute-full">
                 <q-tab-panel v-for="t in store.area2Tabs" :key="t.id + ':' + t.title" :name="t.id" class="q-pa-none full-height">
                   <div v-if="t.title === 'PickTool'" class="column full-height no-wrap q-pa-md">
                     <div class="text-subtitle1 q-mb-sm">{{ store.t('Please select a tool from the menu.') }}</div>
@@ -187,11 +188,11 @@
                   <MorphologyTool v-else-if="t.title === 'Morphology'" :tab="t" />
                   <CrossReferencesTool v-else-if="t.title === 'Xrefs' || t.title === 'Treasury'" :tab="t" />
                   <CompareChapterTool v-else-if="t.title === 'CompareChapter'" :tab="t" />
-                  <MultiTool v-else-if="t.title === 'MultiTool'" :tab="t" />
+                  <MultiTool v-else-if="t.title === 'MultiTool' && !keepMedia" :tab="t" />
                   <NotesTool v-else-if="t.title === 'Notes' || t.title === 'Notepad'" :tab="t" />
                   <VerseSearchView v-else-if="t.title === 'Verses'" :tab="t" />
                   <AiChatView v-else-if="['Agents', 'Chat', 'Partner', 'Agent', 'Workspace'].includes(t.title)" :tab="t" />
-                  <ReferenceToolsView v-else-if="['Chronology', 'Timelines', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'].includes(t.title)" :tab="t" />
+                  <ReferenceToolsView v-else-if="['Chronology', 'Timelines', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'].includes(t.title) && !(keepMedia && (t.title === 'Audio' || t.title === 'Podcast'))" :tab="t" />
                   <ReadingPlanTool v-else-if="t.title === 'ReadingPlan'" :tab="t" />
                   <MapTool v-else-if="t.title === 'Maps'" :tab="t" />
                   <JourneyTool v-else-if="t.title === 'Journey'" :tab="t" />
@@ -200,9 +201,23 @@
                   <ParousiaView v-else-if="t.title === 'Parousia'" :tab="t" />
                   <CollectionTool v-else-if="t.title === 'Promises' || t.title === 'Parallels'" :tab="t" />
                   <NamesTool v-else-if="t.title === 'Names'" :tab="t" />
-                  <ReferenceSearchView v-else :tab="t" />
+                  <ReferenceSearchView v-else-if="!(keepMedia && (t.title === 'Audio' || t.title === 'Podcast' || t.title === 'MultiTool'))" :tab="t" />
                 </q-tab-panel>
               </q-tab-panels>
+              <template v-if="keepMedia">
+                <div
+                  v-for="t in keptMediaTabs"
+                  :key="'kept-' + t.id + ':' + t.title"
+                  class="column no-wrap"
+                  :class="store.activeArea2Tab === t.id ? 'absolute-full' : 'bm-media-park'"
+                  :style="store.activeArea2Tab === t.id ? 'z-index: 2' : undefined"
+                  :aria-hidden="store.activeArea2Tab !== t.id"
+                >
+                  <MultiTool v-if="t.title === 'MultiTool'" :tab="t" />
+                  <ReferenceToolsView v-else :tab="t" />
+                </div>
+              </template>
+              </div>
             </div>
           </template>
         </q-splitter>
@@ -281,6 +296,8 @@ import { isSearchTool, toolLabel, toolOptions } from './utils/toolMenu'
 import { groupedBibleOptions, verseComparisonBibles } from './utils/bibleOptions'
 
 const store = useAppStore()
+const keepMedia = computed(() => store.settings.keep_audio_playing === true)
+const keptMediaTabs = computed(() => store.area2Tabs.filter((t) => t.title === 'Audio' || t.title === 'Podcast' || t.title === 'MultiTool'))
 const $q = useQuasar()
 const verseCtxMenu = ref<InstanceType<typeof VerseContextMenu> | null>(null)
 const shareOpen = ref(false)
@@ -397,11 +414,6 @@ async function copyShare(text: string) {
 
 function toggleNotes() {
   store.settings.notes = store.settings.notes === false
-  store.saveSettings()
-}
-
-function toggleDark() {
-  store.settings.dark_mode = !store.settings.dark_mode
   store.saveSettings()
 }
 
@@ -646,5 +658,14 @@ onUnmounted(() => {
   min-width: max-content;
   padding-left: 8px;
   padding-right: 4px;
+}
+.bm-media-park {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
 }
 </style>

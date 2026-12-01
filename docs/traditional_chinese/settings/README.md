@@ -1,75 +1,131 @@
 # 設定參考
 
-**設定**中的所有偏好項目皆儲存於本機檔案 `~/biblemate/biblematedesktop.json`。
+您可從頂部工具列的**齒輪圖示**或**左側抽屜**開啟**設定**。所有持久化偏好均儲存在本機 `~/biblemate/biblematedesktop.json`。
+
+在設定對話框中修改外觀選項（字型大小、主題色彩、深色模式）可即時預覽；點擊**儲存**後寫入設定，若點擊**取消**或直接關閉對話框則會恢復原設定。
 
 ---
 
-## 設定分類與 `biblematedesktop.json` 鍵值說明
+## 設定面板各項說明
 
-### 一般與外觀
-| 鍵值 | 預設值 | 說明 |
-|---|---|---|
-| `ui_language` | `"eng"` | 介面語言：`"eng"`（英文）、`"tc"`（繁體中文）、`"sc"`（简体中文） |
-| `dark_mode` | `true` | 啟用深色模式 |
-| `font_size` | `100` | 文字縮放百分比 |
-| `primary_color` | `"#827e67"` | 主題主色 |
-| `secondary_color` | `"#c7c279"` | 主題輔助色 |
-| `negative_color` | `"#ff384f"` | 強調／負色 |
+### 1. 外觀（Appearance）
 
-### 聖經與原文譯本
-| 鍵值 | 預設值 | 說明 |
-|---|---|---|
-| `primary_bible` | `"NET"` | 主聖經譯本 |
-| `secondary_bible` | `"KJV"` | 次要聖經譯本 |
-| `opb_ot_trans1`、`opb_ot_trans2` | `"KJV"`、`"NET"` | `OPB` 使用的兩部舊約譯本 |
-| `opb_nt_trans1`、`opb_nt_trans2` | `"KJV"`、`"NET"` | `OPB` 使用的兩部新約譯本 |
-| `odb_ot_trans`、`odb_nt_trans` | `"NET"`、`"NET"` | `ODB` 使用的舊約與新約譯本 |
-| `hover_tooltip` | `true` | 顯示原文懸停提示 |
-| `hebrew_lexicon` | `"TBESH"` | 預設希伯來文詞典 |
-| `greek_lexicon` | `"TBESG"` | 預設希臘文詞典 |
+| 選項 | 設定鍵 | 預設值 | 說明 |
+|---|---|---|---|
+| **語言** | `ui_language` | `"eng"` | 介面語言：**English**（`"eng"`）、**繁體中文**（`"tc"`）或**简体中文**（`"sc"`）。切換後會同步更新選單、工具列、工具名稱、書卷名稱、對話框及本地化預設註釋書。 |
+| **字型大小（%）** | `font_size` | `100` | 全域文字縮放滑桿，範圍 `50%`–`200%`（步進 `5%`）。 |
+| **主色（Primary）** | `primary_color` | `"#827e67"` | 主主題色（支援十六進位色碼輸入或調色盤選取）。 |
+| **輔助色（Secondary）** | `secondary_color` | `"#c7c279"` | 輔助反白與強調主題色。 |
+| **強調／負色（Negative）** | `negative_color` | `"#ff384f"` | 警告與負色強調色。 |
+| **深色模式** | `dark_mode` | `true` | 以深色顯示視窗，並自動調整傳統註釋書的 HTML 配色以保持清晰可讀。*（註：頂部工具列現已改為全螢幕按鈕，深淺色模式請在此切換。）* |
+| **懸停提示** | `hover_tooltip` | `true` | 滑鼠停留在字詞上時顯示簡短的原文／Strong's 編號說明。 |
+| **筆記標記** | `notes` | `true` | 在已有儲存筆記的經節旁顯示標記。 |
+| **顯示分頁** | `show_tabs` | `true` | 顯示聖經區與工具區的分頁列；關閉可呈現極簡的單頁檢視。 |
+| **繼續播放** | `keep_audio_playing` | `false` | 切換工具區分頁時，讓**聖經語音**與**聖經廣播**（包含**多工具工作區**內的播放）繼續播放，直到開始另一段錄音。 |
+| **全螢幕** | *（視窗狀態）* | `false` | 使視窗填滿螢幕，再選一次即可退出全螢幕。也可直接點擊頂部工具列的**全螢幕**按鈕切換。 |
 
-### 研經工具、對照與搜索
-| 鍵值 | 預設值 | 說明 |
+---
+
+### 2. 語義搜索（Semantic Searches）
+
+控制依語義相似度（Ollama 向量搜索）排序時保留的最接近文章或經節數量：
+
+| 選項 | 設定鍵 | 預設值 | 範圍 | 說明 |
+|---|---|---|---|---|
+| **相似文章** | `top_similar_entries` | `5` | `3`–`30` | 語義參考搜索中傳回的最接近文章數量上限。 |
+| **相似經文** | `top_similar_verses` | `20` | `5`–`100` | 語義經文搜索中傳回的最接近經節數量上限。 |
+
+---
+
+### 3. BibleMate 智慧助手（BibleMate Agents）
+
+- **說明**：智慧助手透過本機已登入的 **Antigravity**、**Claude Code**、**Grok Build** 或 **Codex** 命令列運行，不使用 API 金鑰。可在智慧助手面板中選擇命令列、人格與技能。
+- **智慧助手說明**：點擊開啟對應語言版本的 [BibleMate 代理](../agents/README.md) 文件。
+
+---
+
+### 4. 雲端筆記同步（Cloud Notes Sync）
+
+筆記可透過您自己的 Google Cloud OAuth 用戶端與 Google 雲端硬碟進行雙向同步：
+
+| 選項 | 設定鍵 | 預設值 | 說明 |
+|---|---|---|---|
+| **筆記同步說明** | *（連結按鈕）* | — | 開啟對應語言的[筆記、筆記本與同步](../tools/tool_notes_notepad.md)指南，查看 Google Cloud OAuth 詳細設定步驟。 |
+| **Google 用戶端 ID** | `google_client_id` | `""` | Google Cloud OAuth 用戶端 ID（預設隱藏顯示，可點擊眼睛圖示切換明文）。 |
+| **Google 用戶端密鑰** | `google_client_secret` | `""` | Google Cloud OAuth 用戶端密鑰（預設隱藏顯示，可點擊眼睛圖示切換明文）。 |
+
+---
+
+### 5. 聖經與研經資源（Bible & Study Resources）
+
+| 選項 | 設定鍵 | 預設值 | 說明 |
+|---|---|---|---|
+| **主聖經譯本** | `primary_bible` | `"NET"` | 主聖經窗格與預設查詢使用的聖經譯本。 |
+| **副聖經譯本** | `secondary_bible` | `"KJV"` | 預設輔助聖經譯本。 |
+| **單節對照** | `verse_comparison_mode`, `verse_comparison_bibles` | `"default"`, `[]` | 可選**預設**或**自訂**；選擇自訂時可複選用於單節對照的**對照譯本**。 |
+| **整章對照** | `chapter_comparison_mode`, `chapter_comparison_bibles` | `"default"`, `[]` | 可選**預設**或**自訂**；選擇自訂時可複選用於整章對照的**對照譯本**。 |
+| **常用註釋書** | `favorite_commentaries` | `[]` | 最多釘選 **3** 部註釋書到註釋收藏列；留空則預設顯示 **AI**、**Cambridge** 與 **the Biblical Illustrator**。 |
+| **希伯來文詞典** | `hebrew_lexicon` | `"TBESH"` | 預設希伯來文詞典模組。 |
+| **希臘文詞典** | `greek_lexicon` | `"TBESG"` | 預設希臘文詞典模組。 |
+| **OPB 舊約譯本 1** | `opb_ot_trans1` | `"KJV"` | **OPB**（原文平行聖經）第一套舊約分句譯本。 |
+| **OPB 舊約譯本 2** | `opb_ot_trans2` | `"NET"` | **OPB** 第二套舊約分句譯本。 |
+| **OPB 新約譯本 1** | `opb_nt_trans1` | `"KJV"` | **OPB** 第一套新約分句譯本。 |
+| **OPB 新約譯本 2** | `opb_nt_trans2` | `"NET"` | **OPB** 第二套新約分句譯本。 |
+| **ODB 舊約譯本** | `odb_ot_trans` | `"NET"` | **ODB**（原文話語分析聖經）使用的舊約譯本。 |
+| **ODB 新約譯本** | `odb_nt_trans` | `"NET"` | **ODB** 使用的新約譯本。 |
+
+---
+
+### 6. 資料與本地 HTTP API（Data & Local HTTP API）
+
+| 選項 | 設定鍵 | 預設值 | 說明 |
+|---|---|---|---|
+| **經文顯示上限** | `verses_limit` | `2000` | 單次最多顯示的經節數（`1`–`50000`，附帶微調上下箭頭按鈕）。 |
+| **啟動時檢查資料更新** | `check_library_on_launch` | `true` | 啟動應用程式時自動檢查 GitHub 上的聖經與參考資料更新。 |
+| **啟動時檢查程式更新** | `check_app_on_launch` | `true` | 啟動應用程式時自動檢查 GitHub 上的桌面端新版本。 |
+| **檢查資料更新** | *（操作按鈕）* | — | 立即檢查並下載可用的資料庫更新。 |
+| **檢查程式更新** | *（操作按鈕）* | — | 立即檢查是否有較新的已發布桌面版本。 |
+| **更多聖經語音** | *（操作按鈕）* | — | 開啟**更多聖經語音**對話框下載其他譯本語音（`NET`、`OHGB`、`BHS5` 與 `OGNT` 會自動安裝；另選語音會取代該譯本已安裝的語音）。 |
+| **自訂資料資料夾** | `data_dir_override` | `""` | 自訂 `data/` 資料夾路徑（留空則預設使用 `~/biblemate/data`）。 |
+| **啟用本地 HTTP API（需重新啟動）** | `enable_local_http_api` | `false` | 啟動時開啟 `127.0.0.1` 本地 REST API 服務（修改後需重新啟動應用程式生效）。 |
+| **埠號** | `http_port` | `33355` | 本地 HTTP API 監聽埠號。 |
+
+---
+
+### 7. 對話框底部操作列
+
+- **重新掃描資料**：重新掃描 `~/biblemate/data` 與 `~/biblemate/data_custom`，辨識新增的聖經、註釋、參考書、語音或廣播。
+- **恢復所有預設設定**：確認後將所有偏好恢復為出廠預設值。**書籤、閱讀歷史、經文螢光標記、已儲存的筆記、讀經進度、Google Drive OAuth 憑證與自訂多工具預設均會保留。**
+- **原始碼**：在瀏覽器開啟 GitHub 儲存庫（`eliranwong/biblematedesktop`）。
+- **文件**：開啟線上文件目錄。
+- **取消／儲存**：放棄未儲存修改，或將設定儲存至 `~/biblemate/biblematedesktop.json`。
+
+---
+
+## 其他 `biblematedesktop.json` 設定鍵
+
+以下工作區、工具與狀態偏好由各自面板直接管理或自動儲存於 `~/biblemate/biblematedesktop.json`：
+
+| 設定鍵 | 預設值 | 說明 |
 |---|---|---|
-| `favorite_commentary` | `"AIC"` | 主要註釋模組 |
-| `favorite_commentaries` | `[]` | 常用註釋列釘選清單 |
+| `favorite_commentary` | `"AIC"` | 主註釋書模組 |
 | `favorite_encyclopedia` | `"ISB"` | 預設百科全書 |
-| `favorite_lexicon` | `"Morphology"` | 預設詞典標籤頁 |
-| `default_tool` | `"Agents"` | 全新啟動時的預設工具 |
-| `verse_comparison_bibles` | `[]` | 單節對照使用的譯本清單 |
-| `chapter_comparison_bibles` | `[]` | 整章對照使用的譯本清單 |
-| `compare_chapter_verse_by_verse` | `false` | 逐節對照或並排對照模式 |
-| `compare_chapter_diff` | `false` | 啟用逐詞差異高亮 |
-| `search_mode` | `1` | `1`=字面、`2`=正則、`3`=語義 |
-| `search_case_sensitivity` | `false` | 字面搜索區分大小寫 |
-| `top_similar_verses` | `20` | 語義經文搜索最大筆數 |
-| `top_similar_entries` | `5` | 語義參考搜索最大筆數 |
-| `verses_limit` | `2000` | 單次查詢回傳的最大經節數 |
-
-### 介面佈局、標籤頁與多工具
-| 鍵值 | 預設值 | 說明 |
-|---|---|---|
-| `layout` | `2` | `1`=僅聖經、`2`=雙窗格（並排）、`3`=僅工具 |
-| `show_tabs` | `true` | 顯示標籤列 |
-| `default_number_of_tabs1` | `3` | 預設聖經標籤數（1–10） |
-| `default_number_of_tabs2` | `3` | 預設工具標籤數（1–10） |
-| `layout_swap_button` | `true` | 顯示浮動版面切換按鈕 |
-| `bible_select_button` | `true` | 顯示浮動經文選擇按鈕 |
+| `favorite_lexicon` | `"Morphology"` | 預設詞典分頁 |
+| `default_tool` | `"Agents"` | 全新啟動時預設開啟的工具 |
+| `compare_chapter_verse_by_verse` | `false` | 整章對照中採用逐節對比或並排檢視 |
+| `compare_chapter_diff` | `false` | 啟用整章對照用詞差異反白 |
+| `search_mode` | `1` | `1`=字面、`2`=正則表達式、`3`=語義 |
+| `search_case_sensitivity` | `false` | 字面搜索是否區分大小寫 |
+| `layout` | `2` | `1`=只顯示聖經區、`2`=聖經區 + 工具區、`3`=只顯示工具區 |
+| `default_number_of_tabs1` | `3` | 預設聖經分頁數量（1–10） |
+| `default_number_of_tabs2` | `3` | 預設工具分頁數量（1–10） |
+| `layout_swap_button` | `true` | 顯示浮動佈局切換按鈕 |
+| `bible_select_button` | `true` | 顯示浮動跳轉／聖經選擇按鈕 |
 | `multitool_cols` | `2` | 多工具工作區欄數（1–5） |
-| `multitool_height_scale` | `1.0` | 多工具窗格高度縮放（`0.5`–`2.5`） |
+| `multitool_height_scale` | `1.0` | 多工具窗格高度縮放比例（`0.5`–`2.5`） |
 | `multitool_custom_presets` | `{}` | 已儲存的自訂多工具佈局 |
 | `auto_scroll` | `true` | 同步捲動 |
-
-### 語音、筆記、更新與 API
-| 鍵值 | 預設值 | 說明 |
-|---|---|---|
-| `loop_audio` / `loop_podcast` | `true` / `true` | 循環播放聖經語音或廣播 |
+| `loop_audio` / `loop_podcast` | `true` / `true` | 循環播放語音或廣播 |
 | `media_rate` | `1` | 播放速度（`0.75`–`2`） |
-| `notes` | `true` | 在聖經文本中顯示筆記標記 |
-| `workspace_backend` | `"agy"` | BibleMate 代理預設 CLI（`agy`、`claude`、`grok`、`codex`） |
-| `check_library_on_launch` | `true` | 啟動時自動檢查 GitHub 資料庫更新 |
-| `check_app_on_launch` | `true` | 啟動時自動檢查應用程式更新 |
-| `data_dir_override` | `""` | 自訂 `data/` 資料夾路徑 |
-| `enable_local_http_api` | `false` | 啟用 `127.0.0.1` REST API |
-| `http_port` | `33355` | 本地 HTTP API 連接埠 |
-| `google_client_id`、`google_client_secret`、`google_redirect_uri` | `""` | 選用的 Google Drive 筆記同步 OAuth 憑證 |
+| `workspace_backend` | `"agy"` | BibleMate 代理預設命令列（`agy`、`claude`、`grok`、`codex`） |
+| `google_redirect_uri` | `""` | 可選的 Google Drive OAuth 重新導向 URI |

@@ -150,6 +150,7 @@ export const useAppStore = defineStore('app', {
     bibleSelectDialogOpen: false,
     bibleSelectTargetArea: 1 as 1 | 2,
     syncScrollEnabled: true,
+    windowFullscreen: false,
     tabCounter1: 3,
     tabCounter2: 3,
     agentInbox: null as null | { n: number; quotes: AgentQuote[]; prompt: string },
@@ -436,6 +437,11 @@ export const useAppStore = defineStore('app', {
     setLayout(mode: 1 | 2 | 3) {
       this.settings.layout = mode
       this.saveSettings()
+    },
+
+    setWindowFullscreen(on: boolean) {
+      this.windowFullscreen = !!on
+      void callGo('SetFullscreen', this.windowFullscreen).catch(() => {})
     },
 
     swapLayout() {

@@ -158,6 +158,7 @@ export namespace config {
 	    check_app_on_launch: boolean;
 	    loop_audio: boolean;
 	    loop_podcast: boolean;
+	    keep_audio_playing: boolean;
 	    media_rate: number;
 	    prompt_engineering: boolean;
 	    use_agent: boolean;
@@ -240,6 +241,7 @@ export namespace config {
 	        this.check_app_on_launch = source["check_app_on_launch"];
 	        this.loop_audio = source["loop_audio"];
 	        this.loop_podcast = source["loop_podcast"];
+	        this.keep_audio_playing = source["keep_audio_playing"];
 	        this.media_rate = source["media_rate"];
 	        this.prompt_engineering = source["prompt_engineering"];
 	        this.use_agent = source["use_agent"];

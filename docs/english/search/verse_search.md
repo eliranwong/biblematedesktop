@@ -2,6 +2,9 @@
 
 Search across any Bible translation—or multiple translations simultaneously—using **Literal**, **Regular Expression**, or **Semantic** search modes.
 
+> [!TIP]
+> **Search with Selected Text**: Select any word or phrase in the Bible Area or Tool Area, then open **Verses** from the **Left Drawer** or the **`+` Add Tool Tab** menu—the search runs automatically with your selected text (Bible Area selection takes priority if both panes have a selection).
+
 ---
 
 ## How It Impacts Bible Study

@@ -2,6 +2,9 @@
 
 BibleMate AI Desktop 內建 **12 種專業參考與探索工具**——其中多數支援透過 Ollama 進行**語義搜索**，同時也支援關鍵字與瀏覽模式。
 
+> [!TIP]
+> **使用選取文字搜索**：在聖經區或工具區選取文字後，從**左側導覽選單**或 **`+` 新增工具分頁**選單開啟任意搜索工具（`Parallels`、`Promises`、`Topics`、`Relationships`、`Characters`、`Names`、`Maps`、`Journey`、`Locations`、`Dictionaries`、`Encyclopedias` 或 `Lexicons`），工具會在開啟時自動搜索所選文字（若兩區均有選區，聖經區優先）。
+
 ---
 
 ## 主題與專題參考

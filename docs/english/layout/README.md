@@ -7,10 +7,11 @@ BibleMate AI Desktop is built around a distraction-free, highly flexible **two-p
 ## Two-Pane Split View & Layout Modes
 
 - **Resizable Splitter**: Drag the vertical divider between the **Bible Pane** (left) and the **Tool Pane** (right) to allocate space as you prefer. Your split ratio is saved automatically in `~/biblemate/biblematedesktop.json`.
-- **Three Layout Modes**: Toggle from the top toolbar or floating layout-swap button:
+- **Three Layout Modes**: Toggle from the top toolbar (**Bible Area Only**, **Bible + Tool Areas**, **Tool Area Only**) or floating layout-swap button:
   1. **Bible Only** (`Layout = 1`): Full-width reading mode for focused devotional or uninterrupted chapter reading.
   2. **Split / Both** (`Layout = 2`, default): Side-by-side Scripture and study tools.
   3. **Tools Only** (`Layout = 3`): Full-width workspace for deep commentary reading, multi-column Multi-Tool grids, maps, or BibleMate Agents.
+- **Fullscreen Mode**: Toggle fullscreen from the **Fullscreen** button in the top toolbar (which replaced the former dark/light mode button) or from **Settings → Appearance → Fullscreen**.
 
 ---
 

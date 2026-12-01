@@ -2,6 +2,9 @@
 
 BibleMate AI Desktop 内置 **12 种专业参考与探索工具**——其中多数支持通过 Ollama 进行**语义搜索**，同时也支持关键词与浏览模式。
 
+> [!TIP]
+> **使用选中文本搜索**：在圣经区或工具区选中文本后，从**左侧导航菜单**或 **`+` 添加工具标签页**菜单打开任意搜索工具（`Parallels`、`Promises`、`Topics`、`Relationships`、`Characters`、`Names`、`Maps`、`Journey`、`Locations`、`Dictionaries`、`Encyclopedias` 或 `Lexicons`），工具会在打开时自动搜索所选文本（若两区均有选区，圣经区优先）。
+
 ---
 
 ## 主题与专题参考

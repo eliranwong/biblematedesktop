@@ -31,7 +31,7 @@ BibleMate AI Desktop bundles specialized fonts directly inside the application s
 In **Settings → Appearance**:
 
 - **Font Size (`%`)**: Scale Bible and study tool text comfortably (default `100%`).
-- **Dark Mode**: Toggle between Dark Mode (default, optimized for low-eye-strain study) and Light Mode. Legacy commentary HTML colors (brown, navy, maroon, green ink, and pastel table cells) are automatically adapted for legibility in Dark Mode.
+- **Dark Mode**: Toggle between Dark Mode (default, optimized for low-eye-strain study) and Light Mode in **Settings → Appearance → Dark Mode**. Legacy commentary HTML colors (brown, navy, maroon, green ink, and pastel table cells) are automatically adapted for legibility in Dark Mode.
 - **Custom Theme Colors**: Customize:
   - **Primary Color** (default `#827e67`)
   - **Secondary Color** (default `#c7c279`)
