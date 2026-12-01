@@ -17,7 +17,7 @@ func TestJoshuaLocationsAndDavidFamily(t *testing.T) {
 	}
 	p := parser.NewVerseParser("eng")
 	refs := p.ExtractAllReferences("Josh 10:1", false)
-	ids := LocationIDsForRefs(indexDB, refs)
+	ids := LocationIDsForRefs(indexDB, "eng", refs)
 	found := map[string]bool{}
 	for _, id := range ids {
 		found[id] = true
@@ -27,7 +27,7 @@ func TestJoshuaLocationsAndDavidFamily(t *testing.T) {
 			t.Fatalf("missing %s in %v", want, ids)
 		}
 	}
-	john := LocationIDsForRefs(indexDB, []parser.VerseRef{{Book: 43, Chapter: 3}})
+	john := LocationIDsForRefs(indexDB, "eng", []parser.VerseRef{{Book: 43, Chapter: 3}})
 	johnSet := map[string]bool{}
 	for _, id := range john {
 		johnSet[id] = true
@@ -37,9 +37,21 @@ func TestJoshuaLocationsAndDavidFamily(t *testing.T) {
 			t.Fatalf("John 3 chapter missing %s in %v", want, john)
 		}
 	}
-	verse1 := LocationIDsForRefs(indexDB, []parser.VerseRef{{Book: 43, Chapter: 3, Verse: 1}})
+	verse1 := LocationIDsForRefs(indexDB, "eng", []parser.VerseRef{{Book: 43, Chapter: 3, Verse: 1}})
 	if len(verse1) != 0 {
 		t.Fatalf("John 3:1 locations = %v", verse1)
+	}
+	want := []string{"BL661", "BL1090", "BL459"}
+	for _, lang := range []string{"eng", "tc", "sc"} {
+		got := LocationIDsForRefs(indexDB, lang, []parser.VerseRef{{Book: 1, Chapter: 20, Verse: 1}})
+		if len(got) != len(want) {
+			t.Fatalf("%s Genesis 20:1 = %v", lang, got)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("%s Genesis 20:1 = %v", lang, got)
+			}
+		}
 	}
 
 	if _, err := os.Stat(peopleDB); err != nil {

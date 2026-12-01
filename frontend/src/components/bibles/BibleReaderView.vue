@@ -73,8 +73,11 @@
               <q-item clickable v-close-popup @click="openChapterMap">
                 <q-item-section>{{ store.t('Chapter Map') }}</q-item-section>
               </q-item>
+              <q-item clickable v-close-popup @click="openChapterJourney">
+                <q-item-section>{{ store.t('Chapter Journey') }}</q-item-section>
+              </q-item>
               <q-item clickable v-close-popup @click="openChapterStudy">
-                <q-item-section>{{ store.t('Chapter Study (Multi-Tool)') }}</q-item-section>
+                <q-item-section>{{ store.t('Chapter Study') }}</q-item-section>
               </q-item>
               <q-separator />
               <q-item clickable v-close-popup @click="openChapterTool('BookIndex', 'Book Indexes')">
@@ -377,6 +380,11 @@ function openChapterMap() {
   openChapterTool('Maps', 'Chapter Map', { query: `${ref}:1-180` })
 }
 
+function openChapterJourney() {
+  const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}`
+  openChapterTool('Journey', 'Chapter Journey', { query: ref, v: 0 })
+}
+
 function openStudy() {
   const name = store.bookName(props.tab.b)
   store.openInArea2('Study', {
@@ -455,7 +463,7 @@ function openChapterStudy() {
     c: props.tab.c,
     v: props.tab.v,
     query: 'Chapter Study',
-    label: store.t('Chapter Study (Multi-Tool)'),
+    label: store.t('Chapter Study'),
   }, true)
 }
 

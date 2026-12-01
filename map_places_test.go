@@ -65,6 +65,10 @@ func TestSearchMapLocationsChapter(t *testing.T) {
 	if len(app.SearchMapLocations("John 3:1")) != 0 {
 		t.Fatal("John 3:1 has no indexed places")
 	}
+	journey := app.SearchMapLocations("Genesis 20:1")
+	if len(journey) < 3 || journey[0].ID != "BL661" || journey[1].ID != "BL1090" || journey[2].ID != "BL459" {
+		t.Fatalf("Genesis 20:1 order = %+v", journey)
+	}
 }
 
 func TestMatchNamedPlacesComma(t *testing.T) {

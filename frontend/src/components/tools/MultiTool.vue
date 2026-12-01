@@ -136,8 +136,6 @@ const $q = useQuasar()
 
 const toolChoices = computed(() => paneToolOptions.map((id) => ({ label: store.t(toolLabel[id] || id), value: id })))
 function presetLabel(name: string) {
-  if (name === 'Chapter Study') return store.t('Chapter Study (Multi-Tool)')
-  if (name === 'Verse Deep Dive') return store.t('Verse Deep Dive (Multi-Tool)')
   return store.t(name)
 }
 const referenceTools = new Set(['Chronology', 'Timelines', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'])
@@ -192,10 +190,15 @@ function createPane(tool: string, src?: Partial<Pane> & { b?: number; c?: number
   }
 }
 const presets: Record<string, Layout> = {
-  'Chapter Study': { cols: 2, panels: ['Commentary', 'Treasury', 'Summary'] },
-  'Verse Deep Dive': { cols: 3, panels: ['Xrefs', 'Morphology', 'Indexes'] },
-  'Word & Topic Study': { cols: 3, panels: ['Lexicons', 'Dictionaries', 'Verses'] },
-  'Study & Notes': { cols: 2, panels: ['Commentary', 'Notepad'] },
+  'Book Study': { cols: 2, panels: ['Analysis', 'BookIndex'] },
+  'Chapter Study': { cols: 3, panels: ['Summary', 'Commentary', 'ChapterIndex'] },
+  'Verse Deep Dive': { cols: 3, panels: ['Xrefs', 'Commentary', 'Indexes'] },
+  'Word Study': { cols: 2, panels: ['Morphology', 'Notes'] },
+  'Topic Study': { cols: 2, panels: ['Topics', 'Notepad'] },
+}
+const presetAliases: Record<string, string> = {
+  'Word & Topic Study': 'Word Study',
+  'Study & Notes': 'Topic Study',
 }
 
 function toPanes(raw: unknown): Pane[] {
@@ -217,7 +220,7 @@ function validLayout(raw: any): Layout | null {
   return panels.length ? { cols, panels } : null
 }
 
-const saved = validLayout(props.tab.workspace) || (props.tab.query && presets[props.tab.query]) || validLayout(store.settings.multitool_last) || presets['Chapter Study']
+const saved = validLayout(props.tab.workspace) || (props.tab.query && presets[presetAliases[props.tab.query] || props.tab.query]) || validLayout(store.settings.multitool_last) || presets['Chapter Study']
 const panes = ref<Pane[]>(toPanes(saved.panels))
 const cols = ref(saved.cols)
 const scale = ref(Number(store.settings.multitool_height_scale) || 1)
@@ -349,7 +352,8 @@ function savePreset() {
 watch(
   () => props.tab.query,
   (q, prev) => {
-    if (q && q !== prev && presets[q]) applyPreset(presets[q])
+    const preset = q ? presets[presetAliases[q] || q] : undefined
+    if (preset && q !== prev) applyPreset(preset)
   }
 )
 

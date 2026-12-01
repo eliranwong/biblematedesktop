@@ -36,6 +36,10 @@
           <q-item-section avatar><q-icon name="comment" /></q-item-section>
           <q-item-section>{{ store.t('Commentary') }}</q-item-section>
         </q-item>
+        <q-item clickable v-close-popup @click="openJourney">
+          <q-item-section avatar><q-icon name="route" /></q-item-section>
+          <q-item-section>{{ store.t('Journey Map') }}</q-item-section>
+        </q-item>
         <q-item clickable v-close-popup @click="openTool('Morphology')">
           <q-item-section avatar><q-icon name="translate" /></q-item-section>
           <q-item-section>{{ store.t('Morphology') }}</q-item-section>
@@ -58,7 +62,7 @@
         </q-item>
         <q-item clickable v-close-popup @click="deepDive">
           <q-item-section avatar><q-icon name="dashboard" /></q-item-section>
-          <q-item-section>{{ store.t('Verse Deep Dive (Multi-Tool)') }}</q-item-section>
+          <q-item-section>{{ store.t('Verse Deep Dive') }}</q-item-section>
         </q-item>
       </q-list>
 
@@ -181,8 +185,12 @@ function quoteInAgents() {
   store.focusAgents({ quotes })
 }
 
+function openJourney() {
+  store.openInArea2('Journey', passageOpts({ query: reference(), label: store.t('Journey Map') }), true)
+}
+
 function deepDive() {
-  store.openInArea2('MultiTool', passageOpts({ query: 'Verse Deep Dive', label: store.t('Verse Deep Dive (Multi-Tool)') }), true)
+  store.openInArea2('MultiTool', passageOpts({ query: 'Verse Deep Dive', label: store.t('Verse Deep Dive') }), true)
 }
 
 function highlight(color: string) {

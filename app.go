@@ -1001,7 +1001,7 @@ func (a *App) SearchMapLocations(query string) []MapPlace {
 				}
 			}
 		}
-		ids := db.LocationIDsForRefs(filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), refs)
+		ids := db.LocationIDsForRefs(filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), s.UiLanguage, refs)
 		for _, id := range ids {
 			addID(id)
 		}

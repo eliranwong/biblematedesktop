@@ -7483,7 +7483,9 @@ var (
 )
 
 // LocationIDsForRefs collects unique BL#### ids indexed for the given passages.
-func LocationIDsForRefs(indexDB string, refs []parser.VerseRef) []string {
+// Rows are read in rowid order, and the places inside a row stay in the order
+// they were written. Genesis 20:1 is Kadesh, then Shur, then Gerar.
+func LocationIDsForRefs(indexDB, lang string, refs []parser.VerseRef) []string {
 	out := []string{}
 	if indexDB == "" || len(refs) == 0 {
 		return out
@@ -7492,6 +7494,7 @@ func LocationIDsForRefs(indexDB string, refs []parser.VerseRef) []string {
 	if err != nil {
 		return out
 	}
+	tbl := localizedIndexTable("exlbl", lang)
 	seen := map[string]bool{}
 	addInfo := func(info string) {
 		for _, id := range blIDRe.FindAllString(info, -1) {
@@ -7501,8 +7504,8 @@ func LocationIDsForRefs(indexDB string, refs []parser.VerseRef) []string {
 			}
 		}
 	}
-	scan := func(query string, args ...any) {
-		rows, err := conn.Query(query, args...)
+	scan := func(where string, args ...any) {
+		rows, err := conn.Query(`SELECT Information FROM `+tbl+` WHERE `+where+` ORDER BY rowid`, args...)
 		if err != nil {
 			return
 		}
@@ -7527,30 +7530,29 @@ func LocationIDsForRefs(indexDB string, refs []parser.VerseRef) []string {
 		}
 		if endC == r.Chapter {
 			if r.Verse <= 0 {
-				scan(`SELECT Information FROM exlbl WHERE Book=? AND Chapter=?`, r.Book, r.Chapter)
+				scan(`Book=? AND Chapter=?`, r.Book, r.Chapter)
 			} else if endV > r.Verse {
-				scan(`SELECT Information FROM exlbl WHERE Book=? AND Chapter=? AND Verse>=? AND Verse<=?`, r.Book, r.Chapter, r.Verse, endV)
+				scan(`Book=? AND Chapter=? AND Verse>=? AND Verse<=?`, r.Book, r.Chapter, r.Verse, endV)
 			} else {
-				scan(`SELECT Information FROM exlbl WHERE Book=? AND Chapter=? AND Verse=?`, r.Book, r.Chapter, r.Verse)
+				scan(`Book=? AND Chapter=? AND Verse=?`, r.Book, r.Chapter, r.Verse)
 			}
 			continue
 		}
 		// "Esther 3-9" is a chapter span. EndVerse stays 0, so the last chapter
 		// is the whole chapter rather than verse 1.
 		if r.EndVerse == 0 {
-			scan(`SELECT Information FROM exlbl WHERE Book=? AND Chapter=? AND Verse>=?`, r.Book, r.Chapter, r.Verse)
+			scan(`Book=? AND Chapter=? AND Verse>=?`, r.Book, r.Chapter, r.Verse)
 			for c := r.Chapter + 1; c <= endC; c++ {
-				scan(`SELECT Information FROM exlbl WHERE Book=? AND Chapter=?`, r.Book, c)
+				scan(`Book=? AND Chapter=?`, r.Book, c)
 			}
 			continue
 		}
-		scan(`SELECT Information FROM exlbl WHERE Book=? AND Chapter=? AND Verse>=?`, r.Book, r.Chapter, r.Verse)
+		scan(`Book=? AND Chapter=? AND Verse>=?`, r.Book, r.Chapter, r.Verse)
 		for c := r.Chapter + 1; c < endC; c++ {
-			scan(`SELECT Information FROM exlbl WHERE Book=? AND Chapter=?`, r.Book, c)
+			scan(`Book=? AND Chapter=?`, r.Book, c)
 		}
-		scan(`SELECT Information FROM exlbl WHERE Book=? AND Chapter=? AND Verse<=?`, r.Book, endC, endV)
+		scan(`Book=? AND Chapter=? AND Verse<=?`, r.Book, endC, endV)
 	}
-	sort.Strings(out)
 	return out
 }
 
