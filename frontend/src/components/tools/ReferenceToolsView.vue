@@ -33,6 +33,7 @@
           class="bm-one-line"
           style="min-width: 220px"
           @filter="filterBookTitles"
+          @popup-show="refreshBooks"
           @update:model-value="loadBookChapters()"
         />
         <q-btn flat dense round icon="chevron_left" :disable="bookChapterIndex <= 0" @click="stepBook(-1)" />
@@ -50,6 +51,7 @@
           class="bm-one-line"
           style="min-width: 180px; max-width: 360px"
           @filter="filterBookChapters"
+          @popup-show="refreshBookChapters"
           @update:model-value="loadBookContent"
         />
         <q-btn flat dense round icon="chevron_right" :disable="bookChapterIndex < 0 || bookChapterIndex >= bookChapters.length - 1" @click="stepBook(1)" />
@@ -431,13 +433,34 @@ const bookHost = ref<HTMLElement | null>(null)
 const studyHost = ref<HTMLElement | null>(null)
 const selectedBook = ref('')
 const filteredBookTitles = ref<string[]>([])
+const bookTitleQuery = ref('')
+
+function applyBookTitles() {
+  const books = store.resources.books || []
+  const q = bookTitleQuery.value.trim().toLowerCase()
+  filteredBookTitles.value = q ? books.filter((name) => name.toLowerCase().includes(q)) : books
+}
 
 function filterBookTitles(val: string, update: (fn: () => void) => void) {
   update(() => {
-    const books = store.resources.books || []
-    const q = val.trim().toLowerCase()
-    filteredBookTitles.value = q ? books.filter((name) => name.toLowerCase().includes(q)) : books
+    bookTitleQuery.value = val
+    applyBookTitles()
   })
+}
+
+async function refreshBooks() {
+  const books = (await callGo<string[]>('ListReferenceBooks')) || []
+  store.resources.books = books
+  applyBookTitles()
+  if (!selectedBook.value || books.includes(selectedBook.value)) return
+  selectedBook.value = books[0] || ''
+  bookChapters.value = []
+  bookHits.value = []
+  if (!selectedBook.value) {
+    htmlContent.value = store.t('No books found.')
+    return
+  }
+  await loadBookChapters()
 }
 const bookChapters = ref<{ id: number; title: string }[]>([])
 const bookChapterOptions = computed(() => bookChapters.value.map((chapter) => ({ label: chapter.title, value: chapter.id })))
@@ -454,6 +477,28 @@ watch(bookChapterOptions, (opts) => {
   filteredBookChapters.value = opts
 }, { immediate: true })
 const selectedChapter = ref<number | null>(null)
+
+function sameChapters(left: { id: number; title: string }[], right: { id: number; title: string }[]) {
+  return left.length === right.length && left.every((row, i) => row.id === right[i].id && row.title === right[i].title)
+}
+
+async function refreshBookChapters() {
+  if (!selectedBook.value) return
+  const rows = (await callGo<{ id: number; title: string }[]>('GetBookChapters', selectedBook.value)) || []
+  if (sameChapters(bookChapters.value, rows)) return
+  const previous = selectedChapter.value
+  const previousTitle = bookChapters.value.find((chapter) => chapter.id === previous)?.title || ''
+  bookChapters.value = rows
+  if (!rows.length) {
+    selectedChapter.value = null
+    htmlContent.value = store.t('Unable to read this book.')
+    return
+  }
+  if (rows.some((chapter) => chapter.id === previous)) return
+  const byTitle = previousTitle ? rows.find((chapter) => chapter.title === previousTitle) : undefined
+  selectedChapter.value = (byTitle || rows[0]).id
+  await loadBookContent()
+}
 const bookQuery = ref('')
 interface BookHit { id: number; title: string; snippet: string }
 const bookHits = ref<BookHit[]>([])
@@ -1146,13 +1191,15 @@ async function load() {
       break
     }
     case 'Books':
+      await refreshBooks()
       if (!bookChapters.value.length) {
         const asked = parseBookQuery(props.tab.query || '')
         const books = store.resources.books || []
         const fav = String(store.settings.favorite_book || '')
         selectedBook.value = books.includes(asked.book) ? asked.book : books.includes(fav) ? fav : books[0] || ''
-        if (!filteredBookTitles.value.length) filteredBookTitles.value = books
-        await loadBookChapters(asked.chapter)
+        applyBookTitles()
+        if (selectedBook.value) await loadBookChapters(asked.chapter)
+        else htmlContent.value = store.t('No books found.')
       }
       break
     case 'Indexes':

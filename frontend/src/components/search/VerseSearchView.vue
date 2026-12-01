@@ -10,10 +10,19 @@
         class="col bm-search-field"
         @keyup.enter="runSearch"
         @keyup.up="restoreLast"
+        @focus="queryFocused = true"
+        @blur="queryFocused = false; suggestOpen = false"
       >
         <template #append>
           <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
         </template>
+        <q-menu v-model="suggestOpen" no-focus no-refocus fit anchor="bottom left" self="top left">
+          <q-list dense style="min-width: 220px">
+            <q-item v-for="name in bookSuggestions" :key="name" clickable @mousedown.prevent @click="pickBook(name)">
+              <q-item-section>{{ name }}</q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
       </q-input>
       <q-select
         v-model="searchMode"
@@ -79,9 +88,7 @@
       </q-select>
       <q-checkbox v-model="caseSensitive" dense :label="store.t('Case-sensitive')" />
       </div>
-    </div>
-
-    <div v-if="hasHits" class="row items-center q-px-sm q-py-xs q-gutter-xs">
+      <div class="row items-center no-wrap q-gutter-xs q-px-xs q-pb-xs">
       <q-btn-toggle
         v-model="scope"
         dense
@@ -94,10 +101,6 @@
         ]"
         @update:model-value="onScopePick"
       />
-      <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ matchTotal }}</span>
-      <span v-if="showLimitNotice" class="text-caption text-warning">
-        {{ store.t('Showing first') }} {{ visible.length }} {{ store.t('of') }} {{ matchTotal }} {{ store.t('matches — click any book in Distribution Analysis to load that book') }}
-      </span>
       <q-select
         v-model="pickedBooks"
         :options="bookChoices"
@@ -112,8 +115,7 @@
         options-dense
         input-debounce="0"
         :label="store.t('Select Book')"
-        class="bm-one-line"
-        style="min-width: 120px; max-width: 220px"
+        class="col bm-one-line"
         @filter="filterBooks"
         @update:model-value="onBooksPicked"
       >
@@ -126,6 +128,14 @@
           </q-item>
         </template>
       </q-select>
+      </div>
+    </div>
+
+    <div v-if="hasHits" class="row items-center q-px-sm q-py-xs q-gutter-xs">
+      <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ matchTotal }}</span>
+      <span v-if="showLimitNotice" class="text-caption text-warning">
+        {{ store.t('Showing first') }} {{ visible.length }} {{ store.t('of') }} {{ matchTotal }} {{ store.t('matches — click any book in Distribution Analysis to load that book') }}
+      </span>
       <q-btn v-if="bookFilter" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
       <q-btn v-if="chartBars.length" flat dense round icon="image" :title="store.t('Export image')" @click="exportChart" />
       <q-toggle v-if="canDiff" v-model="diffMode" dense :label="store.t('Highlight Differences')" />
@@ -248,6 +258,7 @@ import { bookListLabel, bookMatches, labeledBibleOptions, optionCode, originalBi
 import { downloadBarChart } from '../../utils/chartImage'
 import { wordDiff } from '../../utils/wordDiff'
 import { foldApostrophes } from '../../utils/textFold'
+import { bookNameSuggestions } from '../../utils/bookSuggest'
 
 interface VerseHit {
   ref: string
@@ -263,6 +274,14 @@ const store = useAppStore()
 const $q = useQuasar()
 
 const query = ref(props.tab.query || '')
+const queryFocused = ref(false)
+const suggestOpen = ref(false)
+const bookSuggestions = computed(() => bookNameSuggestions(store.booksData.abbrev, store.settings.ui_language, query.value))
+watch(bookSuggestions, (rows) => { suggestOpen.value = queryFocused.value && rows.length > 0 })
+function pickBook(name: string) {
+  query.value = name
+  suggestOpen.value = false
+}
 const bibleOptions = computed(() => (store.resources.bibles || []).filter((b) => !originalBibleOrder.includes(b)))
 const filteredBibles = ref<{ label: string; value: string }[]>([])
 function filterBibles(val: string, update: (fn: () => void) => void) {

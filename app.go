@@ -236,14 +236,7 @@ func (a *App) GetResources() map[string]any {
 	for _, c := range comms {
 		commNames[c] = a.cfg.GetCommentaryName(c, custom)
 	}
-	booksMap := a.cfg.DiscoverBooks(custom)
-	bookNames := make([]string, 0, len(booksMap))
-	for k := range booksMap {
-		bookNames = append(bookNames, k)
-	}
-	sort.Slice(bookNames, func(i, j int) bool {
-		return strings.ToLower(bookNames[i]) < strings.ToLower(bookNames[j])
-	})
+	bookNames := a.cfg.ReferenceBookNames(custom)
 
 	audioList := make([]string, 0, len(a.cfg.Audio))
 	for k := range a.cfg.Audio {
@@ -1268,6 +1261,10 @@ func (a *App) GetOutlineChapters(kind string) []db.BookChapter {
 
 func (a *App) GetOutlineChapter(kind string, rowID int) string {
 	return db.FetchBookContent(a.outlineBookPath(kind), rowID, a.cfg.GetSettings().DarkMode)
+}
+
+func (a *App) ListReferenceBooks() []string {
+	return a.cfg.ReferenceBookNames(a.cfg.IsCustomAuthorized())
 }
 
 func (a *App) GetBookChapters(bookName string) []db.BookChapter {

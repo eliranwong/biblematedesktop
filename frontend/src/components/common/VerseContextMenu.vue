@@ -32,10 +32,6 @@
           <q-item-section avatar><q-icon name="library_books" /></q-item-section>
           <q-item-section>{{ store.t('Treasury') }}</q-item-section>
         </q-item>
-        <q-item clickable v-close-popup @click="openAiCommentary">
-          <q-item-section avatar><q-icon name="psychology" /></q-item-section>
-          <q-item-section>{{ store.t('AI Commentary') }}</q-item-section>
-        </q-item>
         <q-item clickable v-close-popup @click="openTool('Commentary')">
           <q-item-section avatar><q-icon name="comment" /></q-item-section>
           <q-item-section>{{ store.t('Commentary') }}</q-item-section>
@@ -117,16 +113,6 @@ function passageOpts(extra: Record<string, unknown> = {}) {
 
 function openTool(tool: string) {
   store.openInArea2(tool, passageOpts(), true)
-}
-
-function openAiCommentary() {
-  const lang = store.settings.ui_language
-  const ai = lang === 'tc' ? 'AICTC' : lang === 'sc' ? 'AICSC' : 'AIC'
-  if ((store.resources.commentaries || []).includes(ai)) {
-    store.settings.favorite_commentary = ai
-    store.saveSettings()
-  }
-  openTool('Commentary')
 }
 
 function reference() {

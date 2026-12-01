@@ -9,10 +9,19 @@
         :placeholder="store.t('Enter bible verse reference(s) here...')"
         @keyup.enter="isTreasury ? runTreasury() : runQuery()"
         @keyup.up="restoreLast"
+        @focus="queryFocused = true"
+        @blur="queryFocused = false; suggestOpen = false"
       >
         <template #append>
           <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
         </template>
+        <q-menu v-model="suggestOpen" no-focus no-refocus fit anchor="bottom left" self="top left">
+          <q-list dense style="min-width: 220px">
+            <q-item v-for="name in bookSuggestions" :key="name" clickable @mousedown.prevent @click="pickBook(name)">
+              <q-item-section>{{ name }}</q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
       </q-input>
       <q-btn color="primary" dense icon="search" :title="store.t('Search')" :loading="loading" @click="isTreasury ? runTreasury() : runQuery()" />
     </div>
@@ -139,6 +148,7 @@ import { TabItem, useAppStore } from '../../stores/appStore'
 import { downloadBarChart } from '../../utils/chartImage'
 import { verseComparisonBibles } from '../../utils/bibleOptions'
 import { containsFolded } from '../../utils/textFold'
+import { bookNameSuggestions } from '../../utils/bookSuggest'
 
 interface XrefVerse {
   ref: string
@@ -157,6 +167,14 @@ const isTreasury = computed(() => props.tab.title === 'Treasury')
 const tskeHtml = ref('')
 const verses = ref<XrefVerse[]>([])
 const query = ref('')
+const queryFocused = ref(false)
+const suggestOpen = ref(false)
+const bookSuggestions = computed(() => bookNameSuggestions(store.booksData.abbrev, store.settings.ui_language, query.value))
+watch(bookSuggestions, (rows) => { suggestOpen.value = queryFocused.value && rows.length > 0 })
+function pickBook(name: string) {
+  query.value = name
+  suggestOpen.value = false
+}
 const lastQuery = ref('')
 const filterText = ref('')
 const loading = ref(false)

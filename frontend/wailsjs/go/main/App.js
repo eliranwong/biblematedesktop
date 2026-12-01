@@ -390,6 +390,10 @@ export function ListPeople() {
   return window['go']['main']['App']['ListPeople']();
 }
 
+export function ListReferenceBooks() {
+  return window['go']['main']['App']['ListReferenceBooks']();
+}
+
 export function ListWorkspaceFiles() {
   return window['go']['main']['App']['ListWorkspaceFiles']();
 }

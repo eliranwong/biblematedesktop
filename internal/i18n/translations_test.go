@@ -153,6 +153,8 @@ func TestDrawerLabels(t *testing.T) {
 		"Put the places in the order of the journey.": {"請按旅程次序排列這些地點。", "请按旅程次序排列这些地点。"},
 		"The picture was saved without map tiles.": {"圖片已儲存，但沒有地圖圖磚。", "图片已保存，但没有地图图砖。"},
 		"Those places are already in the journey.": {"這些地點已在旅程中。", "这些地点已在旅程中。"},
+		"Rebuild Index":                         {"重建索引", "重建索引"},
+		"Index rebuilt":                         {"索引已重建", "索引已重建"},
 	}
 	for key, pair := range settings {
 		if got := Get("tc", key); got != pair[0] {

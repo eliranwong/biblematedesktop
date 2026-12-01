@@ -67,6 +67,7 @@ func (s *Store) rebuildLocked() {
 }
 
 func (s *Store) GetChapterNotesVerses(b, c int) []string {
+	s.RebuildIndex()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	prefix := fmt.Sprintf("%d_%d_", b, c)
@@ -80,6 +81,7 @@ func (s *Store) GetChapterNotesVerses(b, c int) []string {
 }
 
 func (s *Store) HasBookNote(b int) bool {
+	s.RebuildIndex()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.Index[fmt.Sprintf("%d_0_0", b)]
@@ -445,6 +447,7 @@ func noteSnippet(text string, idx, width int) string {
 }
 
 func (s *Store) ListAllNotes() []string {
+	s.RebuildIndex()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	out := make([]string, 0, len(s.Index))

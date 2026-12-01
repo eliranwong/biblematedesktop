@@ -1,19 +1,27 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs">
-      <q-input
-        v-model="query"
-        dense
-        outlined
-        class="col"
-        :placeholder="store.t('Search for location(s) or verse reference(s)')"
-        @keyup.enter="search(false)"
-        @keyup.up="restoreLast"
-      >
-        <template #append>
-          <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
-        </template>
-      </q-input>
+      <div class="relative-position col">
+        <q-input
+          v-model="query"
+          dense
+          outlined
+          :placeholder="store.t('Search for location(s) or verse reference(s)')"
+          @focus="showSuggestions"
+          @blur="hideSuggestions"
+          @keyup.enter="search(false)"
+          @keyup.up="restoreLast"
+        >
+          <template #append>
+            <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
+          </template>
+        </q-input>
+        <q-list v-if="suggestOpen && suggestions.length" class="bm-suggest absolute full-width" bordered separator>
+          <q-item v-for="item in suggestions" :key="item.kind + item.label" dense clickable @mousedown.prevent="pickSuggestion(item)">
+            <q-item-section>{{ item.label }}</q-item-section>
+          </q-item>
+        </q-list>
+      </div>
       <q-btn color="primary" dense icon="search" :loading="loading" :title="store.t('Add to the map')" @click="search(false)" />
       <q-btn flat dense no-caps icon="public" :label="store.t('All')" :title="store.t('Show every mapped place')" :disable="!catalog.length" @click="showAll" />
       <q-btn flat dense round icon="clear" :title="store.t('Clear markers')" :disable="!places.length" @click="clearPlaces" />
@@ -65,7 +73,10 @@
           <q-item-label caption>{{ p.id }} · {{ p.lat.toFixed(3) }}, {{ p.lng.toFixed(3) }}</q-item-label>
         </q-item-section>
         <q-item-section side>
-          <q-btn flat dense no-caps :label="store.t('Article')" @click.stop="openArticle(p)" />
+          <div class="row no-wrap items-center">
+            <q-btn flat dense no-caps :label="store.t('Article')" @click.stop="openArticle(p)" />
+            <q-btn flat dense round icon="close" :title="store.t('Remove')" @click.stop="removePlace(p)" />
+          </div>
         </q-item-section>
       </q-item>
     </q-virtual-scroll>
@@ -79,6 +90,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
+import { bookNameSuggestions } from '../../utils/bookSuggest'
 
 interface Place {
   id: string
@@ -92,12 +104,66 @@ const store = useAppStore()
 const $q = useQuasar()
 const query = ref(props.tab.query || '')
 const lastQuery = ref('')
+const catalog = ref<Place[]>([])
+const suggestOpen = ref(false)
+interface SuggestItem { kind: 'place' | 'book'; label: string }
+const suggestions = computed((): SuggestItem[] => {
+  const raw = query.value
+  const lastComma = raw.lastIndexOf(',')
+  const token = (lastComma >= 0 ? raw.slice(lastComma + 1) : raw).trim()
+  const q = token.toLowerCase()
+  if (q.length < 1 || q.includes(':') || q.includes('：') || /^bl\d/i.test(q)) return []
+  const out: SuggestItem[] = []
+  if (q.length >= 2) {
+    const starts: Place[] = []
+    const contains: Place[] = []
+    for (const place of catalog.value) {
+      const name = place.name.toLowerCase()
+      if (name === q) continue
+      if (name.startsWith(q)) starts.push(place)
+      else if (name.includes(q) || place.id.toLowerCase().includes(q)) contains.push(place)
+    }
+    for (const place of [...starts, ...contains]) {
+      out.push({ kind: 'place', label: place.name })
+      if (out.length >= 8) return out
+    }
+  }
+  for (const name of bookNameSuggestions(store.booksData.abbrev, store.settings.ui_language, token, 8)) {
+    if (out.some((item) => item.label.toLowerCase() === name.toLowerCase())) continue
+    out.push({ kind: 'book', label: name })
+    if (out.length >= 8) break
+  }
+  return out
+})
+let hideTimer = 0
+function hideSuggestions() {
+  window.clearTimeout(hideTimer)
+  hideTimer = window.setTimeout(() => { suggestOpen.value = false }, 160)
+}
+function showSuggestions() {
+  window.clearTimeout(hideTimer)
+  suggestOpen.value = true
+}
+function applyToken(name: string) {
+  const raw = query.value
+  const lastComma = raw.lastIndexOf(',')
+  query.value = lastComma >= 0 ? `${raw.slice(0, lastComma + 1)} ${name}` : name
+}
+async function pickSuggestion(item: SuggestItem) {
+  window.clearTimeout(hideTimer)
+  suggestOpen.value = false
+  if (item.kind === 'place') {
+    applyToken(item.label)
+    await search(false)
+    return
+  }
+  applyToken(`${item.label} `)
+}
 const places = ref<Place[]>([])
 const loading = ref(false)
 const exporting = ref(false)
 const fromId = ref('')
 const toId = ref('')
-const catalog = ref<Place[]>([])
 const fromOptions = ref<{ label: string; value: string }[]>([])
 const toOptions = ref<{ label: string; value: string }[]>([])
 const unit = ref<'km' | 'mi'>('km')
@@ -220,6 +286,13 @@ function clearPlaces() {
   places.value = []
   fromId.value = ''
   toId.value = ''
+  draw()
+}
+
+function removePlace(p: Place) {
+  places.value = places.value.filter((row) => row.id !== p.id)
+  if (fromId.value === p.id) fromId.value = ''
+  if (toId.value === p.id) toId.value = ''
   draw()
 }
 
@@ -383,8 +456,13 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  window.clearTimeout(hideTimer)
   map?.remove()
   map = null
+})
+
+watch(query, () => {
+  if (suggestOpen.value) showSuggestions()
 })
 
 watch(() => props.tab.query, (q) => {
@@ -406,6 +484,13 @@ watch([fromId, toId], () => {
 .bm-leaflet {
   min-height: 240px;
   z-index: 0;
+}
+.bm-suggest {
+  z-index: 1100;
+  top: 40px;
+  background: #fff;
+  max-height: 240px;
+  overflow: auto;
 }
 :global(.bm-map-pin span) {
   display: block;

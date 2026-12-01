@@ -38,6 +38,9 @@
             <q-item clickable v-close-popup @click="importArchive">
               <q-item-section>{{ store.t('Import notes archive') }}</q-item-section>
             </q-item>
+            <q-item clickable v-close-popup @click="rebuildIndex">
+              <q-item-section>{{ store.t('Rebuild Index') }}</q-item-section>
+            </q-item>
             <q-item v-if="isNotepad" clickable v-close-popup @click="clearNotepad">
               <q-item-section>{{ store.t('Clear notepad') }}</q-item-section>
             </q-item>
@@ -318,6 +321,12 @@ async function exportAll() {
   } catch (err) {
     $q.notify({ message: err instanceof Error ? err.message : store.t('No notes to export'), type: 'warning' })
   }
+}
+
+async function rebuildIndex() {
+  await loadIndex()
+  store.noteRevision++
+  $q.notify({ message: store.t('Index rebuilt'), type: 'positive', timeout: 1200 })
 }
 
 async function importArchive() {

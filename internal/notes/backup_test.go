@@ -56,6 +56,39 @@ func TestApocryphaNoteID(t *testing.T) {
 	}
 }
 
+func TestListSeesANoteWrittenBesideTheApp(t *testing.T) {
+	dir := t.TempDir()
+	src := NewStore(dir)
+	path := filepath.Join(dir, "43_3_16.md")
+	if err := os.WriteFile(path, []byte("loved"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if !hasString(src.ListAllNotes(), "43_3_16") {
+		t.Fatal("list missed a note written beside the app")
+	}
+	if !hasString(src.GetChapterNotesVerses(43, 3), "16") {
+		t.Fatal("chapter marks missed the note")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if hasString(src.ListAllNotes(), "43_3_16") {
+		t.Fatal("removed note is still listed")
+	}
+	if hasString(src.GetChapterNotesVerses(43, 3), "16") {
+		t.Fatal("removed note is still marked")
+	}
+}
+
+func hasString(list []string, want string) bool {
+	for _, item := range list {
+		if item == want {
+			return true
+		}
+	}
+	return false
+}
+
 func TestSearchNoteText(t *testing.T) {
 	dir := t.TempDir()
 	src := NewStore(dir)

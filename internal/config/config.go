@@ -801,6 +801,19 @@ func (m *Manager) DiscoverBooks(custom bool) map[string]string {
 	return books
 }
 
+// ReferenceBookNames lists the reference books on disk, in alphabetical order.
+func (m *Manager) ReferenceBookNames(custom bool) []string {
+	booksMap := m.DiscoverBooks(custom)
+	bookNames := make([]string, 0, len(booksMap))
+	for k := range booksMap {
+		bookNames = append(bookNames, k)
+	}
+	sort.Slice(bookNames, func(i, j int) bool {
+		return strings.ToLower(bookNames[i]) < strings.ToLower(bookNames[j])
+	})
+	return bookNames
+}
+
 func (m *Manager) ResolveDB(filename string, custom bool) string {
 	if custom {
 		p := filepath.Join(m.CustomDir, filename)

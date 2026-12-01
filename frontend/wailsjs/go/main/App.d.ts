@@ -207,6 +207,8 @@ export function ListMapPlaces():Promise<Array<main.MapPlace>>;
 
 export function ListPeople():Promise<Array<db.FamilyPerson>>;
 
+export function ListReferenceBooks():Promise<Array<string>>;
+
 export function ListWorkspaceFiles():Promise<Array<main.WorkspaceNode>>;
 
 export function NotesSyncStatus():Promise<notes.SyncStatus>;

@@ -24,10 +24,19 @@
         :placeholder="store.t('Enter bible verse reference(s) here...')"
         @keyup.enter="load"
         @keyup.up="restoreLast"
+        @focus="passageFocused = true"
+        @blur="passageFocused = false; suggestOpen = false"
       >
         <template #append>
           <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
         </template>
+        <q-menu v-model="suggestOpen" no-focus no-refocus fit anchor="bottom left" self="top left">
+          <q-list dense style="min-width: 220px">
+            <q-item v-for="name in bookSuggestions" :key="name" clickable @mousedown.prevent @click="pickBook(name)">
+              <q-item-section>{{ name }}</q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
       </q-input>
       <q-btn color="primary" dense icon="search" :title="store.t('Search')" @click="load" />
       <q-btn flat dense round icon="download" size="sm" :title="store.t('Export Commentary')">
@@ -73,6 +82,7 @@ import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
+import { bookNameSuggestions } from '../../utils/bookSuggest'
 
 const commentaryTitles: Record<string, string> = {
   AIC: 'AI Commentary (English)',
@@ -116,6 +126,14 @@ const $q = useQuasar()
 const selectedComm = ref(defaultModule())
 const filteredComm = ref<{ label: string; value: string }[]>([])
 const passage = ref('')
+const passageFocused = ref(false)
+const suggestOpen = ref(false)
+const bookSuggestions = computed(() => bookNameSuggestions(store.booksData.abbrev, store.settings.ui_language, passage.value))
+watch(bookSuggestions, (rows) => { suggestOpen.value = passageFocused.value && rows.length > 0 })
+function pickBook(name: string) {
+  passage.value = name
+  suggestOpen.value = false
+}
 const lastPassage = ref('')
 const html = ref('')
 const aiModules = new Set(['AIC', 'AICTC', 'AICSC'])

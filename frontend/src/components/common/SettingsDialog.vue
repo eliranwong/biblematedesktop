@@ -1,5 +1,5 @@
 <template>
-  <q-dialog v-model="store.settingsDialogOpen" @hide="onHide">
+  <q-dialog v-model="store.settingsDialogOpen" class="bm-settings-dialog" @hide="onHide">
     <q-card class="bm-settings-card">
       <q-card-section class="row items-center bm-settings-head">
         <div class="text-h6">{{ store.t('Settings') }}</div>
@@ -10,6 +10,9 @@
       <q-separator />
 
       <q-card-section class="bm-settings-body">
+        <div class="bm-settings-columns">
+        <div class="bm-settings-col">
+        <div class="text-subtitle2">{{ store.t('Appearance') }}</div>
         <div class="bm-grid">
           <div class="bm-span-6">
             <q-select
@@ -105,6 +108,43 @@
         </div>
 
         <q-separator />
+        <div class="text-subtitle2">{{ store.t('Semantic Searches') }}</div>
+        <div class="text-caption text-grey-7">{{ store.t('How many closest articles or verses to keep when a search ranks by meaning.') }}</div>
+        <div class="bm-grid">
+          <div class="bm-span-6">
+            <div class="text-caption">{{ store.t('Similar articles') }}: {{ store.settings.top_similar_entries || 5 }}</div>
+            <q-slider
+              :model-value="store.settings.top_similar_entries || 5"
+              :min="3"
+              :max="30"
+              :step="1"
+              label
+              color="primary"
+              @update:model-value="store.settings.top_similar_entries = $event"
+            />
+          </div>
+          <div class="bm-span-6">
+            <div class="text-caption">{{ store.t('Similar verses') }}: {{ store.settings.top_similar_verses || 20 }}</div>
+            <q-slider
+              :model-value="store.settings.top_similar_verses || 20"
+              :min="5"
+              :max="100"
+              :step="1"
+              label
+              color="primary"
+              @update:model-value="store.settings.top_similar_verses = $event"
+            />
+          </div>
+        </div>
+
+        <q-separator />
+        <div class="text-subtitle2">{{ store.t('BibleMate Agents') }}</div>
+        <div class="text-caption text-grey-7">
+          {{ store.t('Agents run through the signed-in Antigravity, Claude Code, Grok Build, or Codex CLI. Choose the CLI, a persona, and a skill in the Agents panel. No API key is used.') }}
+        </div>
+
+        </div>
+        <div class="bm-settings-col">
         <div class="text-subtitle2">{{ store.t('Bible & Study Resources') }}</div>
         <div class="bm-grid">
           <div class="bm-span-6">
@@ -113,7 +153,7 @@
           <div class="bm-span-6">
             <q-select v-model="store.settings.secondary_bible" :options="store.resources.bibles" outlined dense :label="store.t('Secondary Bible')" />
           </div>
-          <div class="bm-span-12">
+          <div class="bm-span-6">
             <div class="text-caption q-mb-xs">{{ store.t('Verse Comparison') }}</div>
             <q-option-group
               v-model="store.settings.verse_comparison_mode"
@@ -136,7 +176,7 @@
               @update:model-value="store.settings.verse_comparison_bibles = $event"
             />
           </div>
-          <div class="bm-span-12">
+          <div class="bm-span-6">
             <div class="text-caption q-mb-xs">{{ store.t('Chapter Comparison') }}</div>
             <q-option-group
               v-model="store.settings.chapter_comparison_mode"
@@ -200,41 +240,6 @@
             <q-select v-model="store.settings.odb_nt_trans" :options="translationBibles" outlined dense :label="store.t('ODB NT Translation')" />
           </div>
         </div>
-
-        <q-separator />
-        <div class="text-subtitle2">{{ store.t('Semantic Searches') }}</div>
-        <div class="text-caption text-grey-7">{{ store.t('How many closest articles or verses to keep when a search ranks by meaning.') }}</div>
-        <div>
-          <div class="text-caption">{{ store.t('Similar articles') }}: {{ store.settings.top_similar_entries || 5 }}</div>
-          <q-slider
-            :model-value="store.settings.top_similar_entries || 5"
-            :min="3"
-            :max="30"
-            :step="1"
-            label
-            color="primary"
-            @update:model-value="store.settings.top_similar_entries = $event"
-          />
-        </div>
-        <div>
-          <div class="text-caption">{{ store.t('Similar verses') }}: {{ store.settings.top_similar_verses || 20 }}</div>
-          <q-slider
-            :model-value="store.settings.top_similar_verses || 20"
-            :min="5"
-            :max="100"
-            :step="1"
-            label
-            color="primary"
-            @update:model-value="store.settings.top_similar_verses = $event"
-          />
-        </div>
-
-        <q-separator />
-        <div class="text-subtitle2">{{ store.t('BibleMate Agents') }}</div>
-        <div class="text-caption text-grey-7">
-          {{ store.t('Agents run through the signed-in Antigravity, Claude Code, Grok Build, or Codex CLI. Choose the CLI, a persona, and a skill in the Agents panel. No API key is used.') }}
-        </div>
-
         <q-separator />
         <div class="text-subtitle2">{{ store.t('Data & Local HTTP API') }}</div>
         <q-toggle v-model="store.settings.check_library_on_launch" :label="store.t('Check for library updates at launch')" />
@@ -248,6 +253,8 @@
         <div class="bm-inline">
           <q-toggle v-model="store.settings.enable_local_http_api" :label="store.t('Enable Local HTTP API (restart required)')" />
           <q-input v-model.number="store.settings.http_port" type="number" outlined dense :label="store.t('Port')" style="width: 110px" />
+        </div>
+        </div>
         </div>
       </q-card-section>
 
@@ -438,11 +445,24 @@ async function saveAndClose() {
 
 <style scoped>
 .bm-settings-card {
-  width: min(680px, calc(100vw - 48px));
-  max-height: calc(100vh - 48px);
+  width: min(1180px, calc(100vw - 40px));
+  max-width: min(1180px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+.bm-settings-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 8px 40px;
+  align-items: start;
+}
+.bm-settings-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
 .bm-settings-head,
 .bm-settings-actions,
@@ -492,8 +512,15 @@ async function saveAndClose() {
   border-radius: 50%;
   border: 1px solid rgba(128, 128, 128, 0.5);
 }
-@media (max-width: 640px) {
+@media (max-width: 860px) {
+  .bm-settings-columns { grid-template-columns: 1fr; }
   .bm-span-6,
   .bm-span-4 { grid-column: span 12; }
+}
+</style>
+
+<style>
+.q-dialog.bm-settings-dialog .q-dialog__inner--minimized > .bm-settings-card {
+  max-width: min(1180px, calc(100vw - 40px));
 }
 </style>
