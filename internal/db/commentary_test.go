@@ -1356,8 +1356,8 @@ func TestCommentaryAbbreviationsReadAsWords(t *testing.T) {
 		t.Fatal("Calvin Genesis 47 still shows a doubled bracket")
 	}
 	title := `<i>Psalms in Hebrew, with a Critical, Exegetical, and Philological Commentary.<i>)`
-	italic := prepareVerseCommentary("", `<i>yatsar,<i>) which signifies `+title+` <i>Acts. 1 <i>Tim.</i>`, "eng", 1, 1)
-	if strings.Contains(italic, "<i>yatsar,<i>") || strings.Contains(italic, "Commentary.<i>") || !strings.Contains(italic, "<i>yatsar,</i>)") || !strings.Contains(italic, "Commentary.</i>)") || !strings.Contains(italic, "<i>Acts. 1 <i>Tim.</i>") {
+	italic := prepareVerseCommentary("", `<i>yatsar,<i>) which signifies `+title+` <i>Acts. 1 <i>Tim.</i> continues`, "eng", 1, 1)
+	if strings.Contains(italic, "<i>yatsar,<i>") || strings.Contains(italic, "Commentary.<i>") || !strings.Contains(italic, "<i>yatsar,</i>)") || !strings.Contains(italic, "Commentary.</i>)") || !strings.Contains(italic, "<i>Acts. 1 </i><i>Tim.</i> continues") {
 		t.Fatalf("italic = %s", italic)
 	}
 	liveItalic := FetchCommentary(calvin, 19, 105, 0, "eng")
