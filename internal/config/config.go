@@ -239,8 +239,8 @@ func DefaultUserSettings() UserSettings {
 		SearchMode:              1,
 		TopSimilarEntries:       5,
 		TopSimilarVerses:        20,
-		DefaultNumberOfTabs1:    3,
-		DefaultNumberOfTabs2:    3,
+		DefaultNumberOfTabs1:    1,
+		DefaultNumberOfTabs2:    1,
 		LayoutSwapButton:        true,
 		BibleSelectButton:       true,
 		ShowTabs:                true,
@@ -449,8 +449,8 @@ func (m *Manager) GoogleRedirectFromFile() string {
 	return strings.TrimSpace(disk.GoogleRedirectURI)
 }
 
-// keepGoogleCreds leaves a client id or secret in place when a save does not send one.
-// The notes screen reads these two fields, and a layout save must not erase them.
+// keepGoogleCreds keeps a credential that this process never loaded.
+// Clearing a value that is already in memory is saved as empty.
 func keepGoogleCreds(path string, current, next UserSettings) UserSettings {
 	diskID, diskSecret, diskRedirect := "", "", ""
 	if raw, err := os.ReadFile(path); err == nil {
@@ -461,26 +461,14 @@ func keepGoogleCreds(path string, current, next UserSettings) UserSettings {
 			diskRedirect = strings.TrimSpace(disk.GoogleRedirectURI)
 		}
 	}
-	if strings.TrimSpace(next.GoogleClientID) == "" {
-		if strings.TrimSpace(current.GoogleClientID) != "" {
-			next.GoogleClientID = current.GoogleClientID
-		} else {
-			next.GoogleClientID = diskID
-		}
+	if strings.TrimSpace(next.GoogleClientID) == "" && strings.TrimSpace(current.GoogleClientID) == "" {
+		next.GoogleClientID = diskID
 	}
-	if strings.TrimSpace(next.GoogleClientSecret) == "" {
-		if strings.TrimSpace(current.GoogleClientSecret) != "" {
-			next.GoogleClientSecret = current.GoogleClientSecret
-		} else {
-			next.GoogleClientSecret = diskSecret
-		}
+	if strings.TrimSpace(next.GoogleClientSecret) == "" && strings.TrimSpace(current.GoogleClientSecret) == "" {
+		next.GoogleClientSecret = diskSecret
 	}
-	if strings.TrimSpace(next.GoogleRedirectURI) == "" {
-		if strings.TrimSpace(current.GoogleRedirectURI) != "" {
-			next.GoogleRedirectURI = current.GoogleRedirectURI
-		} else {
-			next.GoogleRedirectURI = diskRedirect
-		}
+	if strings.TrimSpace(next.GoogleRedirectURI) == "" && strings.TrimSpace(current.GoogleRedirectURI) == "" {
+		next.GoogleRedirectURI = diskRedirect
 	}
 	return next
 }

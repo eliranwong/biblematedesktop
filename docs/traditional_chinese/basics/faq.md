@@ -33,7 +33,7 @@ BibleMate AI Desktop 只會啟用系統上已安裝且可執行的 CLI（搜尋 
 所有單節、整章、書卷筆記與全局筆記本皆以純 Markdown 檔案儲存在 `~/biblemate/notes/`。
 
 ### 若 Google Drive 同步發生衝突會怎麼辦？
-BibleMate AI Desktop 絕不會靜默覆蓋衝突的編輯。若本地與雲端在同步前均有修改，系統會在 `~/biblemate/notes/conflicts/` 建立衝突備份檔，讓您安全地檢視並合併內容。
+BibleMate AI Desktop 絕不會靜默覆蓋衝突的編輯。若本地與雲端在同步前均有修改，系統會在 `~/biblemate/notes/conflicts/` 建立衝突備份檔，讓您安全地檢視並合併內容。關於如何建立 Google 用戶端 ID 與用戶端密鑰的逐步指南，詳見[筆記、筆記本與 Google Drive 同步](../tools/tool_notes_notepad.md#google-drive-雙向同步)。
 
 ---
 

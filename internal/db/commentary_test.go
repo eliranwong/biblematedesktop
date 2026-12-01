@@ -649,6 +649,27 @@ func TestCommentarySectionsForVerse(t *testing.T) {
 	}
 }
 
+func TestCommentaryKeepsTheFootnoteTheVerseCites(t *testing.T) {
+	raw := `<vid id="v43.3.1"></vid> Pharisees <a href="#fn54" name="ft54"><sup>54</sup></a><hr><p><a href="#ft54" name="fn54"><sup>54</sup></a> etymology of the term</p><hr><vid id="v43.3.2"></vid> by night`
+	got := commentarySectionsForVerse(raw, 43, 3, 1)
+	if !strings.Contains(got, "Pharisees") || !strings.Contains(got, "etymology of the term") || strings.Contains(got, "by night") {
+		t.Fatalf("footnote section = %s", got)
+	}
+	other := commentarySectionsForVerse(raw, 43, 3, 2)
+	if strings.Contains(other, "etymology") || !strings.Contains(other, "by night") {
+		t.Fatalf("verse 2 took verse 1's note: %s", other)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cCalvin.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 43, 3, 1, "eng")
+	if !strings.Contains(live, "etymology of the term") || !strings.Contains(live, `href="#fn54"`) {
+		t.Fatal("Calvin John 3:1 dropped footnote 54")
+	}
+}
+
 func TestCommentarySectionsForVersesKeepsSharedNoteOnce(t *testing.T) {
 	raw := `<vid id="v10.1.1"></vid> intro<hr><vid id="v10.1.2"></vid><vid id="v10.1.3"></vid> the note<hr><vid id="v10.1.4"></vid> later`
 	got := commentarySectionsForVerses(raw, 10, 1, []int{2, 3})
@@ -1099,5 +1120,121 @@ func TestBibleAttributeOpensThePrintedBook(t *testing.T) {
 	live := FetchCommentary(path, 12, 13, 0, "eng")
 	if strings.Contains(live, "<a bible=") || !strings.Contains(live, `emitEvent('bcv', [87,48,13])`) || !strings.Contains(live, ">Sir 48:13-14</ref>") {
 		t.Fatal("Bible Illustrator 2 Kings 13 left Sirach 48 unlinked")
+	}
+}
+
+func TestSapientiaCitationOpensWisdom(t *testing.T) {
+	got := prepareVerseCommentary("", `rare in the Lxx (Sap. 11:21, 19:18) but common in Paul`, "eng", 45, 1)
+	if !strings.Contains(got, `bcv(89,11,21)`) || !strings.Contains(got, `bcv', [89,19,18]`) || !strings.Contains(got, ">Sap. 11:21</ref>") || !strings.Contains(got, ">19:18</ref>") {
+		t.Fatalf("sapientia = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cICCNT.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 41, 13, 0, "eng")
+	if !strings.Contains(live, `bcv(89,1,5)`) || !strings.Contains(live, ">Sap. 1:5</ref>") {
+		t.Fatal("ICC Mark 13 left Sap. 1:5 unlinked")
+	}
+}
+
+func TestColonHyphenCitationOpensThePassage(t *testing.T) {
+	law := prepareVerseCommentary("", `contained in <ref>Exo 20:-23</ref>., as is evident from <ref onclick="bcv(2,24,5)">Exo 24:5</ref>`, "eng", 58, 9)
+	if !strings.Contains(law, `emitEvent('bcv', [2,20,1])`) || !strings.Contains(law, ">Exo 20:-23</ref>") || !strings.Contains(law, `emitEvent('bcv', [2,24,5])`) {
+		t.Fatalf("exodus = %s", law)
+	}
+	temple := prepareVerseCommentary("", `whose vision bore a great resemblance to this, <ref>Eze 40:-43</ref>.`, "eng", 66, 11)
+	if !strings.Contains(temple, `emitEvent('bcv', [26,40,1])`) || !strings.Contains(temple, ">Eze 40:-43</ref>") {
+		t.Fatalf("ezekiel = %s", temple)
+	}
+	service := prepareVerseCommentary("", `<ref onclick="bcv(45,9,4)">Rom 9:4</ref>; <a href='44.26:-7'>Act 26:-7</a>; <ref onclick="bcv(45,12,1)">Rom 12:1</ref>`, "eng", 50, 3)
+	if !strings.Contains(service, `emitEvent('bcv', [44,26,7])`) || !strings.Contains(service, ">Act 26:-7</ref>") || strings.Contains(service, "href=") {
+		t.Fatalf("acts 26 = %s", service)
+	}
+	journeys := prepareVerseCommentary("", `From <a href='44.16:-28'>Act 16:-28</a>, we learn that he accompanied St. Paul`, "eng", 55, 4)
+	if !strings.Contains(journeys, `emitEvent('bcv', [44,16,1])`) || !strings.Contains(journeys, ">Act 16:-28</ref>") || strings.Contains(journeys, "href=") {
+		t.Fatalf("acts 16 = %s", journeys)
+	}
+	promises := prepareVerseCommentary("", `the promises in <a href='43.14:-16'>Joh 14:-16</a>.`, "eng", 44, 1)
+	if !strings.Contains(promises, `emitEvent('bcv', [43,14,1])`) || strings.Contains(promises, "href=") {
+		t.Fatalf("john = %s", promises)
+	}
+	discourse := prepareVerseCommentary("", `as indicated by our Lord? (<a href='40.24:-25'>Mat 24:-25</a>.)`, "eng", 44, 7)
+	if !strings.Contains(discourse, `emitEvent('bcv', [40,24,1])`) || strings.Contains(discourse, "href=") {
+		t.Fatalf("matthew = %s", discourse)
+	}
+	hallel := prepareVerseCommentary("", `concluded by singing <a href='19.115:-18'>Psa 115:-18</a>.`, "eng", 42, 2)
+	if !strings.Contains(hallel, `emitEvent('bcv', [19,115,18])`) || strings.Contains(hallel, "href=") {
+		t.Fatalf("psalm = %s", hallel)
+	}
+	mortal := prepareVerseCommentary("", `The son of </b>Man 1:-1 :e., mortal man. Dost thou see as feebly as ?Man 1:-1 :e., with the same eye.`, "eng", 18, 10)
+	if strings.Contains(mortal, "Man 1:-1") || !strings.Contains(mortal, "son of </b>man, i.e., mortal man") || !strings.Contains(mortal, "as man, i.e., with") {
+		t.Fatalf("man = %s", mortal)
+	}
+	greek := prepareVerseCommentary("", `Cf. <ref onclick="bcv(45,2,1)">Rom 2:1</ref>; <a classb>' href='520 2:3'>Rom 2:3</a>; reading a href='690 5'>1Jh 5</a> and in <i>a href='690 1'>1Jh 1</a>`, "eng", 45, 9)
+	if strings.Contains(greek, "href=") || strings.Contains(greek, "classb") || !strings.Contains(greek, `emitEvent('bcv', [45,2,3])`) || !strings.Contains(greek, ">Rom 2:3</ref>") || !strings.Contains(greek, `emitEvent('bcv', [62,5,1])`) || !strings.Contains(greek, ">1Jh 5</ref>") || !strings.Contains(greek, `emitEvent('bcv', [62,1,1])`) || !strings.Contains(greek, "<i>") {
+		t.Fatalf("cambridge = %s", greek)
+	}
+	home, _ := os.UserHomeDir()
+	benson := home + "/biblemate/data/commentaries/cBenson.commentary"
+	if _, err := os.Stat(benson); err != nil {
+		return
+	}
+	liveLaw := FetchCommentary(benson, 58, 9, 0, "eng")
+	if !strings.Contains(liveLaw, `emitEvent('bcv', [2,20,1])`) || !strings.Contains(liveLaw, ">Exo 20:-23</ref>") {
+		t.Fatal("Benson Hebrews 9 left Exodus 20-23 unlinked")
+	}
+	bi := home + "/biblemate/data/commentaries/cBI.commentary"
+	liveActs := FetchCommentary(bi, 55, 4, 0, "eng")
+	if !strings.Contains(liveActs, `emitEvent('bcv', [44,16,1])`) || strings.Contains(liveActs, "44.16:-28") {
+		t.Fatal("Bible Illustrator left Acts 16-28 unlinked")
+	}
+	jfb := home + "/biblemate/data/commentaries/cJFB.commentary"
+	liveMan := FetchCommentary(jfb, 18, 10, 0, "eng")
+	if strings.Contains(liveMan, "Man 1:-1") || !strings.Contains(liveMan, "man, i.e.") {
+		t.Fatal("JFB Job 10 still shows Man 1:-1")
+	}
+	greekPath := home + "/biblemate/data/commentaries/cCGrk.commentary"
+	liveJohn := FetchCommentary(greekPath, 62, 1, 0, "eng")
+	if strings.Contains(liveJohn, "a href='690") || !strings.Contains(liveJohn, `emitEvent('bcv', [62,5,1])`) || !strings.Contains(liveJohn, ">1Jh 5</ref>") {
+		t.Fatal("Cambridge Greek left 1 John 5 unlinked")
+	}
+}
+
+func TestCommentaryAbbreviationsReadAsWords(t *testing.T) {
+	gloss := prepareVerseCommentary("", `<b>thy bloods</b> - i:e., blood-guiltiness. <b>He read</b> - i:e caused to be read. <b>Uzza</b> - i:e, Gera.`, "eng", 10, 1)
+	if strings.Contains(gloss, "i:e") || !strings.Contains(gloss, "i.e., blood-guiltiness") || !strings.Contains(gloss, "i.e. caused") || !strings.Contains(gloss, "i.e., Gera") {
+		t.Fatalf("gloss = %s", gloss)
+	}
+	son := prepareVerseCommentary("", `serve in the presence of his ?Song of Solomon 7 as I have served in thy father's presence`, "eng", 10, 16)
+	if strings.Contains(son, "Song of Solomon") || !strings.Contains(son, "his son? as I have served") {
+		t.Fatalf("son = %s", son)
+	}
+	he := prepareVerseCommentary("", `And where is ?Hebrews 4 why is it that ye have left the man`, "eng", 2, 2)
+	if strings.Contains(he, "Hebrews") || !strings.Contains(he, "where is he? why") {
+		t.Fatalf("he = %s", he)
+	}
+	judas := prepareVerseCommentary("", `Why did Peter recover from his fall, and not ?Judges 1. Because their sins differed`, "eng", 40, 26)
+	if strings.Contains(judas, "Judges") || !strings.Contains(judas, "not Judas? 1. Because") {
+		t.Fatalf("judas = %s", judas)
+	}
+	am := prepareVerseCommentary("", `But who say ye that I ?Amos 1. A question of conscience`, "eng", 42, 9)
+	if strings.Contains(am, "Amos") || !strings.Contains(am, "that I am? 1. A question") {
+		t.Fatalf("am = %s", am)
+	}
+	home, _ := os.UserHomeDir()
+	jfb := home + "/biblemate/data/commentaries/cJFB.commentary"
+	if _, err := os.Stat(jfb); err != nil {
+		return
+	}
+	live := FetchCommentary(jfb, 10, 1, 0, "eng")
+	if strings.Contains(live, "i:e") || !strings.Contains(live, "i.e., blood-guiltiness") {
+		t.Fatal("JFB 2 Samuel 1 still shows i:e")
+	}
+	lange := home + "/biblemate/data/commentaries/cLange.commentary"
+	liveSon := FetchCommentary(lange, 10, 16, 0, "eng")
+	if strings.Contains(liveSon, "?Song of Solomon 7") || !strings.Contains(liveSon, "his son? as I have served") {
+		t.Fatal("Lange 2 Samuel 16 still hides the word son")
 	}
 }

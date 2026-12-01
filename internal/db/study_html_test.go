@@ -469,6 +469,22 @@ func TestQuotedDictionaryLinkOpensTheEntry(t *testing.T) {
 	if !strings.Contains(paradise, "Luke 23:1-56") || strings.Contains(paradise, ">1-56</ref>") {
 		t.Fatalf("paradise: %.300s", paradise)
 	}
+	abyss := PrepareStudyHTML(`(See <a href="searchFAU.html?Abyss on the "bottomless pit": rev 9:1-2" target="_blank">ABYSS on the "bottomless pit": <ref onclick="cr(730,9,1)">Rev 9:1-2</ref></a>)`)
+	if strings.Contains(abyss, "searchFAU") || !strings.Contains(abyss, `emitEvent('searchEntry', ['FAU', 'ABYSS'])`) || !strings.Contains(abyss, `emitEvent('cr', [730,9,1])`) || !strings.Contains(abyss, "bottomless pit") {
+		t.Fatalf("abyss = %s", abyss)
+	}
+	first := PrepareStudyHTML(`(See <a href="searchFAU.html?The "first" in act 3:26" target="_blank">the "first" in <ref onclick="cr(510,3,26)">Acts 3:26</ref></a>, implying others)`)
+	if strings.Contains(first, "searchFAU") || strings.Contains(first, "searchEntry") || !strings.Contains(first, `emitEvent('cr', [510,3,26])`) || !strings.Contains(first, `the "first"`) {
+		t.Fatalf("first = %s", first)
+	}
+	liveAbyss := FetchDataEntry(path, "Dictionary", "FAU2961")
+	if strings.Contains(liveAbyss, "searchFAU.html") || !strings.Contains(liveAbyss, `emitEvent('searchEntry', ['FAU', 'ABYSS'])`) || !strings.Contains(liveAbyss, "Rev 9:1-2") {
+		t.Fatalf("live abyss: %.400s", liveAbyss)
+	}
+	livePeter := FetchDataEntry(path, "Dictionary", "FAU2903")
+	if strings.Contains(livePeter, "searchFAU.html") || !strings.Contains(livePeter, "Acts 3:26") || !strings.Contains(livePeter, `the "first"`) {
+		t.Fatalf("live peter: %.400s", livePeter)
+	}
 }
 
 func TestFaussetKorahLink(t *testing.T) {

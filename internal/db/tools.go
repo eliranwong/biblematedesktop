@@ -119,29 +119,93 @@ func commentarySectionsForVerses(scripture string, b, c int, verses []int) strin
 		return scripture
 	}
 	scripture = commentaryVidHRRe.ReplaceAllString(scripture, "<hr>$1")
-	var kept []string
+	type commentaryPiece struct {
+		text string
+		keep bool
+	}
+	var pieces []commentaryPiece
 	seen := map[string]struct{}{}
 	for _, part := range commentaryHRRe.Split(scripture, -1) {
 		if strings.TrimSpace(part) == "" {
-			continue
-		}
-		matched := false
-		for needle := range needles {
-			if strings.Contains(part, needle) {
-				matched = true
-				break
-			}
-		}
-		if !matched {
 			continue
 		}
 		if _, ok := seen[part]; ok {
 			continue
 		}
 		seen[part] = struct{}{}
-		kept = append(kept, part)
+		keep := false
+		for needle := range needles {
+			if strings.Contains(part, needle) {
+				keep = true
+				break
+			}
+		}
+		pieces = append(pieces, commentaryPiece{text: part, keep: keep})
+	}
+	// Calvin, Lange, and the Expositor’s Greek Testament put the footnote after
+	// the next divider. The verse section only holds the number. Keep the
+	// section that the number points at, and leave the other verses out.
+	targets := map[string]struct{}{}
+	for _, piece := range pieces {
+		if !piece.keep {
+			continue
+		}
+		for _, id := range commentaryHashTargets(piece.text) {
+			targets[id] = struct{}{}
+		}
+	}
+	if len(targets) > 0 {
+		for i := range pieces {
+			if pieces[i].keep {
+				continue
+			}
+			if commentaryHasAnchor(pieces[i].text, targets) {
+				pieces[i].keep = true
+			}
+		}
+	}
+	var kept []string
+	for _, piece := range pieces {
+		if piece.keep {
+			kept = append(kept, piece.text)
+		}
 	}
 	return strings.Join(kept, "<hr>")
+}
+
+var commentaryHashRe = regexp.MustCompile(`(?i)\bhref\s*=\s*["']#([^"'#\s][^"']{0,80})["']`)
+
+func commentaryHashTargets(part string) []string {
+	if !strings.Contains(part, `href="#`) && !strings.Contains(part, `href='#`) {
+		return nil
+	}
+	matches := commentaryHashRe.FindAllStringSubmatch(part, -1)
+	if len(matches) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(matches))
+	seen := map[string]struct{}{}
+	for _, match := range matches {
+		id := match[1]
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
+}
+
+func commentaryHasAnchor(part string, ids map[string]struct{}) bool {
+	if !strings.Contains(part, "name=") && !strings.Contains(part, "id=") && !strings.Contains(part, "NAME=") && !strings.Contains(part, "ID=") {
+		return false
+	}
+	for id := range ids {
+		if strings.Contains(part, `name="`+id+`"`) || strings.Contains(part, `name='`+id+`'`) || strings.Contains(part, `id="`+id+`"`) || strings.Contains(part, `id='`+id+`'`) {
+			return true
+		}
+	}
+	return false
 }
 
 // FetchCommentarySpan loads one chapter and keeps the notes for the given verses.
@@ -231,6 +295,11 @@ func prepareVerseCommentary(dbPath, content, lang string, b, c int) string {
 	base := strings.TrimSuffix(filepath.Base(dbPath), ".commentary")
 	base = strings.TrimPrefix(base, "c")
 	content = rewriteSelfDictLinks(content, siblingLexicon(dbPath, "TBESG"), siblingLexicon(dbPath, "BDB"))
+	content = repairManIe(content)
+	content = repairIeAbbreviation(content)
+	content = repairShortWordsStoredAsBooks(content)
+	content = repairBrokenCommentaryAnchors(content, lang)
+	content = linkColonHyphenCitations(content, lang)
 	content = linkBareCommentaryRefs(content, lang)
 	content = introMarkerRe.ReplaceAllString(content, `$1></vid>`)
 	content = linkSameChapterVerses(content, b, c)
@@ -661,6 +730,227 @@ var sameBookChapterFollowRe = regexp.MustCompile(`(?i)^(\s*\.?\s*(?:,|and)\s*)(\
 // bareCommentaryRefRe matches a Vincent word-study reference such as
 // <ref>Joh 19:39</ref>. The tag is styled as a link, but it has no destination.
 var bareCommentaryRefRe = regexp.MustCompile(`(?i)<ref>([^<]{1,80})</ref>`)
+
+// manIeRe is "man, i.e." stored as a verse. Jamieson, Fausset, and Brown wrote
+// the abbreviation that way, as in "the son of man, i.e., mortal man".
+var manIeRe = regexp.MustCompile(`\?Man 1:-1 :e\.|Man 1:-1 :e\.`)
+
+func repairManIe(s string) string {
+	if !strings.Contains(s, "Man 1:-1") {
+		return s
+	}
+	return manIeRe.ReplaceAllString(s, "man, i.e.")
+}
+
+// ieAbbrevRe is the abbreviation i.e. stored with a colon. Jamieson, Fausset,
+// and Brown use it in almost every gloss, as in "i:e., blood-guiltiness".
+var ieAbbrevRe = regexp.MustCompile(`i:e(\.|,| )`)
+
+// shortWordAsBookRe places a question that Lange stored under a book name.
+// "his son?" was stored as "his ?Song of Solomon 7". The surrounding words
+// identify the question, because the same book name stands for more than one word.
+var shortWordsStoredAsBooks = [][2]string{
+	{"his ?Song of Solomon 7 as I have served", "his son? as I have served"},
+	{"to do ?Song of Solomon 6 And Esther said", "to do so? And Esther said"},
+	{"And where is ?Hebrews 4 why", "And where is he? why"},
+	{"and not ?Judges 1. Because their sins", "and not Judas? 1. Because their sins"},
+	{"before the ?Judges 1. He speaks", "before the judges? 1. He speaks"},
+	{"that I ?Amos 1. A question", "that I am? 1. A question"},
+	{"Is this your ?Song of Solomon 2. Was he born", "Is this your son? 2. Was he born"},
+	{"thoudeclarest], ?Isaiah 20 For thou", "thoudeclarest], is? For thou"},
+	{">?Esther 3</span>.", ">it?</span>"},
+	{"them that do ?Song of Solomon 2. The grace", "them that do so? 2. The grace"},
+	{"(?Song of Solomon 2 B. D.", "(so 2 B. D."},
+	{"What it ?Isaiah 2. What are", "What it is? 2. What are"},
+}
+
+func repairShortWordsStoredAsBooks(s string) string {
+	if !strings.Contains(s, "?") {
+		return s
+	}
+	for _, pair := range shortWordsStoredAsBooks {
+		if strings.Contains(s, pair[0]) {
+			s = strings.ReplaceAll(s, pair[0], pair[1])
+		}
+	}
+	return s
+}
+
+func repairIeAbbreviation(s string) string {
+	if !strings.Contains(s, "i:e") {
+		return s
+	}
+	return ieAbbrevRe.ReplaceAllStringFunc(s, func(m string) string {
+		switch m[3] {
+		case '.':
+			return "i.e."
+		case ',':
+			return "i.e.,"
+		default:
+			return "i.e. "
+		}
+	})
+}
+
+// classbAnchorRe is a Cambridge Greek link whose opening tag was split, as in
+// Romans 2:3. missingAngleAnchorRe is the same break with the bracket lost,
+// as in 1 John 5.
+var classbAnchorRe = regexp.MustCompile(`(?i)<a classb>' href='[^']*'>([^<]*)</a>`)
+var missingAngleAnchorRe = regexp.MustCompile(`(?i)(^|[^<\w])a href='[^']*'>([^<]*)</a>`)
+
+func repairBrokenCommentaryAnchors(s, lang string) string {
+	if !strings.Contains(s, "href=") {
+		return s
+	}
+	p := parser.NewVerseParser(lang)
+	s = classbAnchorRe.ReplaceAllStringFunc(s, func(m string) string {
+		parts := classbAnchorRe.FindStringSubmatch(m)
+		if len(parts) != 2 {
+			return m
+		}
+		return commentaryCiteLink(p, parts[1])
+	})
+	return missingAngleAnchorRe.ReplaceAllStringFunc(s, func(m string) string {
+		parts := missingAngleAnchorRe.FindStringSubmatch(m)
+		if len(parts) != 3 {
+			return m
+		}
+		return parts[1] + commentaryCiteLink(p, parts[2])
+	})
+}
+
+func commentaryCiteLink(p *parser.VerseParser, label string) string {
+	label = strings.TrimSpace(label)
+	refs := p.ExtractAllReferences(label, false)
+	if len(refs) == 0 || refs[0].Book <= 0 || refs[0].Chapter <= 0 {
+		return label
+	}
+	verse := refs[0].Verse
+	if verse <= 0 {
+		verse = 1
+	}
+	return fmt.Sprintf(`<ref onclick="bcv(%d,%d,%d)">%s</ref>`, refs[0].Book, refs[0].Chapter, verse, label)
+}
+
+// colonHyphenCiteRe matches a citation whose range marker is ":-".
+// Exodus 20:-23 is chapters 20 through 23. Acts 26:-7 is verse 7.
+var colonHyphenCiteRe = regexp.MustCompile(`(?i)\b((?:[1-3]\s*)?[A-Za-z]{2,16})\s+(\d{1,3}):-(\d{1,3})`)
+
+func linkColonHyphenCitations(s, lang string) string {
+	if !strings.Contains(s, ":-") {
+		return s
+	}
+	matches := colonHyphenCiteRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	p := parser.NewVerseParser(lang)
+	var buf strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last || insideBareLinkedTag(s, m[0]) {
+			continue
+		}
+		chapter, _ := strconv.Atoi(s[m[4]:m[5]])
+		end, _ := strconv.Atoi(s[m[6]:m[7]])
+		refs := p.ExtractAllReferences(fmt.Sprintf("%s %d:1", s[m[2]:m[3]], chapter), false)
+		if len(refs) == 0 || refs[0].Book <= 0 || refs[0].Chapter != chapter {
+			continue
+		}
+		verse := colonHyphenTarget(refs[0].Book, chapter, end)
+		if verse == 0 {
+			continue
+		}
+		start, stop := m[0], m[1]
+		if a, b, ok := bareCitationTag(s, m[0], m[1]); ok {
+			start, stop = a, b
+		}
+		if start < last {
+			continue
+		}
+		buf.WriteString(s[last:start])
+		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,%d)">%s</ref>`, refs[0].Book, chapter, verse, s[m[0]:m[1]])
+		last = stop
+	}
+	if last == 0 {
+		return s
+	}
+	buf.WriteString(s[last:])
+	return buf.String()
+}
+
+// colonHyphenTarget reads the number after ":-". A number past the chapter is
+// the last chapter of a span. A smaller number is the verse.
+func colonHyphenTarget(book, chapter, end int) int {
+	if chapter < 1 || end < 1 {
+		return 0
+	}
+	if end > chapter && end <= parser.GetChaptersCount(book) {
+		return 1
+	}
+	n := parser.GetVersesCount(book, chapter)
+	if n > 0 && end > n {
+		return 0
+	}
+	if end > 176 {
+		return 0
+	}
+	return end
+}
+
+func insideBareLinkedTag(s string, at int) bool {
+	head := strings.ToLower(s[:at])
+	for _, name := range []string{"ref", "a"} {
+		open := strings.LastIndex(head, "<"+name)
+		if open < 0 || open < strings.LastIndex(head, "</"+name) {
+			continue
+		}
+		gt := strings.Index(s[open:], ">")
+		if gt < 0 || open+gt > at {
+			continue
+		}
+		if strings.Contains(strings.ToLower(s[open:open+gt]), "onclick") {
+			return true
+		}
+	}
+	return false
+}
+
+// bareCitationTag returns the anchor or ref that holds only this citation.
+func bareCitationTag(s string, from, to int) (start, end int, ok bool) {
+	head := strings.ToLower(s[:from])
+	openA := strings.LastIndex(head, "<a")
+	openR := strings.LastIndex(head, "<ref")
+	open := openA
+	name := "a"
+	if openR > open {
+		open = openR
+		name = "ref"
+	}
+	if open < 0 {
+		return 0, 0, false
+	}
+	gt := strings.Index(s[open:], ">")
+	if gt < 0 {
+		return 0, 0, false
+	}
+	openEnd := open + gt
+	if from < openEnd || strings.Contains(strings.ToLower(s[open:openEnd]), "onclick") {
+		return 0, 0, false
+	}
+	if strings.TrimSpace(s[openEnd+1:from]) != "" {
+		return 0, 0, false
+	}
+	closeRel := strings.Index(strings.ToLower(s[to:]), "</"+name)
+	if closeRel < 0 {
+		return 0, 0, false
+	}
+	closeAt := to + closeRel
+	if strings.TrimSpace(s[to:closeAt]) != "" {
+		return 0, 0, false
+	}
+	return open, closeAt + len("</"+name+">"), true
+}
 
 func linkBareCommentaryRefs(content, lang string) string {
 	if !strings.Contains(strings.ToLower(content), "<ref>") {

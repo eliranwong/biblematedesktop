@@ -155,6 +155,11 @@ func TestDrawerLabels(t *testing.T) {
 		"Those places are already in the journey.": {"這些地點已在旅程中。", "这些地点已在旅程中。"},
 		"Rebuild Index":                         {"重建索引", "重建索引"},
 		"Index rebuilt":                         {"索引已重建", "索引已重建"},
+		"Verse display limit":                   {"經文顯示上限", "经文显示上限"},
+		"Maximum verses shown at one time.":     {"一次最多顯示的經節數。", "一次最多显示的经节数。"},
+		"Google client ID":                      {"Google 用戶端 ID", "Google 客户端 ID"},
+		"Google client secret":                  {"Google 用戶端密鑰", "Google 客户端密钥"},
+		"Agents instructions":                   {"智能助手說明", "智能助手说明"},
 	}
 	for key, pair := range settings {
 		if got := Get("tc", key); got != pair[0] {

@@ -61,8 +61,8 @@ func loadBooks() {
 			"mt": 40, "mat": 40, "mk": 41, "mar": 41, "mrk": 41, "lk": 42, "luk": 42, "jn": 43, "joh": 43, "ac": 44, "act": 44, "rm": 45, "ro": 45,
 			"1co": 46, "2co": 47, "ga": 48, "ep": 49, "php": 50, "phi": 50, "col": 51, "1th": 52, "1thes": 52, "2th": 53, "2thes": 53,
 			"1ti": 54, "2ti": 55, "tit": 56, "phm": 57, "he": 58, "jas": 59, "jm": 59,
-			"1pe": 60, "2pe": 61, "1jn": 62, "1jo": 62, "2jn": 63, "2jo": 63, "3jn": 64, "3jo": 64, "jud": 65, "judeu": 65, "re": 66, "rv": 66, "apoc": 66, "jam": 59,
-			"1ma": 81, "2ma": 82, "3ma": 83, "4ma": 84, "1mac": 81, "2mac": 82, "3mac": 83, "4mac": 84, "1es": 76, "1esdr": 76, "2es": 77, "2esdr": 77, "ecclus": 87, "ecclesiasticus": 87, "wisd": 89, "wisdom": 89,
+			"1pe": 60, "2pe": 61, "1jn": 62, "1jh": 62, "1jo": 62, "2jn": 63, "2jo": 63, "3jn": 64, "3jo": 64, "jud": 65, "judeu": 65, "re": 66, "rv": 66, "apoc": 66, "jam": 59,
+			"1ma": 81, "2ma": 82, "3ma": 83, "4ma": 84, "1mac": 81, "2mac": 82, "3mac": 83, "4mac": 84, "1es": 76, "1esdr": 76, "2es": 77, "2esdr": 77, "ecclus": 87, "ecclesiasticus": 87, "wisd": 89, "wisdom": 89, "sap": 89,
 			"song of three child": 72, "song of three children": 72, "song of the three holy children": 72,
 			"greek esther": 192, "esther (greek)": 192, "gk esth": 192,
 		}

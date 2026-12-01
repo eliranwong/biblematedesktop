@@ -229,6 +229,27 @@ func TestParseTextLinksFullBookTitles(t *testing.T) {
 	}
 }
 
+func TestParseTextLinksSapientia(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`not the O.T.) Sap. 1:5. Neither Sap. 7:7 nor Sap. 11:21.`)
+	for _, want := range []string{`bcv(89,1,5)`, `bcv(89,7,7)`, `bcv(89,11,21)`} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	roman := p.ParseText(`the legend underlying Sap. xvi. 20.`)
+	if !strings.Contains(roman, `bcv(89,16,20)`) || !strings.Contains(roman, ">Sap. xvi. 20</ref>") {
+		t.Fatalf("roman chapter = %s", roman)
+	}
+	stay := p.ParseText(`Sap does not run in them. Lactant. de Fals. Sap. l. 3. c. 9. Comp. Sap. Joh 15:8.`)
+	if strings.Contains(stay, `bcv(89,`) {
+		t.Fatalf("Sap. was read as Wisdom: %s", stay)
+	}
+	if !strings.Contains(stay, `bcv(43,15,8)`) {
+		t.Fatalf("John stayed closed: %s", stay)
+	}
+}
+
 func TestParseTextLinksLooseAbbreviations(t *testing.T) {
 	p := NewVerseParser("eng")
 	got := p.ParseText(`See Gal. 5:2, Rom. 1.21, 1 Tim. 5.5, 1 John 2.13, John 3.16, Tob. 3:8, Wis. 2:24, Ecclus. 16:26, and 1 Macc. 12:7. Sir. 1:3. 3Macc. 3:24. 4 Macc. 18:7. 1 Esdr. 1:10. 2Esdr. 7:20. Phi 1:6. 1Jo 4:10. 2Jo 1:1. 3Jo 1:11. Phm 1:10. 1Thes 4:15. 2Thes 2:3. 1Kin 2:5. 2Kin 4:10. Le 16:30.`)

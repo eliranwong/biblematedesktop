@@ -509,6 +509,7 @@ var (
 	searchModuleAnchorRe     = regexp.MustCompile(`(?i)<a href="search([A-Z0-9]+)\.html">([^<]*)`)
 	searchModuleQueryRe      = regexp.MustCompile(`(?i)<a href="search([A-Z0-9]+)\.html\?[^"]*"[^>]*>([^<]{1,60})</a>`)
 	quotedSearchLinkRe       = regexp.MustCompile(`(?i)<a href="search([A-Z0-9]+)\.html\?([^"]*)"([^>]*)>([^<]*)</a>`)
+	nestedQuotedSearchRe     = regexp.MustCompile(`(?is)<a href="search([A-Z0-9]+)\.html\?(.*?)"\s*target="_blank">(.*?)</a>`)
 	doubledQuoteSearchRe     = regexp.MustCompile(`(?i)<a\s+href="search([A-Z0-9]+)\.html\?"([A-Za-z][^"]{0,40})""[^>]*>"([A-Za-z][^"<]{0,40})"`)
 	studyRefLabelRe          = regexp.MustCompile(`(?i)(onclick=(['"])cr\(\d+\s*,\s*\d+\s*,\s*\d+\)['"]>)([^<]*)`)
 	searchWindowHeadingRe    = regexp.MustCompile(`(?s)<h1 class="window"><a href="search([A-Z0-9]*)\.html\?(.*?)</a></h1>(\s*<div class="topic">)(.*?)(</div>)`)
@@ -643,7 +644,7 @@ func repairQuotedSearchLinks(s string) string {
 		}
 		return fmt.Sprintf(`<ref onclick="emitEvent('searchEntry', ['%s', '%s']); return false;">%s</ref>`, strings.ToUpper(parts[1]), safe, parts[3])
 	})
-	return quotedSearchLinkRe.ReplaceAllStringFunc(s, func(m string) string {
+	s = quotedSearchLinkRe.ReplaceAllStringFunc(s, func(m string) string {
 		parts := quotedSearchLinkRe.FindStringSubmatch(m)
 		if len(parts) != 5 {
 			return m
@@ -655,6 +656,45 @@ func repairQuotedSearchLinks(s string) string {
 		}
 		return fmt.Sprintf(`<ref onclick="emitEvent('searchEntry', ['%s', '%s']); return false;">%s</ref>%s`, strings.ToUpper(parts[1]), safe, label, rest)
 	})
+	return nestedQuotedSearchRe.ReplaceAllStringFunc(s, func(m string) string {
+		parts := nestedQuotedSearchRe.FindStringSubmatch(m)
+		if len(parts) != 4 || !strings.Contains(parts[3], "<") {
+			return m
+		}
+		label, rest, ok := splitNestedQuotedSearch(parts[2], parts[3])
+		safe := sanitizeSearchTitle(label)
+		if !ok || safe == "" {
+			// "the first" in Acts 3:26 is the verse's wording, not a dictionary title.
+			// The verse citation inside the link still has to open.
+			return parts[3]
+		}
+		return fmt.Sprintf(`<ref onclick="emitEvent('searchEntry', ['%s', '%s']); return false;">%s</ref>%s`, strings.ToUpper(parts[1]), safe, label, rest)
+	})
+}
+
+// splitNestedQuotedSearch separates a see-also whose link text holds a verse
+// citation. "Abyss on the bottomless pit" opens Abyss and leaves the verse.
+func splitNestedQuotedSearch(query, body string) (label, rest string, ok bool) {
+	entry := strings.TrimSpace(query)
+	low := strings.ToLower(entry)
+	for _, sep := range []string{" means", " on", " with"} {
+		if i := strings.Index(low, sep); i > 0 {
+			entry = strings.TrimSpace(entry[:i])
+			break
+		}
+	}
+	entry = strings.Trim(entry, `"'`)
+	if entry == "" || strings.ContainsAny(entry, `"'<>`) || len(entry) > 40 {
+		return "", "", false
+	}
+	head := body
+	if cut := strings.Index(body, "<"); cut >= 0 {
+		head = body[:cut]
+	}
+	if len(head) < len(entry) || !strings.EqualFold(head[:len(entry)], entry) {
+		return "", "", false
+	}
+	return head[:len(entry)], body[len(entry):], true
 }
 
 func quotedSearchHeadword(visible string) string {

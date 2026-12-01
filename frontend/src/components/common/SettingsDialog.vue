@@ -94,14 +94,6 @@
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.show_tabs" :label="store.t('Show Tabs')" />
           </div>
-          <div class="bm-span-6">
-            <div class="text-caption">{{ store.t('Bible Tabs') }}: {{ bibleTabCount }}</div>
-            <q-slider :model-value="bibleTabCount" :min="1" :max="10" :step="1" label color="primary" @update:model-value="store.settings.default_number_of_tabs1 = $event" />
-          </div>
-          <div class="bm-span-6">
-            <div class="text-caption">{{ store.t('Tool Tabs') }}: {{ toolTabCount }}</div>
-            <q-slider :model-value="toolTabCount" :min="1" :max="10" :step="1" label color="primary" @update:model-value="store.settings.default_number_of_tabs2 = $event" />
-          </div>
           <div class="bm-span-4">
             <q-toggle :model-value="fullscreen" :label="store.t('Fullscreen')" @update:model-value="setFullscreen" />
           </div>
@@ -142,6 +134,7 @@
         <div class="text-caption text-grey-7">
           {{ store.t('Agents run through the signed-in Antigravity, Claude Code, Grok Build, or Codex CLI. Choose the CLI, a persona, and a skill in the Agents panel. No API key is used.') }}
         </div>
+        <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Agents instructions')" @click="openLink(agentsDocsURL)" />
 
         </div>
         <div class="bm-settings-col">
@@ -242,6 +235,54 @@
         </div>
         <q-separator />
         <div class="text-subtitle2">{{ store.t('Data & Local HTTP API') }}</div>
+        <q-input
+          :model-value="verseLimit"
+          type="number"
+          outlined
+          class="q-mb-sm bm-verse-limit"
+          :min="1"
+          :max="50000"
+          :label="store.t('Verse display limit')"
+          :hint="store.t('Maximum verses shown at one time.')"
+          @update:model-value="store.settings.verses_limit = clampVerseLimit($event)"
+        >
+          <template #append>
+            <div class="bm-limit-step column">
+              <button type="button" class="bm-limit-btn" @click="stepVerseLimit(1)">
+                <q-icon name="arrow_drop_up" />
+              </button>
+              <button type="button" class="bm-limit-btn" @click="stepVerseLimit(-1)">
+                <q-icon name="arrow_drop_down" />
+              </button>
+            </div>
+          </template>
+        </q-input>
+        <q-input
+          v-model="store.settings.google_client_id"
+          :type="showGoogleId ? 'text' : 'password'"
+          outlined
+          dense
+          autocomplete="off"
+          class="q-mb-sm"
+          :label="store.t('Google client ID')"
+        >
+          <template #append>
+            <q-icon :name="showGoogleId ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showGoogleId = !showGoogleId" />
+          </template>
+        </q-input>
+        <q-input
+          v-model="store.settings.google_client_secret"
+          :type="showGoogleSecret ? 'text' : 'password'"
+          outlined
+          dense
+          autocomplete="off"
+          class="q-mb-sm"
+          :label="store.t('Google client secret')"
+        >
+          <template #append>
+            <q-icon :name="showGoogleSecret ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showGoogleSecret = !showGoogleSecret" />
+          </template>
+        </q-input>
         <q-toggle v-model="store.settings.check_library_on_launch" :label="store.t('Check for library updates at launch')" />
         <q-toggle v-model="store.settings.check_app_on_launch" :label="store.t('Check for app updates at launch')" />
         <div class="bm-inline">
@@ -298,8 +339,15 @@ import { useAppStore } from '../../stores/appStore'
 const store = useAppStore()
 const $q = useQuasar()
 const fullscreen = ref(false)
+const showGoogleId = ref(false)
+const showGoogleSecret = ref(false)
 const sourceURL = 'https://github.com/eliranwong/biblematedesktop'
 const docsURL = 'https://github.com/eliranwong/biblematedesktop/tree/main/docs'
+const agentsDocsURL = computed(() => {
+  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/traditional_chinese/agents/README.md'
+  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/simplified_chinese/agents/README.md'
+  return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/english/agents/README.md'
+})
 const keptOnReset = ['bookmarks', 'reading_history', 'verse_highlights', 'reading_plan_completed', 'google_client_id', 'google_client_secret', 'google_redirect_uri', 'multitool_custom_presets']
 
 function openLink(url: string) {
@@ -362,13 +410,16 @@ const commentaryOptions = computed(() => (store.resources.commentaries || []).ma
   return { label: name && name !== code ? `${code} — ${name}` : code, value: code }
 }))
 
-function tabCount(raw: unknown) {
+function clampVerseLimit(raw: unknown) {
   const n = Number(raw)
-  if (!Number.isFinite(n) || n <= 0) return 3
-  return Math.min(10, Math.max(1, Math.round(n)))
+  if (!Number.isFinite(n) || n <= 0) return 2000
+  return Math.min(50000, Math.max(1, Math.round(n)))
 }
-const bibleTabCount = computed(() => tabCount(store.settings.default_number_of_tabs1))
-const toolTabCount = computed(() => tabCount(store.settings.default_number_of_tabs2))
+
+function stepVerseLimit(delta: number) {
+  store.settings.verses_limit = clampVerseLimit(verseLimit.value + delta)
+}
+const verseLimit = computed(() => clampVerseLimit(store.settings.verses_limit))
 
 const fontSize = computed(() => {
   const n = Number(store.settings.font_size)
@@ -431,6 +482,9 @@ async function setFullscreen(on: boolean) {
 async function saveAndClose() {
   saving = true
   try {
+    store.settings.verses_limit = clampVerseLimit(store.settings.verses_limit)
+    store.settings.google_client_id = String(store.settings.google_client_id || '').trim()
+    store.settings.google_client_secret = String(store.settings.google_client_secret || '').trim()
     store.ensureDefaultTabs()
     await store.saveSettings()
     snapshot = JSON.parse(JSON.stringify(store.settings))
@@ -512,6 +566,37 @@ async function saveAndClose() {
   border-radius: 50%;
   border: 1px solid rgba(128, 128, 128, 0.5);
 }
+.bm-verse-limit :deep(input[type='number']) {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.bm-verse-limit :deep(input[type='number']::-webkit-outer-spin-button),
+.bm-verse-limit :deep(input[type='number']::-webkit-inner-spin-button) {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.bm-limit-step {
+  margin-right: -4px;
+}
+.bm-limit-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #5c5340;
+  cursor: pointer;
+}
+.bm-limit-btn .q-icon {
+  font-size: 30px;
+}
+.bm-limit-btn:hover {
+  background: rgba(140, 120, 60, 0.16);
+}
 @media (max-width: 860px) {
   .bm-settings-columns { grid-template-columns: 1fr; }
   .bm-span-6,
@@ -522,5 +607,11 @@ async function saveAndClose() {
 <style>
 .q-dialog.bm-settings-dialog .q-dialog__inner--minimized > .bm-settings-card {
   max-width: min(1180px, calc(100vw - 40px));
+}
+body.body--dark .bm-limit-btn {
+  color: #f3e6b8;
+}
+body.body--dark .bm-limit-btn:hover {
+  background: rgba(243, 230, 184, 0.16);
 }
 </style>
