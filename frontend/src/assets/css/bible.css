@@ -652,11 +652,31 @@ html, body, #app, .q-layout {
   overflow: hidden;
 }
 
+/* A transparent strip shows the desktop color on Linux. Light mode then
+   draws dark names on that dark strip, so the tabs disappear. */
+.bm-tabbar {
+  background: #fff;
+  color: #2a2822;
+  color-scheme: light;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+}
+body.body--dark .bm-tabbar {
+  background: var(--q-dark-page, #121212);
+  color: inherit;
+  color-scheme: dark;
+}
+.bm-tabbar .q-tabs,
+.bm-tabbar .q-tabs__content {
+  background: transparent;
+}
+
 /* The secondary gold is readable on the dark window and faint on a light one. */
 body:not(.body--dark) .bm-area-tabs.text-secondary,
 body:not(.body--dark) .bm-area-tabs .q-tab,
 body:not(.body--dark) .bm-area-tabs .q-tab__label,
-body:not(.body--dark) .bm-area-tabs .q-btn {
+body:not(.body--dark) .bm-area-tabs .q-btn,
+body:not(.body--dark) .bm-area-tabs .q-tabs__arrow,
+body:not(.body--dark) .bm-tabbar > .q-btn {
   color: #2a2822 !important;
 }
 body:not(.body--dark) .bm-area-tabs .q-tab__indicator {

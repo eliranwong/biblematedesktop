@@ -151,6 +151,8 @@ function rememberSelection() {
     else if (downArea === 'tool') toolPick = ''
     return
   }
+  // Focusing the header search box collapses the highlight. Keep both panes.
+  if (document.activeElement?.closest('.bm-quick-search, .q-header')) return
   if (lastLiveArea === 'bible') biblePick = ''
   else if (lastLiveArea === 'tool') toolPick = ''
   lastLiveArea = ''

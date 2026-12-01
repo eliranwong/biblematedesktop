@@ -1323,6 +1323,45 @@ func TestStrayBoldDoesNotSwallowTheParagraph(t *testing.T) {
 	}
 }
 
+func TestSmallNoteEndsBeforeTheVerseRule(t *testing.T) {
+	got := finishCommentaryLinks(`<small>〔有古卷在此有「要按我們的律法審問，<vid id="v44.21.29"></vid><hr><ref>21:29</ref>`)
+	if !strings.Contains(got, "審問，</small>") || strings.Count(strings.ToLower(got), "<small") != strings.Count(strings.ToLower(got), "</small>") {
+		t.Fatalf("open = %s", got)
+	}
+	kept := finishCommentaryLinks(`<small>〔原文作「橔」〕</small>必發<hr>`)
+	if strings.Count(kept, "</small>") != 1 || !strings.Contains(kept, "〔原文作「橔」〕</small>必發") {
+		t.Fatalf("kept = %s", kept)
+	}
+	wrapped := finishCommentaryLinks(`<small>note<vid id="v1.1.1"></vid><hr>tail</small>`)
+	if strings.Count(strings.ToLower(wrapped), "</small>") != 1 || !strings.Contains(wrapped, "<hr>tail</small>") {
+		t.Fatalf("wrapped = %s", wrapped)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/commentaries/c新標點和合本串珠.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 44, 21, 0, "eng")
+	if strings.Count(strings.ToLower(live), "<small") != strings.Count(strings.ToLower(live), "</small>") || strings.Contains(live, "審問，<vid") {
+		t.Fatal("Acts 21 still leaves the variant note open")
+	}
+}
+
+func TestBoldTitleClosesBeforeTheNextParagraph(t *testing.T) {
+	got := repairStrayBold(`<b> COMMENTARY ON THE NEW TESTAMENT.<p>Intended for Popular Use`)
+	if !strings.Contains(got, "TESTAMENT.</b><p>Intended") {
+		t.Fatalf("title = %s", got)
+	}
+	kept := repairStrayBold(`<b>THE SONG<p>of the bow</b>`)
+	if strings.Contains(kept, "SONG</b>") || !strings.Contains(kept, "<b>THE SONG<p>of the bow</b>") {
+		t.Fatalf("kept = %s", kept)
+	}
+	self := repairStrayBold(`<b>THE VISIT OF THE MAGI<p/>Recorded by St Matthew only.`)
+	if !strings.Contains(self, "MAGI</b><p/>Recorded") {
+		t.Fatalf("magi = %s", self)
+	}
+}
+
 func TestBoldBeforeTheVerseRuleDoesNotRunOn(t *testing.T) {
 	leaked := prepareVerseCommentary("", `<b><hr><vid id="v23.5.5"></vid> <p><b>5:5</b></p><p>The vineyard stays.</p>`, "eng", 23, 5)
 	if strings.Contains(strings.ToLower(leaked), "<b><hr") || !strings.Contains(leaked, "<b>5:5</b>") || !strings.Contains(leaked, "The vineyard stays.") {
@@ -1331,6 +1370,14 @@ func TestBoldBeforeTheVerseRuleDoesNotRunOn(t *testing.T) {
 	kept := prepareVerseCommentary("", `<b><hr>Woe</b> next`, "eng", 23, 5)
 	if !strings.Contains(kept, "<b><hr>Woe</b>") || !strings.Contains(kept, " next") {
 		t.Fatalf("kept = %s", kept)
+	}
+	plain := prepareVerseCommentary("", `<p><i><vid id="v24.49.7"></vid><hr><p>The subject stays plain. <i>Septuagint</i>`, "eng", 24, 49)
+	if strings.Contains(strings.ToLower(plain), "<i><vid") || strings.Contains(strings.ToLower(plain), "<i><hr") || !strings.Contains(plain, "The subject stays plain.") || !strings.Contains(plain, "<i>Septuagint</i>") {
+		t.Fatalf("plain = %s", plain)
+	}
+	keptItalic := prepareVerseCommentary("", `<i><hr>Woe</i> next`, "eng", 24, 49)
+	if !strings.Contains(keptItalic, "<i><hr>Woe</i>") || !strings.Contains(keptItalic, " next") {
+		t.Fatalf("kept italic = %s", keptItalic)
 	}
 	bkc := prepareVerseCommentary("", `<p><b><vid id="v26.23.4"></vid><hr><ref onclick="bcv(26,23,4)"><u><b>23:4</b></u></ref><br><p>After describing their character`, "eng", 26, 23)
 	if strings.Contains(strings.ToLower(bkc), "<b><vid") || !strings.Contains(bkc, "<b>23:4</b>") || !strings.Contains(bkc, "After describing their character") {
@@ -1358,6 +1405,13 @@ func TestBoldBeforeTheVerseRuleDoesNotRunOn(t *testing.T) {
 	ezClose := strings.Count(ez, "</b>")
 	if strings.Contains(ez, "<b><vid") || ezOpen != ezClose || !strings.Contains(ezekiel, "<b>23:4</b>") || !strings.Contains(ezekiel, "After describing their character") {
 		t.Fatalf("Ezekiel 23 bold still runs on: open %d close %d", ezOpen, ezClose)
+	}
+	ivp := home + "/biblemate/data_custom/commentaries/cIVPBBC.commentary"
+	if _, err := os.Stat(ivp); err == nil {
+		jer := strings.ToLower(FetchCommentary(ivp, 24, 49, 0, "eng"))
+		if strings.Contains(jer, "<i><vid") || strings.Contains(jer, "<i><hr") {
+			t.Fatal("Jeremiah 49 still opens italic across the verse rule")
+		}
 	}
 }
 

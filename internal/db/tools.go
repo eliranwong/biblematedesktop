@@ -525,15 +525,58 @@ func repairDoubledItalics(s string) string {
 	if !strings.Contains(strings.ToLower(s), "<i>") {
 		return s
 	}
+	s = dropUnclosedItalicBeforeRule(s)
 	return doubledItalicRe.ReplaceAllString(s, "<i>$1</i>$2")
 }
+
+// italicBeforeRuleRe matches an italic mark stored immediately before the line
+// that separates verses. Keil and Delitzsch, the Bible Knowledge Commentary, and
+// the IVP Bible Background Commentary put it on the verse marker or on the rule.
+// The mark never closes, so the rest of the section stays italic. An italic line
+// that does close after the rule stays.
+var italicBeforeRuleRe = regexp.MustCompile(`(?i)<i>\s*((?:<vid\b[^>]*>\s*(?:</vid>\s*)?)*<hr\b[^>]*>)`)
+
+func dropUnclosedItalicBeforeRule(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<i") || !strings.Contains(strings.ToLower(s), "<hr") {
+		return s
+	}
+	matches := italicBeforeRuleRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range matches {
+		b.WriteString(s[last:m[0]])
+		if nextItalicIsOpen(s[m[1]:]) {
+			b.WriteString(s[m[2]:m[3]])
+		} else {
+			b.WriteString(s[m[0]:m[1]])
+		}
+		last = m[1]
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func nextItalicIsOpen(rest string) bool {
+	open := italicOpenRe.FindStringIndex(rest)
+	close := italicCloseRe.FindStringIndex(rest)
+	return close == nil || (open != nil && open[0] < close[0])
+}
+
+var (
+	italicOpenRe  = regexp.MustCompile(`(?i)<i(?:\s|>)`)
+	italicCloseRe = regexp.MustCompile(`(?i)</i>`)
+)
 
 // A Whedon heading opens bold and the next paragraph opens bold again, so the
 // first mark never closes and the rest of the chapter stays bold. A lead-in
 // such as "Fell to" closes before the next bold mark and stays as it is.
 var (
 	strayEmptyBoldRe = regexp.MustCompile(`(?i)<b>(\s*</(?:p|div)>)`)
-	strayTitleBoldRe = regexp.MustCompile(`(?i)<b>([^<]{1,160})</p>`)
+	strayTitleBoldRe             = regexp.MustCompile(`(?i)<b>([^<]{1,160})</p>`)
+	strayTitleNextParagraphRe   = regexp.MustCompile(`(?i)<b>([^<]{1,160})(<p\b)`)
 	doubledBoldRe    = regexp.MustCompile(`(?i)<b>([^<]{0,80})<b>`)
 	boldOpenRe       = regexp.MustCompile(`(?i)<b(?:\s|>)`)
 	boldCloseRe      = regexp.MustCompile(`(?i)</b>`)
@@ -615,6 +658,62 @@ var (
 	underlineCloseRe = regexp.MustCompile(`(?i)</u>`)
 )
 
+// A chain-reference note opens a variant in a smaller size, then the verse
+// rule was stored inside that note and the note never closes. The rest of
+// the chapter stayed small. The note now ends when the next verse begins.
+// A note that already closes, including one that closes after the rule, stays.
+var (
+	smallOpenRe     = regexp.MustCompile(`(?i)<small(?:\s|>)`)
+	smallCloseRe    = regexp.MustCompile(`(?i)</small>`)
+	verseRuleMarkRe = regexp.MustCompile(`(?i)<vid\b[^>]*>|<hr\b`)
+)
+
+func nextSmallIsOpen(rest string) bool {
+	open := smallOpenRe.FindStringIndex(rest)
+	close := smallCloseRe.FindStringIndex(rest)
+	return close == nil || (open != nil && open[0] < close[0])
+}
+
+func closeUnclosedSmallBeforeRule(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<small") {
+		return s
+	}
+	opens := smallOpenRe.FindAllStringIndex(s, -1)
+	if len(opens) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	changed := false
+	for _, m := range opens {
+		if m[0] < last {
+			continue
+		}
+		rest := s[m[1]:]
+		rule := verseRuleMarkRe.FindStringIndex(rest)
+		if rule == nil {
+			continue
+		}
+		closed := smallCloseRe.FindStringIndex(rest)
+		if closed != nil && closed[0] < rule[0] {
+			continue
+		}
+		if !nextSmallIsOpen(rest[rule[1]:]) {
+			continue
+		}
+		b.WriteString(s[last:m[1]])
+		b.WriteString(rest[:rule[0]])
+		b.WriteString("</small>")
+		last = m[1] + rule[0]
+		changed = true
+	}
+	if !changed {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
 func repairUnclosedUnderlines(s string) string {
 	if !strings.Contains(strings.ToLower(s), "<u") {
 		return s
@@ -693,6 +792,7 @@ func repairStrayBold(s string) string {
 	s = dropUnclosedBoldBeforeRule(s)
 	s = dropUnclosedBoldBeforeBreak(s)
 	s = closeBoldTitleBeforeParagraph(s)
+	s = closeBoldTitleBeforeNextParagraph(s)
 	return doubledBoldRe.ReplaceAllString(s, "<b>$1")
 }
 
@@ -735,6 +835,34 @@ func closeBoldTitleBeforeParagraph(s string) string {
 		b.WriteString(s[last:m[3]])
 		b.WriteString("</b>")
 		b.WriteString(s[m[3]:m[1]])
+		last = m[1]
+		changed = true
+	}
+	if !changed {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+// closeBoldTitleBeforeNextParagraph ends a heading that was stored bold and
+// then opened the next paragraph without a closer, as in Whedon’s “COMMENTARY
+// ON THE NEW TESTAMENT.” A heading that already closes stays as it is.
+func closeBoldTitleBeforeNextParagraph(s string) string {
+	matches := strayTitleNextParagraphRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	changed := false
+	for _, m := range matches {
+		if !nextBoldIsOpen(s[m[1]:]) {
+			continue
+		}
+		b.WriteString(s[last:m[3]])
+		b.WriteString("</b>")
+		b.WriteString(s[m[4]:m[1]])
 		last = m[1]
 		changed = true
 	}
@@ -862,6 +990,7 @@ func finishCommentaryLinks(content string) string {
 	content = repairStrayBold(content)
 	content = repairUnclosedStyledSpans(content)
 	content = repairUnclosedUnderlines(content)
+	content = closeUnclosedSmallBeforeRule(content)
 	content = repairFileListNoise(content)
 	content = repairImageDataTags(content)
 	content = markTranslationQuotes(content)

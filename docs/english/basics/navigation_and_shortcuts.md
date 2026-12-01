@@ -10,7 +10,7 @@ The top toolbar gives you single-click access to core controls:
 
 - **Left Drawer Toggle**: Opens/closes the slide-out navigation menu containing all Study Tools, Search categories, and Settings.
 - **Bible Selector & Reference Picker**: Choose the active translation and jump to any Book, Chapter, and Verse via the **Bible Selection Dialog**.
-- **Quick Search Box**: Jump directly to any verse, tool, search, or query syntax.
+- **Quick Search Box**: Jump directly to any verse, tool, search, or query syntax (`Ctrl+F` / `Cmd+F`).
 - **Back / Forward Buttons**: Step backward or forward through your reading history (`Alt+Left` / `Alt+Right`).
 - **Bookmarks & History**: Save favorite passages and revisit recently read chapters.
 - **Layout Toggle**: Switch between **Bible Area Only**, **Bible + Tool Areas**, and **Tools Only**.
@@ -60,6 +60,7 @@ Click the **Share** button in the toolbar to:
 |---|---|---|
 | `Alt + Left` | Global | Navigate Back in reading history |
 | `Alt + Right` | Global | Navigate Forward in reading history |
+| `Ctrl + F` / `Cmd + F` | Global | Focus and select the Quick Search box |
 | `Ctrl + S` / `Cmd + S` | BibleMate Agents | Send prompt |
 | `Ctrl + Enter` / `Cmd + Enter` | BibleMate Agents | Send prompt |
 | `Arrow Up` / `Arrow Down` | Agents `/` Menu | Navigate slash-command suggestions |

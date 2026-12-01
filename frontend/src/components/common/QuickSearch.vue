@@ -7,7 +7,7 @@
     standout
     :placeholder="store.t('Quick search')"
     class="col q-mx-sm bm-quick-search"
-    @keyup.enter="run"
+    @keydown.enter.prevent="run"
     @focus="menu = suggestions.length > 0"
     @blur="menu = false"
   >
@@ -27,7 +27,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { callGo } from '../../bridge/wails'
+import { selectionForSearch } from '../../composables/useBibleEvents'
 import { useAppStore } from '../../stores/appStore'
+import { verseComparisonBibles } from '../../utils/bibleOptions'
+import { toolLabel, toolOptions } from '../../utils/toolMenu'
 
 const store = useAppStore()
 const text = ref('')
@@ -101,6 +104,31 @@ const toolTitles: Record<string, string> = {
   relationships: 'Relationships',
 }
 
+function compactKeyword(name: string) {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '')
+}
+
+for (const id of toolOptions) {
+  for (const name of [id, toolLabel[id] || '']) {
+    const key = compactKeyword(name)
+    if (key && !toolTitles[key]) toolTitles[key] = id
+  }
+}
+toolTitles.parousiazh = toolTitles.parousiazh || 'Parousia'
+
+const analysisSections = [
+  'Overview',
+  'Structural Outline',
+  'Logical Flow',
+  'Historical Setting',
+  'Themes',
+  'Keywords',
+  'Theology',
+  'Canonical Placement',
+  'Practical Living',
+  'Summary',
+]
+
 const catalog = computed(() => {
   const books: string[] = []
   const seen = new Set<string>()
@@ -144,7 +172,10 @@ const suggestions = computed(() => {
   return out
 })
 
+let suppressMenu = false
+
 watch(suggestions, (items) => {
+  if (suppressMenu) return
   menu.value = items.length > 0 && text.value.trim().length > 0
 })
 
@@ -162,7 +193,37 @@ function bookNumber(name: string) {
 }
 
 async function findRefs(query: string) {
-  return (await callGo<{ b: number; c: number; v: number }[]>('FindReferences', query)) || []
+  const raw = query.trim()
+  if (!raw) return []
+  try {
+    return (await callGo<{ b: number; c: number; v: number }[]>('FindReferences', raw)) || []
+  } catch {
+    return []
+  }
+}
+
+function lookupTool(head: string) {
+  const exact = head.trim().toLowerCase()
+  if (toolTitles[exact]) return exact
+  const compact = compactKeyword(exact)
+  return toolTitles[compact] ? compact : ''
+}
+
+function analysisSection(text: string) {
+  const key = compactKeyword(text)
+  if (!key) return ''
+  return analysisSections.find((label) => compactKeyword(label) === key) || ''
+}
+
+function splitBook(rest: string) {
+  const whole = bookNumber(rest)
+  if (whole) return { book: whole, extra: '' }
+  const parts = rest.split(/\s+/)
+  for (let i = parts.length - 1; i >= 1; i--) {
+    const book = bookNumber(parts.slice(0, i).join(' '))
+    if (book) return { book, extra: parts.slice(i).join(' ') }
+  }
+  return { book: 0, extra: rest }
 }
 
 function canonicalBible(token: string) {
@@ -171,79 +232,127 @@ function canonicalBible(token: string) {
 }
 
 async function run() {
-  const raw = text.value.trim()
+  let raw = text.value.trim().replace(/\uFF1A/g, ':')
+  if (!raw) raw = selectionForSearch()
   if (!raw) return
+  suppressMenu = true
   menu.value = false
-  const typedBible = canonicalBible(raw)
-  if (typedBible) {
-    const here = store.currentBCV
-    store.openInArea1(typedBible, here.b, here.c, here.v)
-    text.value = ''
-    return
-  }
-  const colon = raw.indexOf(':::')
-  if (colon > 0) {
-    const head = raw.slice(0, colon).trim()
-    const rest = raw.slice(colon + 3).trim()
-    const key = head.toLowerCase()
-    if (key === 'bible') {
-      let version = store.settings.secondary_bible || 'KJV'
-      let passage = rest
-      const nested = rest.indexOf(':::')
-      const nestedBible = nested > 0 ? canonicalBible(rest.slice(0, nested)) : ''
-      if (nestedBible) {
-        version = nestedBible
-        passage = rest.slice(nested + 3).trim()
-      }
-      const refs = await findRefs(passage)
-      const ref = refs[0] || store.currentBCV
-      store.openInArea2('Bible', {
-        bible: version,
-        b: ref.b,
-        c: ref.c,
-        v: ref.v,
-        label: `${version} ${store.bookName(ref.b)} ${ref.c}`,
-      }, true)
+  try {
+    const typedBible = canonicalBible(raw)
+    if (typedBible) {
+      const here = store.currentBCV
+      store.openInArea1(typedBible, here.b, here.c, here.v)
       text.value = ''
       return
     }
-    const tool = toolTitles[key]
-    if (tool) {
-      const outline = key === 'promises_' || key === 'parallels_'
-      const refs = outline || key === 'parousia_zh' ? [] : await findRefs(rest)
-      const query = outline ? '' : key === 'parousia_zh' ? 'zh' : rest
-      const outlineLabel = key === 'promises_' ? 'Bible Promises' : 'Bible Parallels'
-      store.openInArea2(tool, {
-        query,
-        ...(refs[0] ? refs[0] : {}),
-        label: outline ? store.t(outlineLabel) : rest && key !== 'parousia_zh' ? `${head}: ${rest.slice(0, 28)}` : store.t(tool),
-      }, true)
-      text.value = ''
-      return
-    }
-    const headBible = canonicalBible(head)
-    if (headBible) {
-      const refs = await findRefs(rest)
-      if (refs.length === 1) {
-        store.openInArea1(headBible, refs[0].b, refs[0].c, refs[0].v)
+    const colon = raw.indexOf(':::')
+    const bare = colon > 0 ? '' : lookupTool(raw)
+    if (colon > 0 || bare) {
+      const head = colon > 0 ? raw.slice(0, colon).trim() : raw
+      const rest = colon > 0 ? raw.slice(colon + 3).trim() : ''
+      const key = lookupTool(head)
+      if (key === 'bible' || head.toLowerCase() === 'bible') {
+        let version = store.settings.secondary_bible || 'KJV'
+        let passage = rest
+        const nested = rest.indexOf(':::')
+        const nestedBible = nested > 0 ? canonicalBible(rest.slice(0, nested)) : ''
+        if (nestedBible) {
+          version = nestedBible
+          passage = rest.slice(nested + 3).trim()
+        }
+        const refs = await findRefs(passage)
+        const ref = refs[0] || store.currentBCV
+        store.openInArea2('Bible', {
+          bible: version,
+          b: ref.b,
+          c: ref.c,
+          v: ref.v,
+          label: `${version} ${store.bookName(ref.b)} ${ref.c}`,
+        }, true)
         text.value = ''
         return
       }
+      const tool = key ? toolTitles[key] : ''
+      if (tool) {
+        await openTool(key, tool, rest)
+        text.value = ''
+        return
+      }
+      const headBible = canonicalBible(head)
+      if (headBible) {
+        const refs = await findRefs(rest)
+        if (refs.length === 1) {
+          store.openInArea1(headBible, refs[0].b, refs[0].c, refs[0].v)
+          text.value = ''
+          return
+        }
+      }
+    }
+    const refs = await findRefs(raw)
+    if (refs.length === 1) {
+      store.openInArea1(store.currentBible, refs[0].b, refs[0].c, refs[0].v)
+    } else {
+      store.openInArea2('Verses', { query: raw, label: `${store.t('Search')}: ${raw.slice(0, 32)}` }, true)
+    }
+    text.value = ''
+  } finally {
+    suppressMenu = false
+  }
+}
+
+async function openTool(key: string, tool: string, rest: string) {
+  const outline = key === 'promises_' || key === 'parallels_'
+  const chinese = key === 'parousia_zh' || key === 'parousiazh'
+  const refs = outline || chinese ? [] : await findRefs(rest)
+  let passage = refs[0]
+  let query = outline ? '' : chinese ? 'zh' : rest
+  if (!outline && !chinese && rest && !passage) {
+    const split = splitBook(rest)
+    if (split.book && (split.extra === '' || tool === 'Analysis')) {
+      passage = tool === 'Notes' && split.extra === ''
+        ? { b: split.book, c: 0, v: 0 }
+        : { b: split.book, c: 1, v: 1 }
+      if (tool === 'Analysis') query = analysisSection(split.extra)
     }
   }
-  const refs = await findRefs(raw)
-  if (refs.length === 1) {
-    store.openInArea1(store.currentBible, refs[0].b, refs[0].c, refs[0].v)
-  } else {
-    store.openInArea2('Verses', { query: raw, label: `${store.t('Search')}: ${raw.slice(0, 32)}` }, true)
+  if (tool === 'Analysis') {
+    const section = analysisSection(query)
+    if (section) query = section
   }
-  text.value = ''
+  if (tool === 'Notes' && passage) query = ''
+  const friendly = store.t(toolLabel[tool] || tool)
+  const outlineLabel = key === 'promises_' ? 'Bible Promises' : 'Bible Parallels'
+  if (tool === 'VerseComparison') {
+    const bcv = passage || store.currentBCV
+    const ref = passage && rest ? rest : `${store.bookName(bcv.b, true)} ${bcv.c}:${bcv.v}`
+    const versions = verseComparisonBibles({
+      bibles: store.resources.bibles || [],
+      mode: store.settings.verse_comparison_mode,
+      custom: store.settings.verse_comparison_bibles || [],
+      active: store.currentBible,
+      primary: store.settings.primary_bible,
+    })
+    store.openInArea2('Verses', {
+      b: bcv.b,
+      c: bcv.c,
+      v: bcv.v,
+      query: versions.length ? `${versions.join(',')}:::${ref}` : ref,
+      label: store.t('Verse Comparison'),
+    }, true)
+    return
+  }
+  store.openInArea2(tool, {
+    query,
+    ...(passage || {}),
+    label: outline ? store.t(outlineLabel) : rest && !chinese ? `${friendly}: ${rest.slice(0, 28)}` : friendly,
+  }, true)
 }
 
 function pick(item: string) {
   if (item.endsWith(':::')) {
+    suppressMenu = true
     text.value = item
-    menu.value = false
+    void run()
     return
   }
   const book = bookNumber(item)

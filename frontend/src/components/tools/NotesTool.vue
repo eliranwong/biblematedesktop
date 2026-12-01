@@ -375,14 +375,24 @@ async function exportDocx() {
   if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 
+function applyNoteQuery(raw: string) {
+  if (isNotepad.value) return
+  const q = raw.trim()
+  if (!q) return
+  filter.value = q
+  showIndex.value = true
+}
+
 watch(content, schedulePreview)
 watch(() => [props.tab.title, props.tab.b, props.tab.c, props.tab.v], load)
+watch(() => props.tab.query, (q) => applyNoteQuery(q || ''))
 const stopSync = onGoEvent('notes-sync', async () => {
   if (content.value === loaded.value) await load()
   if (!isNotepad.value) await loadIndex()
   await refreshDrive()
 })
 onMounted(async () => {
+  applyNoteQuery(props.tab.query || '')
   await load()
   if (!isNotepad.value) {
     await loadIndex()
