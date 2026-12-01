@@ -474,23 +474,111 @@ func rewriteSelfDictLinks(content, greekPath, hebrewPath string) string {
 	})
 }
 
-// imageDataURIRe matches a picture whose base64 was wrapped in Strong's tags.
-// Lange stored <num> around H1 and G2 inside the temple and tabernacle drawings,
-// and the first > ended the image, so the rest of the code spilled onto the page.
-var imageDataURIRe = regexp.MustCompile(`(?i)(data:image/[a-z0-9.+-]+;base64,)([^"']+)`)
-var imageNumTagRe = regexp.MustCompile(`(?i)</?num>`)
-
+// repairImageDataTags puts back a drawing whose base64 was wrapped in Strong's
+// tags. Lange stored <num> around H1. Bridgeway and Constable stored a whole
+// lexicon link, and the quote inside that link ended the picture, so the rest
+// of the code spilled onto the page.
 func repairImageDataTags(s string) string {
 	if !strings.Contains(s, "data:image") || !strings.Contains(strings.ToLower(s), "<num>") {
 		return s
 	}
-	return imageDataURIRe.ReplaceAllStringFunc(s, func(m string) string {
-		parts := imageDataURIRe.FindStringSubmatch(m)
-		if len(parts) != 3 || !strings.Contains(parts[2], "<") {
-			return m
+	low := strings.ToLower(s)
+	var b strings.Builder
+	i := 0
+	for {
+		j := strings.Index(low[i:], "data:image/")
+		if j < 0 {
+			b.WriteString(s[i:])
+			break
 		}
-		return parts[1] + imageNumTagRe.ReplaceAllString(parts[2], "")
-	})
+		j += i
+		k := strings.Index(low[j:], ";base64,")
+		if k < 0 || k > 40 {
+			b.WriteString(s[i : j+10])
+			i = j + 10
+			continue
+		}
+		dataStart := j + k + len(";base64,")
+		cleaned, end, ok := cleanImagePayload(s, dataStart)
+		b.WriteString(s[i:dataStart])
+		if !ok {
+			i = dataStart
+			continue
+		}
+		b.WriteString(cleaned)
+		i = end
+	}
+	return b.String()
+}
+
+// cleanImagePayload drops Strong's tags inside picture data and keeps the
+// letters those tags wrapped, which are part of the image. The closing quote
+// of the address is left in place.
+func cleanImagePayload(s string, start int) (string, int, bool) {
+	var b strings.Builder
+	j := start
+	for j < len(s) {
+		c := s[j]
+		if c == '<' {
+			next, ok := skipImageStrongTag(s, j)
+			if !ok {
+				return "", start, false
+			}
+			j = next
+			continue
+		}
+		if c == '"' || c == '\'' {
+			return b.String(), j, true
+		}
+		b.WriteByte(c)
+		j++
+	}
+	return "", start, false
+}
+
+func skipImageStrongTag(s string, i int) (int, bool) {
+	if i >= len(s) || s[i] != '<' {
+		return i, false
+	}
+	var quote byte
+	for j := i + 1; j < len(s); j++ {
+		c := s[j]
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			quote = c
+			continue
+		}
+		if c == '>' {
+			if imageTagName(s[i+1:j]) == "num" || imageTagName(s[i+1:j]) == "ref" {
+				return j + 1, true
+			}
+			return i, false
+		}
+	}
+	return i, false
+}
+
+func imageTagName(body string) string {
+	if body == "" {
+		return ""
+	}
+	if body[0] == '/' {
+		body = body[1:]
+	}
+	n := 0
+	for n < len(body) {
+		c := body[n]
+		if (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') {
+			break
+		}
+		n++
+	}
+	return strings.ToLower(body[:n])
 }
 
 // markTranslationQuotes italicizes a foreign translation. Calvin stores the
@@ -521,12 +609,93 @@ func repairBrokenFileImages(s string) string {
 // in kat', stays open.
 var doubledItalicRe = regexp.MustCompile(`(?i)<i>([^<]{1,160})<i>([^A-Za-z])`)
 
+// doubledItalicAroundTagRe matches the same missed closer when one Greek word
+// or one verse link sits between the two opening tags. Calvin wrote
+// Septuagint-<gu>…</gu><i>; and Quaest. in Num 20:1<i>. A second italic that
+// starts a word stays open, and so does an italic that already closes.
+var doubledItalicAroundTagRe = regexp.MustCompile(`(?i)<i>([^<]{0,80})<([a-z0-9]+)\b([^>]*)>([^<]{0,160})</([a-z0-9]+)><i>([^A-Za-z])`)
+
 func repairDoubledItalics(s string) string {
 	if !strings.Contains(strings.ToLower(s), "<i>") {
 		return s
 	}
 	s = dropUnclosedItalicBeforeRule(s)
-	return doubledItalicRe.ReplaceAllString(s, "<i>$1</i>$2")
+	s = italicBracketRe.ReplaceAllString(s, "$1$2")
+	s = doubledItalicRe.ReplaceAllString(s, "<i>$1</i>$2")
+	s = doubledItalicAroundTagRe.ReplaceAllStringFunc(s, func(m string) string {
+		sub := doubledItalicAroundTagRe.FindStringSubmatch(m)
+		if len(sub) != 7 || !strings.EqualFold(sub[2], sub[5]) {
+			return m
+		}
+		return "<i>" + sub[1] + "<" + sub[2] + sub[3] + ">" + sub[4] + "</" + sub[5] + "></i>" + sub[6]
+	})
+	s = italicClosedAsAnchorRe.ReplaceAllString(s, "<i>$1</i>")
+	s = italicAfterRefRe.ReplaceAllString(s, "<i>$1</i><i>$2")
+	s = closeItalicBeforeNextItalic(s)
+	return closeUnclosedItalicBeforeParagraph(s)
+}
+
+// italicBracketRe matches a verse note that opened italic on the closing
+// bracket, as in Calvin’s “<i>] In the chapter”. The bracket ends a quotation
+// and the sentence is in the body type. A bracket that is itself italic, as in
+// “<i>]</i>”, stays.
+var italicBracketRe = regexp.MustCompile(`(?i)<i>(\])(\s*[A-Za-z])`)
+
+// italicClosedAsAnchorRe matches an italic title closed with an anchor, as in
+// the Cambridge Greek Testament’s “<i>Der 1</a>”. The title ends, and the next
+// italic word stays italic.
+var italicClosedAsAnchorRe = regexp.MustCompile(`(?i)<i>([^<>]{1,40})</a>`)
+
+// italicAfterRefRe matches an italic that opens on a verse link and never
+// closes before the next italic word. The Cambridge Greek Testament does this
+// with Philippians 4 and with 1 Timothy. The link stays italic, and the next
+// word stays italic. A footnote that merely cites a verse on its way to an
+// editor’s initial is not this shape, and stays as it is.
+var italicAfterRefRe = regexp.MustCompile(`(?i)<i>(<ref\b[^>]*>[^<]*</ref>[^<]{0,240})<i>([A-Za-z])`)
+
+// italicBeforeNextItalicRe matches an italic that never closes before the next
+// italic word, as in de Fuga in Pers. 2; adv. Marc. The second word stays italic.
+var italicBeforeNextItalicRe = regexp.MustCompile(`(?i)<i>([^<]{1,400})<i>([A-Za-z])`)
+
+func closeItalicBeforeNextItalic(s string) string {
+	for i := 0; i < 6; i++ {
+		next := italicBeforeNextItalicRe.ReplaceAllString(s, "<i>$1</i><i>$2")
+		if next == s {
+			return s
+		}
+		s = next
+	}
+	return s
+}
+
+// italicBeforeParagraphRe matches a short italic that runs into the end of the
+// paragraph and never closes, so the next paragraph stays italic. An italic
+// that closes in the next paragraph stays open across the break.
+var italicBeforeParagraphRe = regexp.MustCompile(`(?i)<i>([^<]{1,160})</p>`)
+
+func closeUnclosedItalicBeforeParagraph(s string) string {
+	matches := italicBeforeParagraphRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	changed := false
+	for _, m := range matches {
+		if m[0] < last || !nextItalicIsOpen(s[m[1]:]) {
+			continue
+		}
+		b.WriteString(s[last:m[3]])
+		b.WriteString("</i>")
+		b.WriteString(s[m[3]:m[1]])
+		last = m[1]
+		changed = true
+	}
+	if !changed {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
 }
 
 // italicBeforeRuleRe matches an italic mark stored immediately before the line
@@ -574,18 +743,65 @@ var (
 // first mark never closes and the rest of the chapter stays bold. A lead-in
 // such as "Fell to" closes before the next bold mark and stays as it is.
 var (
-	strayEmptyBoldRe = regexp.MustCompile(`(?i)<b>(\s*</(?:p|div)>)`)
-	strayTitleBoldRe             = regexp.MustCompile(`(?i)<b>([^<]{1,160})</p>`)
-	strayTitleNextParagraphRe   = regexp.MustCompile(`(?i)<b>([^<]{1,160})(<p\b)`)
-	doubledBoldRe    = regexp.MustCompile(`(?i)<b>([^<]{0,80})<b>`)
-	boldOpenRe       = regexp.MustCompile(`(?i)<b(?:\s|>)`)
-	boldCloseRe      = regexp.MustCompile(`(?i)</b>`)
+	strayEmptyBoldRe          = regexp.MustCompile(`(?i)<b>(\s*</(?:p|div)>)`)
+	strayTitleBoldRe          = regexp.MustCompile(`(?i)<b>([^<]{1,160})</p>`)
+	strayTitleNextParagraphRe = regexp.MustCompile(`(?i)<b>([^<]{1,160})(<p\b)`)
+	doubledBoldRe             = regexp.MustCompile(`(?i)<b>([^<]{0,80})<b>`)
+	boldOpenRe                = regexp.MustCompile(`(?i)<b(?:\s|>)`)
+	boldCloseRe               = regexp.MustCompile(`(?i)</b>`)
 )
 
 func nextBoldIsOpen(rest string) bool {
 	open := boldOpenRe.FindStringIndex(rest)
 	close := boldCloseRe.FindStringIndex(rest)
 	return close == nil || (open != nil && open[0] < close[0])
+}
+
+// closeBoldAtCrossedItalic ends a bold heading at a stray italic close.
+// Jamieson, Fausset, and Brown store "Verse 26" in bold and then close an
+// italic that began before the heading, after a verse link has been added.
+// The heading now ends there. A bold phrase that contains its own italic,
+// or that already closes, stays.
+func closeBoldAtCrossedItalic(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<b") || !strings.Contains(strings.ToLower(s), "</i>") {
+		return s
+	}
+	opens := boldOpenRe.FindAllStringIndex(s, -1)
+	if len(opens) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	changed := false
+	for _, m := range opens {
+		if m[0] < last {
+			continue
+		}
+		rest := s[m[1]:]
+		window := rest
+		if len(window) > 400 {
+			window = window[:400]
+		}
+		italicClose := italicCloseRe.FindStringIndex(window)
+		if italicClose == nil {
+			continue
+		}
+		if boldClose := boldCloseRe.FindStringIndex(window); boldClose != nil && boldClose[0] < italicClose[0] {
+			continue
+		}
+		if italicOpen := italicOpenRe.FindStringIndex(window); italicOpen != nil && italicOpen[0] < italicClose[0] {
+			continue
+		}
+		b.WriteString(s[last : m[1]+italicClose[0]])
+		b.WriteString("</b>")
+		last = m[1] + italicClose[0]
+		changed = true
+	}
+	if !changed {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
 }
 
 // styledSpanRe matches a span that carries a style, such as the small capitals
@@ -714,7 +930,104 @@ func closeUnclosedSmallBeforeRule(s string) string {
 	return b.String()
 }
 
+// duplicateUnderlineRe matches an underline whose closer was stored as another
+// opening tag, as in <u>耶穌<u>又. A nested name such as <u>给<u>亚伦</u> stays.
+var duplicateUnderlineRe = regexp.MustCompile(`(?i)<u>([^<]{1,40})<u>`)
+
+func closeDuplicateUnderline(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<u>") {
+		return s
+	}
+	matches := duplicateUnderlineRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	changed := false
+	for _, m := range matches {
+		if m[0] < last {
+			continue
+		}
+		rest := s[m[1]:]
+		window := rest
+		if len(window) > 40 {
+			window = window[:40]
+		}
+		closed := underlineCloseRe.FindStringIndex(window)
+		opened := underlineOpenRe.FindStringIndex(rest)
+		if closed != nil && (opened == nil || closed[0] < opened[0]) {
+			continue
+		}
+		b.WriteString(s[last : m[1]-len("<u>")])
+		b.WriteString("</u>")
+		last = m[1]
+		changed = true
+	}
+	if !changed {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func nextUnderlineIsOpen(rest string) bool {
+	open := underlineOpenRe.FindStringIndex(rest)
+	close := underlineCloseRe.FindStringIndex(rest)
+	return close == nil || (open != nil && open[0] < close[0])
+}
+
+// closeUnclosedUnderlineBeforeRule ends an underline that runs into the line
+// between verses, as in the Sigao note on Tobit 14. The name closes, and the
+// next verse’s heading stays underlined. An underline that already meets a
+// paragraph end is left for that closer. One that closes after the line stays.
+func closeUnclosedUnderlineBeforeRule(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<u") {
+		return s
+	}
+	if !strings.Contains(strings.ToLower(s), "<vid") && !strings.Contains(strings.ToLower(s), "<hr") {
+		return s
+	}
+	matches := underlineOpenRe.FindAllStringIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	changed := false
+	for _, m := range matches {
+		if m[0] < last {
+			continue
+		}
+		rest := s[m[1]:]
+		rule := verseRuleMarkRe.FindStringIndex(rest)
+		if rule == nil {
+			continue
+		}
+		if closed := underlineCloseRe.FindStringIndex(rest); closed != nil && closed[0] < rule[0] {
+			continue
+		}
+		if boundary := spanBlockEndRe.FindStringIndex(rest); boundary != nil && boundary[0] < rule[0] {
+			continue
+		}
+		if !nextUnderlineIsOpen(rest[rule[0]:]) {
+			continue
+		}
+		b.WriteString(s[last : m[1]+rule[0]])
+		b.WriteString("</u>")
+		last = m[1] + rule[0]
+		changed = true
+	}
+	if !changed {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
 func repairUnclosedUnderlines(s string) string {
+	s = closeDuplicateUnderline(s)
+	s = closeUnclosedUnderlineBeforeRule(s)
 	if !strings.Contains(strings.ToLower(s), "<u") {
 		return s
 	}
@@ -785,10 +1098,67 @@ func dropUnclosedBoldBeforeRule(s string) string {
 	return b.String()
 }
 
+// bareBoldCloseRe matches a bold closer that lost its opening bracket.
+// The Expositor’s Greek Testament introduction to 2 Peter ends “PETER/b>”,
+// so the rest of the introduction stayed bold.
+var bareBoldCloseRe = regexp.MustCompile(`([A-Za-z])/([bB])>`)
+
+// cellEndRe matches the end of a table cell. An outline row in the IVP New
+// Testament Commentary opened bold on the reference and never closed it, so the
+// bibliography stayed bold.
+var cellEndRe = regexp.MustCompile(`(?i)</td>`)
+
+func closeUnclosedBoldBeforeCell(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<b") || !strings.Contains(strings.ToLower(s), "</td>") {
+		return s
+	}
+	matches := boldOpenRe.FindAllStringIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	changed := false
+	for _, m := range matches {
+		if m[0] < last {
+			continue
+		}
+		rest := s[m[1]:]
+		cell := cellEndRe.FindStringIndex(rest)
+		if cell == nil {
+			continue
+		}
+		if closed := boldCloseRe.FindStringIndex(rest); closed != nil && closed[0] < cell[0] {
+			continue
+		}
+		if !nextBoldIsOpen(rest[cell[1]:]) {
+			continue
+		}
+		b.WriteString(s[last : m[1]+cell[0]])
+		b.WriteString("</b>")
+		last = m[1] + cell[0]
+		changed = true
+	}
+	if !changed {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func repairBareBoldClose(s string) string {
+	if !strings.Contains(s, "/b>") && !strings.Contains(s, "/B>") {
+		return s
+	}
+	return bareBoldCloseRe.ReplaceAllString(s, "$1</$2>")
+}
+
 func repairStrayBold(s string) string {
 	if !strings.Contains(strings.ToLower(s), "<b") {
 		return s
 	}
+	s = repairBareBoldClose(s)
+	s = closeUnclosedBoldBeforeCell(s)
 	s = dropUnclosedBoldBeforeRule(s)
 	s = dropUnclosedBoldBeforeBreak(s)
 	s = closeBoldTitleBeforeParagraph(s)
@@ -971,6 +1341,42 @@ func repairImageMIME(s string) string {
 // Chinese chain-reference notes. The title sat in the middle of the verse.
 var sectionHeadRe = regexp.MustCompile(`(?i)<h>([^<]{1,80})</h>`)
 
+// thirdDictionaryLinkRe matches a Dictionary of Bible Themes number. The theme
+// articles are not installed, so the click called a missing dictionary.
+var thirdDictionaryLinkRe = regexp.MustCompile(`(?i)<a href='javascript:void\(0\)' onclick='searchThirdDictionary\("([A-Za-z0-9]+)", "(\d+)-([^"]*)"\)'>([^<]*)</a>`)
+
+func repairThirdDictionaryLinks(s string) string {
+	if !strings.Contains(s, "searchThirdDictionary") {
+		return s
+	}
+	return thirdDictionaryLinkRe.ReplaceAllStringFunc(s, func(m string) string {
+		p := thirdDictionaryLinkRe.FindStringSubmatch(m)
+		if len(p) != 5 {
+			return m
+		}
+		name := strings.TrimSpace(p[3])
+		title := strings.TrimSpace(p[2])
+		if name != "" {
+			title += ". " + name
+		}
+		if title == "" {
+			return p[4]
+		}
+		return `<span title="` + html.EscapeString(title) + `">` + p[4] + `</span>`
+	})
+}
+
+// hr1Re matches a section line stored as <hr1>. Lange’s introduction to Isaiah
+// uses it under the Introduction link, and the browser draws nothing.
+var hr1Re = regexp.MustCompile(`(?i)<hr1>`)
+
+func repairHorizontalRules(s string) string {
+	if !strings.Contains(strings.ToLower(s), "<hr1>") {
+		return s
+	}
+	return hr1Re.ReplaceAllString(s, "<hr>")
+}
+
 func markSectionHeadings(s string) string {
 	if !strings.Contains(s, "<h>") && !strings.Contains(s, "<H>") {
 		return s
@@ -979,9 +1385,12 @@ func markSectionHeadings(s string) string {
 }
 
 func finishCommentaryLinks(content string) string {
+	content = repairImageDataTags(content)
 	content = repairCommentaryCitations(content)
+	content = repairThirdDictionaryLinks(content)
 	content = repairImageMIME(content)
 	content = markSectionHeadings(content)
+	content = repairHorizontalRules(content)
 	content = markOutlineLevels(content)
 	content = repairWrappedStrongNumbers(content)
 	content = repairLanguageMarkers(content)
@@ -992,7 +1401,6 @@ func finishCommentaryLinks(content string) string {
 	content = repairUnclosedUnderlines(content)
 	content = closeUnclosedSmallBeforeRule(content)
 	content = repairFileListNoise(content)
-	content = repairImageDataTags(content)
 	content = markTranslationQuotes(content)
 	content = repairWindowsPunctuation(content)
 	content = repairBracketBookLinks(content)

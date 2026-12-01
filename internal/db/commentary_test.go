@@ -175,6 +175,26 @@ func TestCalvinItalicClosesOnTheWord(t *testing.T) {
 	if strings.Contains(live, "yatsar,<i>") || !strings.Contains(live, "<i>yatsar,</i>") || !strings.Contains(live, "which signifies to frame") {
 		t.Fatalf("calvin = %.400s", live)
 	}
+	greek := finishCommentaryLinks(`the <i>Septuagint-<gu> περιδρύμετε</gu><i>; but this`)
+	if strings.Contains(greek, "</gu><i>") || !strings.Contains(greek, "περιδρύμετε</gu></i>; but") {
+		t.Fatalf("septuagint = %s", greek)
+	}
+	quaest := finishCommentaryLinks(`<i>(Quaest. in <ref onclick="bcv(4,20,1)">Num 20:1</ref><i>. ,)`)
+	if strings.Contains(quaest, "</ref><i>") || !strings.Contains(quaest, "Num 20:1</ref></i>.") {
+		t.Fatalf("quaest = %s", quaest)
+	}
+	word := finishCommentaryLinks(`<i>) that is, <i>Let us fear`)
+	if !strings.Contains(word, "<i>Let us fear") || strings.Contains(word, "</i>Let") {
+		t.Fatalf("word = %s", word)
+	}
+	jer := FetchCommentary(path, 24, 5, 0, "eng")
+	if strings.Contains(jer, "</gu><i>") || !strings.Contains(jer, "περιδρύμετε</gu></i>") {
+		t.Fatal("Calvin Jeremiah 5 still leaves the Septuagint italic open")
+	}
+	num := FetchCommentary(path, 4, 12, 0, "eng")
+	if strings.Contains(num, "</ref><i>") || !strings.Contains(num, "Num 20:1</ref></i>") {
+		t.Fatal("Calvin Numbers 12 still leaves the Quaestio italic open")
+	}
 }
 
 func TestBrokenFileImageReleasesTheVerse(t *testing.T) {
@@ -245,6 +265,61 @@ func TestLangeDiagramIsAnImage(t *testing.T) {
 	raw, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil || len(raw) < 8 || string(raw[:8]) != "\x89PNG\r\n\x1a\n" {
 		t.Fatalf("1 Kings 6 picture: %v %d", err, len(raw))
+	}
+}
+
+func TestBridgeDiagramKeepsThePicture(t *testing.T) {
+	got := finishCommentaryLinks(`<img src="data:image/png;base64,AAAA<ref onclick='lex("<num>H6")'><num>H6</ref></num>BBBB=">`)
+	if strings.Contains(got, "<ref") || strings.Contains(got, "<num>") || !strings.Contains(got, `data:image/png;base64,AAAAH6BBBB=`) {
+		t.Fatalf("bridge = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/commentaries/cBridge.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 23, 0, 0, "eng")
+	if strings.Contains(live, "<num>") || strings.Contains(live, `lex("`) {
+		t.Fatal("Bridgeway Isaiah still spills the picture onto the page")
+	}
+	i := strings.Index(live, "data:image/png;base64,")
+	if i < 0 {
+		t.Fatal("Bridgeway Isaiah picture is missing")
+	}
+	rest := live[i+len("data:image/png;base64,"):]
+	end := strings.IndexAny(rest, `"'`)
+	if end < 0 {
+		t.Fatal("Bridgeway picture data did not close")
+	}
+	b64 := rest[:end]
+	if pad := len(b64) % 4; pad != 0 {
+		b64 += strings.Repeat("=", 4-pad)
+	}
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil || len(raw) < 8 || string(raw[:8]) != "\x89PNG\r\n\x1a\n" {
+		t.Fatalf("Bridgeway Isaiah picture: %v %d", err, len(raw))
+	}
+	constable := home + "/biblemate/data_custom/commentaries/cConstable.commentary"
+	if _, err := os.Stat(constable); err != nil {
+		return
+	}
+	exodus := FetchCommentary(constable, 2, 12, 0, "eng")
+	if strings.Contains(exodus, "<num>") || strings.Contains(exodus, `lex("`) {
+		t.Fatal("Constable Exodus 12 still spills the picture onto the page")
+	}
+	i = strings.Index(exodus, "data:image/png;base64,")
+	if i < 0 {
+		t.Fatal("Constable Exodus 12 picture is missing")
+	}
+	rest = exodus[i+len("data:image/png;base64,"):]
+	end = strings.IndexAny(rest, `"'`)
+	b64 = rest[:end]
+	if pad := len(b64) % 4; pad != 0 {
+		b64 += strings.Repeat("=", 4-pad)
+	}
+	raw, err = base64.StdEncoding.DecodeString(b64)
+	if err != nil || len(raw) < 8 || string(raw[:8]) != "\x89PNG\r\n\x1a\n" {
+		t.Fatalf("Constable Exodus 12 picture: %v %d", err, len(raw))
 	}
 }
 
@@ -1320,6 +1395,263 @@ func TestStrayBoldDoesNotSwallowTheParagraph(t *testing.T) {
 	lev := FetchCommentary(whedon, 3, 16, 0, "eng")
 	if strings.Contains(lev, "SECTION 2. —<b>") || !strings.Contains(lev, "SECTION 2. — PRIESTLY.</b>") {
 		t.Fatal("Whedon Leviticus 16 still leaves the section heading open")
+	}
+}
+
+func TestBoldHeadingEndsAtTheCrossedItalic(t *testing.T) {
+	got := finishCommentaryLinks(`<b>Verse 26. Seven days (<ref onclick="bcv(2,29,37)">Exod 29:37</ref> </i> next`)
+	if !strings.Contains(got, "</ref> </b></i>") || strings.Contains(got, "</b></b>") {
+		t.Fatalf("verse = %s", got)
+	}
+	kept := finishCommentaryLinks(`<b>He says <i>love</i> and stays bold</b>`)
+	if strings.Contains(kept, "love</b>") || !strings.Contains(kept, "<i>love</i> and stays bold</b>") {
+		t.Fatalf("kept = %s", kept)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cJFB.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 26, 43, 0, "eng")
+	low := strings.ToLower(live)
+	if strings.Count(low, "<b>")+strings.Count(low, "<b ") != strings.Count(low, "</b>") {
+		t.Fatal("JFB Ezekiel 43 still leaves a bold heading open")
+	}
+	if !strings.Contains(live, "altar (</b></i>") || !strings.Contains(live, "accept you</b></i>") {
+		t.Fatal("JFB Ezekiel 43 no longer ends the verse heading at the italic")
+	}
+}
+
+func TestItalicPhraseEndsBeforeTheNextOne(t *testing.T) {
+	title := finishCommentaryLinks(`<i>de Fuga in Pers. 2; <i>adv. Marc</i>. v. 12)`)
+	if !strings.Contains(title, "<i>de Fuga in Pers. 2; </i><i>adv. Marc</i>") || strings.Contains(title, "2; <i>adv") {
+		t.Fatalf("titles = %s", title)
+	}
+	kept := finishCommentaryLinks(`<i>) <i>kat'</i>`)
+	if !strings.Contains(kept, "<i>kat'</i>") || strings.Contains(kept, "kat'</i></i>") {
+		t.Fatalf("greek = %s", kept)
+	}
+	quote := finishCommentaryLinks(`<i>Ye are My witnesses</p><p>What is a witness?`)
+	if strings.Contains(quote, "witnesses</p>") || !strings.Contains(quote, "witnesses</i></p><p>What") {
+		t.Fatalf("witnesses = %s", quote)
+	}
+	across := finishCommentaryLinks(`<i>across</p><p>the page</i>`)
+	if strings.Contains(across, "</i></p>") || !strings.Contains(across, "<i>across</p><p>the page</i>") {
+		t.Fatalf("across = %s", across)
+	}
+	peter := finishCommentaryLinks(`<b>The Second Epistle General<br>of<br>PETER/b></p><p>Introduction</p>`)
+	if strings.Contains(peter, "PETER/b>") || !strings.Contains(peter, "PETER</b></p><p>Introduction") {
+		t.Fatalf("peter = %s", peter)
+	}
+	home, _ := os.UserHomeDir()
+	greek := home + "/biblemate/data/commentaries/cCGrk.commentary"
+	if _, err := os.Stat(greek); err == nil {
+		live := FetchCommentary(greek, 47, 1, 0, "eng")
+		if strings.Contains(live, "Pers. 2; <i>adv") || !strings.Contains(live, "Pers. 2; </i><i>adv. Marc</i>") {
+			t.Fatal("Cambridge Greek 2 Corinthians 1 still leaves the first title italic open")
+		}
+	}
+	bi := home + "/biblemate/data/commentaries/cBI.commentary"
+	if _, err := os.Stat(bi); err == nil {
+		live := FetchCommentary(bi, 23, 43, 0, "eng")
+		if strings.Contains(live, "witnesses</p>") || !strings.Contains(live, "witnesses</i>") {
+			t.Fatal("Biblical Illustrator Isaiah 43 still leaves the witness line italic")
+		}
+	}
+	bracket := finishCommentaryLinks(`<p><b>1.</b> <i>] In the chapter <i>villages, </i>next`)
+	if strings.Contains(bracket, "<i>]") || !strings.Contains(bracket, "] In the chapter") || !strings.Contains(bracket, "<i>villages, </i>") {
+		t.Fatalf("bracket = %s", bracket)
+	}
+	keptBracket := finishCommentaryLinks(`<lat>word</lat><i>]</i>`)
+	if !strings.Contains(keptBracket, "<i>]</i>") {
+		t.Fatalf("kept bracket = %s", keptBracket)
+	}
+	german := finishCommentaryLinks(`<i>Der 1</a> <i>Thess.-Brief</i>`)
+	if strings.Contains(german, "</a>") || !strings.Contains(german, "<i>Der 1</i>") || !strings.Contains(german, "<i>Thess.-Brief</i>") {
+		t.Fatalf("german = %s", german)
+	}
+	cell := finishCommentaryLinks(`<td><b><ref onclick="bcv(53,3,17)">2Th 3:17</ref></td><td><b>Final Greeting</b></td>`)
+	if !strings.Contains(cell, "</b></td>") || !strings.Contains(cell, "<b>Final Greeting</b>") {
+		t.Fatalf("cell = %s", cell)
+	}
+	keptCell := finishCommentaryLinks(`<b>across</td>the row</b>`)
+	if strings.Contains(keptCell, "</b></td>") || !strings.Contains(keptCell, "<b>across</td>the row</b>") {
+		t.Fatalf("kept cell = %s", keptCell)
+	}
+	calvin := home + "/biblemate/data/commentaries/cCalvin.commentary"
+	if _, err := os.Stat(calvin); err == nil {
+		acts := FetchCommentary(calvin, 44, 14, 0, "eng")
+		if strings.Contains(acts, "<i>]") || !strings.Contains(acts, "] In the chapter") {
+			t.Fatal("Calvin Acts 14 still opens italic on the bracket")
+		}
+	}
+	if _, err := os.Stat(greek); err == nil {
+		thess := FetchCommentary(greek, 53, 1, 0, "eng")
+		if strings.Contains(thess, "Der 1</a>") || !strings.Contains(thess, "Der 1</i>") {
+			t.Fatal("Cambridge Greek 2 Thessalonians 1 still closes the title with an anchor")
+		}
+	}
+	ivp := home + "/biblemate/data_custom/commentaries/cIVPNTC.commentary"
+	if _, err := os.Stat(ivp); err == nil {
+		outline := FetchCommentary(ivp, 53, 0, 0, "eng")
+		if !strings.Contains(outline, "</b></td>") || !strings.Contains(outline, "Final Greeting</b>") {
+			t.Fatal("IVP 2 Thessalonians outline still leaves the reference bold")
+		}
+	}
+	egnt := home + "/biblemate/data/commentaries/cEGNT.commentary"
+	if _, err := os.Stat(egnt); err == nil {
+		live := FetchCommentary(egnt, 61, 1, 0, "eng")
+		if strings.Contains(live, "PETER/b>") || !strings.Contains(live, "PETER</b>") {
+			t.Fatal("Expositor’s Greek Testament 2 Peter still leaves the introduction bold")
+		}
+	}
+}
+
+func TestNestedVerseLinkCloses(t *testing.T) {
+	dash := finishCommentaryLinks(`（<a href="javascript:void(0)" onclick="cr(10,2,16)">-<a href="javascript:void(0)" onclick="cr(10,2,17)">17</a>）誤會神的愛`)
+	if !strings.Contains(dash, `emitEvent('cr', [10,2,16])`) || !strings.Contains(dash, `emitEvent('cr', [10,2,17])`) || !strings.Contains(dash, ">2:16-</a>") || !strings.Contains(dash, ">17</a>）誤會神的愛") || strings.Contains(dash, ">-<") {
+		t.Fatalf("dash = %s", dash)
+	}
+	kept := finishCommentaryLinks(`<a href="javascript:void(0)" onclick="cr(530,1,20)"><a href="javascript:void(0)" onclick="cr(530,1,20)">林前 1:20b</a></a>`)
+	if strings.Count(kept, `emitEvent('cr', [530,1,20])`) != 2 || !strings.Contains(kept, ">林前 1:20b</a></a>") {
+		t.Fatalf("kept = %s", kept)
+	}
+	isaiah := finishCommentaryLinks(`（<a href='B:290 <a href="javascript:void(0)" onclick="cr(290,53,1)">53:1</a> 下-<a href="javascript:void(0)" onclick="cr(290,53,3)">3</a'>>1下-3</a>）（二）基督釘十字架`)
+	if strings.Contains(isaiah, "href='B:") || !strings.Contains(isaiah, `emitEvent('cr', [290,53,1])`) || !strings.Contains(isaiah, `emitEvent('cr', [290,53,3])`) || !strings.Contains(isaiah, ">53:1</a>") || !strings.Contains(isaiah, ">3</a>") || !strings.Contains(isaiah, "）（二）基督釘十字架") {
+		t.Fatalf("isaiah = %s", isaiah)
+	}
+	home, _ := os.UserHomeDir()
+	recovery := home + "/biblemate/data_custom/commentaries/c聖經恢復本串珠.commentary"
+	if _, err := os.Stat(recovery); err == nil {
+		gen := FetchCommentary(recovery, 1, 3, 0, "eng")
+		if strings.Contains(gen, ">-<") || !strings.Contains(gen, ">2:16-</a>") || !strings.Contains(gen, "）誤會神的愛") {
+			t.Fatal("Recovery Version Genesis 3 still leaves the note inside the verse link")
+		}
+		isa := FetchCommentary(recovery, 23, 53, 0, "eng")
+		if strings.Contains(isa, "href='B:") || !strings.Contains(isa, `emitEvent('cr', [290,53,1])`) || !strings.Contains(isa, "）（二）基督釘十字架") {
+			t.Fatal("Recovery Version Isaiah 53 still swallows the verse links")
+		}
+	}
+}
+
+func TestLangeSectionRuleShows(t *testing.T) {
+	got := finishCommentaryLinks(`<a href='book://Lange.23'>Introduction</a><hr1><p>I. THE THREEFOLD INTRODUCTION</p>`)
+	if strings.Contains(got, "<hr1>") || !strings.Contains(got, ">Introduction</a><hr><p>I. THE THREEFOLD INTRODUCTION</p>") {
+		t.Fatalf("rule = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cLange.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 23, 1, 0, "eng")
+	if strings.Contains(live, "<hr1>") || !strings.Contains(live, ">Introduction</a><hr>") || !strings.Contains(live, "I. THE THREEFOLD INTRODUCTION") {
+		t.Fatal("Lange Isaiah still hides the line under Introduction")
+	}
+}
+
+func TestThemeNumberShowsItsName(t *testing.T) {
+	got := finishCommentaryLinks(`God, <i>living</i> — <a href='javascript:void(0)' onclick='searchThirdDictionary("DBT", "1080-God, living and self-sustaining")'>1080</a>`)
+	if strings.Contains(got, "searchThirdDictionary") || !strings.Contains(got, `title="1080. God, living and self-sustaining">1080</span>`) {
+		t.Fatalf("theme = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/commentaries/cDBT.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 1, 1, 0, "eng")
+	if strings.Contains(live, "searchThirdDictionary") || !strings.Contains(live, `title="1080. God, living and self-sustaining"`) {
+		t.Fatal("Dictionary of Bible Themes still calls a missing dictionary for 1080")
+	}
+}
+
+func TestBareVerseAnchorOpensTheSameBook(t *testing.T) {
+	got := finishCommentaryLinks(`<vid id="v46.13.2" onclick="bcv(46,13,2)"></vid> note on <a 12:27</a>.`)
+	if strings.Contains(got, "<a 12:") || !strings.Contains(got, `emitEvent('bcv', [46,12,27])`) || !strings.Contains(got, ">12:27</ref>.") {
+		t.Fatalf("verse = %s", got)
+	}
+	plain := finishCommentaryLinks(`note on <a 12:27</a>.`)
+	if strings.Contains(plain, "<a ") || !strings.Contains(plain, "note on 12:27.") {
+		t.Fatalf("plain = %s", plain)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cCGrk.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 46, 13, 0, "eng")
+	if strings.Contains(live, "<a 12:27") || !strings.Contains(live, `emitEvent('bcv', [46,12,27])`) || !strings.Contains(live, ">12:27</ref>") {
+		t.Fatal("Cambridge Greek 1 Corinthians 13 still hides the note on 12:27")
+	}
+}
+
+func TestItalicCitationEndsBeforeTheNextTitle(t *testing.T) {
+	phil := finishCommentaryLinks(`<i><ref onclick="bcv(50,4,1)">Phil 4</ref>., p. 150. <i>Instit. Orat.</i> 6:3`)
+	if !strings.Contains(phil, "p. 150. </i><i>Instit. Orat.</i>") || strings.Contains(phil, "150. <i>Instit") {
+		t.Fatalf("phil = %s", phil)
+	}
+	tim := finishCommentaryLinks(`<i><ref onclick="bcv(44,1,1)">Acts 1</ref> <i>Tim.</i> and tell us`)
+	if !strings.Contains(tim, "</ref> </i><i>Tim.</i> and tell us") {
+		t.Fatalf("tim = %s", tim)
+	}
+	kept := finishCommentaryLinks(`<i>) Because see <ref onclick="bcv(10,6,14)">2Sam 6:14</ref> the <i>Jews </i>at their festivals`)
+	if strings.Contains(kept, "the </i><i>Jews") || !strings.Contains(kept, "the <i>Jews </i>") {
+		t.Fatalf("jews = %s", kept)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/commentaries/cCGrk.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 53, 3, 0, "eng")
+	if strings.Contains(live, "Latin, <i>Instit") || !strings.Contains(live, "</i><i>Instit. Orat.</i>") {
+		t.Fatal("Cambridge Greek 2 Thessalonians 3 still leaves the Demosthenes citation italic")
+	}
+	titus := FetchCommentary(path, 56, 1, 0, "eng")
+	if !strings.Contains(titus, "</i><i>Tim.</i>") || strings.Contains(titus, "</ref> <i>Tim.") {
+		t.Fatal("Cambridge Greek Titus 1 still leaves 1 Timothy’s sentence italic")
+	}
+}
+
+func TestUnderlineEndsBeforeTheVerseRule(t *testing.T) {
+	got := finishCommentaryLinks(`<u>默西亞來臨爲止。見<a href="javascript:void(0)">迦4:4</a>。<vid id="v88.14.10"></vid><hr><u><b>14:10</b></u>此段`)
+	if !strings.Contains(got, "。</u><vid") || !strings.Contains(got, "<u><b>14:10</b></u>此段") {
+		t.Fatalf("tob = %s", got)
+	}
+	kept := finishCommentaryLinks(`<u>quote</p><hr><vid id="v46.10.23"></vid><u><b>10:23</b></u>`)
+	if strings.Contains(kept, "</u><hr>") || !strings.Contains(kept, "quote</u></p>") {
+		t.Fatalf("barnes = %s", kept)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/commentaries/c思高聖經注釋.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 88, 14, 0, "eng")
+	if strings.Contains(live, "弗1:10</a>。<vid") || !strings.Contains(live, "</u><vid") {
+		t.Fatal("Sigao Tobit 14 still leaves the Messiah line underlined")
+	}
+}
+
+func TestNameUnderlineClosesBeforeTheSentence(t *testing.T) {
+	got := finishCommentaryLinks(`<u>耶穌<u>又安慰他們`)
+	if strings.Contains(got, "耶穌<u>") || !strings.Contains(got, "<u>耶穌</u>又安慰他們") {
+		t.Fatalf("name = %s", got)
+	}
+	nested := finishCommentaryLinks(`<u>给<u>亚伦</u>穿上圣衣</u>`)
+	if !strings.Contains(nested, "<u>给<u>亚伦</u>穿上圣衣</u>") {
+		t.Fatalf("nested = %s", nested)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/commentaries/c思高聖經注釋.commentary"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchCommentary(path, 43, 14, 0, "eng")
+	low := strings.ToLower(live)
+	if strings.Contains(live, "耶穌<u>") || strings.Count(low, "<u>") != strings.Count(low, "</u>") {
+		t.Fatal("Sigao John 14 still leaves the name underline open")
 	}
 }
 

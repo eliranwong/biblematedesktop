@@ -1495,7 +1495,72 @@ var (
 	nestedRefSchemeRe = regexp.MustCompile(`(?i)<ref onclick="bcv\((\d+),(\d+),(\d+)\)">([^<]{1,48}?);\s*<a href=['"]ref://(\d+)\.(\d+)\.(\d+);['"]>([^<]{1,48})</ref>`)
 )
 
+// brokenInlineBookCodeRe matches a chain link whose address swallowed the
+// next two verse links, as in the Recovery Version note on Isaiah 53.
+// unclosedNestedAnchorRe matches a verse link that opened again before it
+// closed, so the rest of the note stayed inside the first link.
+var (
+	brokenInlineBookCodeRe = regexp.MustCompile(`(?s)<a href='B:\d+\s+(<a href="javascript:void\(0\)" onclick="cr\(\d+,\d+,\d+\)">[^<]*</a>\s*[^<]{0,12}<a href="javascript:void\(0\)" onclick="cr\(\d+,\d+,\d+\)">[^<]*)</a'>>[^<]*</a>`)
+	unclosedNestedAnchorRe = regexp.MustCompile(`(?i)(<a href="javascript:void\(0\)" onclick="cr\((\d+),(\d+),(\d+)\)">)([^<]{1,8})(<a href="javascript:void\(0\)" onclick="cr\((\d+),(\d+),(\d+)\)">[^<]*</a>)([^<])`)
+)
+
+func repairNestedAnchors(s string) string {
+	if strings.Contains(s, "href='B:") {
+		s = brokenInlineBookCodeRe.ReplaceAllString(s, "$1</a>")
+	}
+	if !strings.Contains(s, "<a ") {
+		return s
+	}
+	return unclosedNestedAnchorRe.ReplaceAllStringFunc(s, func(m string) string {
+		p := unclosedNestedAnchorRe.FindStringSubmatch(m)
+		if len(p) != 11 {
+			return m
+		}
+		if p[5] == "-" && p[2] == p[7] && p[3] == p[8] {
+			return `<a href="javascript:void(0)" onclick="cr(` + p[2] + `,` + p[3] + `,` + p[4] + `)">` + p[3] + `:` + p[4] + `-</a>` + p[6] + p[10]
+		}
+		return p[1] + p[5] + `</a>` + p[6] + p[10]
+	})
+}
+
+// bareVerseAnchorRe matches a same-book verse whose link lost its address,
+// as in the Cambridge Greek Testament’s “note on <a 12:27</a>”.
+var bareVerseAnchorRe = regexp.MustCompile(`<a\s+(\d+):(\d+)</a>`)
+var nearbyBookRe = regexp.MustCompile(`bcv\((\d+),`)
+
+func repairBareVerseAnchors(s string) string {
+	if !strings.Contains(s, "<a ") {
+		return s
+	}
+	matches := bareVerseAnchorRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range matches {
+		chapter, _ := strconv.Atoi(s[m[2]:m[3]])
+		verse, _ := strconv.Atoi(s[m[4]:m[5]])
+		book := 0
+		if prev := nearbyBookRe.FindAllStringSubmatch(s[:m[0]], -1); len(prev) > 0 {
+			book, _ = strconv.Atoi(prev[len(prev)-1][1])
+		}
+		label := s[m[2]:m[3]] + ":" + s[m[4]:m[5]]
+		b.WriteString(s[last:m[0]])
+		if book > 0 && verseInBook(book, chapter, verse) {
+			b.WriteString(fmt.Sprintf(`<ref onclick="bcv(%d,%d,%d)">%s</ref>`, book, chapter, verse, label))
+		} else {
+			b.WriteString(label)
+		}
+		last = m[1]
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
 func repairCommentaryCitations(s string) string {
+	s = repairNestedAnchors(s)
+	s = repairBareVerseAnchors(s)
 	if strings.Contains(s, "B:B:") {
 		s = doubledBookCodeRe.ReplaceAllStringFunc(s, func(m string) string {
 			parts := doubledBookCodeRe.FindStringSubmatch(m)
@@ -1726,6 +1791,7 @@ func repairCrossedEmphasis(s string) string {
 	if s == "" || (!strings.Contains(s, "<b>") && !strings.Contains(s, "</b>")) {
 		return s
 	}
+	s = closeBoldAtCrossedItalic(s)
 	s = boldThenItalicRe.ReplaceAllStringFunc(s, func(m string) string {
 		sub := boldThenItalicRe.FindStringSubmatch(m)
 		if len(sub) != 3 || sub[2] != "" {
