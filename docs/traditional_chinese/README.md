@@ -34,7 +34,7 @@
 - [常見問題 FAQ 與疑難排解](basics/faq.md) — macOS Gatekeeper、資料庫更新、離線使用、語義搜索與代理偵測
 
 ### [介面與工作區](layout/README.md)
-- 可調整大小的雙窗格分隔線、僅聖經／雙窗格／僅工具佈局、左側抽屜選單、聖經與工具標籤頁（1–10 個）、獨立窗格同步，以及**多工具工作區**（1–5 欄、高度縮放、內建與自訂預設佈局）
+- 可調整大小的雙窗格分隔線、僅聖經／雙窗格／僅工具佈局、左側抽屜選單、聖經與工具標籤頁、獨立窗格同步，以及**多工具工作區**（1–5 欄、高度縮放、內建與自訂預設佈局）
 
 ### [聖經與原文](bibles/README.md)
 - [聖經譯本與閱讀器功能](bibles/bible_translations.md) — 連貫段落、標題、詩體縮排、紅字標示、腳註、次經／新約書卷清單、經文螢光標記、右鍵選單與匯出
@@ -42,7 +42,7 @@
 
 ### [研經工具](tools/README.md)
 - [聖經註釋](tools/tool_commentary.md) — 30+ 經典註釋書、AI 註釋、常用列、直接語法、可點擊經文與腳註
-- [書卷分析與 Parousia](tools/tool_analysis.md) — 66 卷書十段結構分析與 Parousia 教導大綱
+- [書卷分析](tools/tool_analysis.md) — 66 卷書十段結構分析
 - [整章摘要](tools/tool_summary.md) — 簡潔的 AI 整章概覽與章節導覽
 - [經文串珠](tools/tool_xrefs.md) — ScrollMapper 串珠展開與書卷／章節分佈長條圖（支援 PNG 匯出）
 - [經文寶庫 (TSKe)](tools/tool_treasury.md) — 經典逐詞經文串珠與人物／地點／Strong's 連結

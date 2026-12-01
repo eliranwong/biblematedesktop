@@ -117,8 +117,6 @@
 | `search_mode` | `1` | `1`=字面、`2`=正则表达式、`3`=语义 |
 | `search_case_sensitivity` | `false` | 字面搜索是否区分大小写 |
 | `layout` | `2` | `1`=只显示圣经区、`2`=圣经区 + 工具区、`3`=只显示工具区 |
-| `default_number_of_tabs1` | `3` | 默认圣经标签页数量（1–10） |
-| `default_number_of_tabs2` | `3` | 默认工具标签页数量（1–10） |
 | `layout_swap_button` | `true` | 显示浮动布局切换按钮 |
 | `bible_select_button` | `true` | 显示浮动跳转／圣经选择按钮 |
 | `multitool_cols` | `2` | 多工具工作区栏数（1–5） |

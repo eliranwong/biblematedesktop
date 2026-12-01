@@ -34,7 +34,7 @@ See the [main README](../../README.md) for download links and quick-start build 
 - [FAQ & Troubleshooting](basics/faq.md) — Common questions, Gatekeeper, library sync, semantic search, and agent discovery
 
 ### [Layout & Workspace](layout/README.md)
-- Resizable two-pane splitter, Bible-Only / Split / Tools-Only layouts, Left Drawer, Bible & Tool tabs (1–10), per-pane sync, and **Multi-Tool Workspace** (1–5 columns, height scale, built-in & custom presets)
+- Resizable two-pane splitter, Bible-Only / Split / Tools-Only layouts, Left Drawer, Bible & Tool tabs, per-pane sync, and **Multi-Tool Workspace** (1–5 columns, height scale, built-in & custom presets)
 
 ### [Bibles & Original Languages](bibles/README.md)
 - [Bible Translations & Reader Features](bibles/bible_translations.md) — Prose paragraphs, headings, poetry, red-letter text, footnotes, Apocrypha/NT book lists, verse highlighting, context menus, and exports
@@ -42,7 +42,7 @@ See the [main README](../../README.md) for download links and quick-start build 
 
 ### [Study Tools](tools/README.md)
 - [Bible Commentary](tools/tool_commentary.md) — 30+ classic commentaries, AI Commentaries, favorites bar, direct syntax, clickable citations & footnotes
-- [Book Analysis & Parousia](tools/tool_analysis.md) — 10-section book studies for all 66 books and Parousia teaching outlines
+- [Book Analysis](tools/tool_analysis.md) — 10-section book studies for all 66 books
 - [Chapter Summary](tools/tool_summary.md) — Concise AI-generated chapter overviews and navigation
 - [Cross-References](tools/tool_xrefs.md) — ScrollMapper expansion, distribution bar charts (PNG export), filtering
 - [Treasury of Scripture Knowledge (TSKe)](tools/tool_treasury.md) — Classic verse-by-verse cross-reference treasure trove

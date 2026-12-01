@@ -117,8 +117,6 @@ Some workspace, tool, and state preferences are managed directly in their respec
 | `search_mode` | `1` | `1`=Literal, `2`=Regex, `3`=Semantic |
 | `search_case_sensitivity` | `false` | Case-sensitive literal search |
 | `layout` | `2` | `1`=Bible Area Only, `2`=Bible + Tool Areas, `3`=Tool Area Only |
-| `default_number_of_tabs1` | `3` | Default Bible tabs (1–10) |
-| `default_number_of_tabs2` | `3` | Default Tool tabs (1–10) |
 | `layout_swap_button` | `true` | Show floating layout swap button |
 | `bible_select_button` | `true` | Show floating Go / Bible select button |
 | `multitool_cols` | `2` | Multi-Tool columns (1–5) |

@@ -117,8 +117,6 @@
 | `search_mode` | `1` | `1`=字面、`2`=正則表達式、`3`=語義 |
 | `search_case_sensitivity` | `false` | 字面搜索是否區分大小寫 |
 | `layout` | `2` | `1`=只顯示聖經區、`2`=聖經區 + 工具區、`3`=只顯示工具區 |
-| `default_number_of_tabs1` | `3` | 預設聖經分頁數量（1–10） |
-| `default_number_of_tabs2` | `3` | 預設工具分頁數量（1–10） |
 | `layout_swap_button` | `true` | 顯示浮動佈局切換按鈕 |
 | `bible_select_button` | `true` | 顯示浮動跳轉／聖經選擇按鈕 |
 | `multitool_cols` | `2` | 多工具工作區欄數（1–5） |

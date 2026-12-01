@@ -33,7 +33,6 @@
 | `NET:::John 3:16` | 指定使用 `NET` 译本打开 `John 3:16` |
 | `barnes:::John 3:16` | 在工具窗格打开 Barnes 注释书的 `John 3:16` |
 | `xrefs:::Rom 8:28` | 打开 `Rom 8:28` 的经文串珠 |
-| `parousia:::` / `parousia_zh:::` | 打开 Parousia 教导大纲（英文／中文） |
 | `.help` | 列出所有支持的三冒号（`:::`）查询命令 |
 | `.resources` | 列出所有已检测到的圣经、注释、词典与参考资源代码 |
 

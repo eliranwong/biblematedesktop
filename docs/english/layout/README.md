@@ -25,9 +25,9 @@ Click the hamburger/drawer icon in the top-left corner to open the **Left Drawer
 
 ---
 
-## Bible Tabs & Tool Tabs (1–10)
+## Bible Tabs & Tool Tabs
 
-- **Multiple Tabs**: Keep up to **10 Bible tabs** and **10 Tool tabs** open simultaneously (configurable via `default_number_of_tabs1` and `default_number_of_tabs2` in Settings; default is `3` each).
+- **Multiple Tabs**: Open as many **Bible tabs** and **Tool tabs** as you need; your open tabs are saved and restored automatically across sessions.
 - **Tab Management**:
   - Click `+` to open a new Bible tab (choosing a translation) or a new Tool tab (choosing any tool or parallel Bible).
   - Drag or reorder tabs, close individual tabs, or **Close Other Tabs** from the tab menu.

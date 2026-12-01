@@ -1,6 +1,6 @@
-# Book Analysis & Parousia
+# Book Analysis
 
-Understanding the big picture of a biblical book prevents taking individual verses out of context. **Book Analysis** provides structured whole-book scholarship for all 66 books, while **Parousia** offers curated topical teaching outlines.
+Understanding the big picture of a biblical book prevents taking individual verses out of context. **Book Analysis** provides structured whole-book scholarship for all 66 books.
 
 ---
 
@@ -27,13 +27,3 @@ For any of the 66 books of the Bible, Book Analysis organizes scholarship into 1
 - **Navigate**: Use the Book Picker dropdown to switch to any of the 66 books.
 - **Click Verses**: Every verse reference in the outline or body opens directly in the Bible pane.
 - **Export**: Copy or export all 10 sections cleanly as **`.txt`** or **`.docx`**.
-
----
-
-## Parousia Teaching Outlines
-
-**Parousia** provides structured biblical teaching outlines in both English and Chinese:
-- Open directly from the **Left Drawer** or via **Quick Search**:
-  - `parousia:::` (English)
-  - `parousia_zh:::` (Chinese)
-- Every verse chip inside an outline is clickable and opens that passage in the Bible pane for immediate verification and study.

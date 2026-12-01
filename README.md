@@ -26,7 +26,7 @@
 
 ### Native Two-Pane Workspace
 - **Resizable Split View**: Drag the divider between the Bible pane and the Study Tools pane; your preferred width is saved automatically. Switch anytime between **Bible Only**, **Split (Both)**, and **Tools Only** layouts.
-- **Up to 10 Bible Tabs & 10 Tool Tabs**: Configure default tab counts in Settings, reorder tabs, close other tabs, or open a **Multi-Tool Workspace** with 1–5 columns, adjustable pane heights (`0.5x`–`2.5x`), and built-in presets (*Chapter Study*, *Verse Deep Dive*, *Word & Topic Study*, *Study & Notes*) plus custom saved presets.
+- **Multiple Bible & Tool Tabs**: Open multiple Bible and Tool tabs in each pane (restored automatically across sessions), reorder tabs, close other tabs, or open a **Multi-Tool Workspace** with 1–5 columns, adjustable pane heights (`0.5x`–`2.5x`), and built-in presets (*Chapter Study*, *Verse Deep Dive*, *Word & Topic Study*, *Study & Notes*) plus custom saved presets.
 - **Synchronized Navigation & History**: Back/Forward navigation (`Alt+Left` / `Alt+Right`), synced scrolling between panes and tools, dynamic window title (`[NET] John 3:16 · Commentary`), and full **English**, **Traditional Chinese (繁體中文)**, and **Simplified Chinese (简体中文)** localization.
 
 ### 6 Bible Reading Modes & Original Languages
@@ -41,7 +41,7 @@
 - **Mutual Highlighting**: Hovering a Hebrew or Greek word highlights its clause, matching Strong's/lexical occurrences across parallel panes, and the focal word.
 
 ### Complete Study Tools & Search
-- **Commentaries & Analysis**: 30+ classic commentaries (Barnes, Henry, Clarke, Gill, Calvin, Pulpit, etc.) + AI Commentaries, **Book Analysis** (10 structured sections), **Chapter Summaries**, and **Parousia** teaching outlines.
+- **Commentaries & Analysis**: 30+ classic commentaries (Barnes, Henry, Clarke, Gill, Calvin, Pulpit, etc.) + AI Commentaries, **Book Analysis** (10 structured sections), and **Chapter Summaries**.
 - **Cross-References & Treasury**: ScrollMapper cross-reference expansion with book/chapter distribution bar charts (PNG exportable), filtering, and **Treasury of Scripture Knowledge (TSKe)** with clickable person/place/Strong's links.
 - **Morphology & Indexes**: Per-word morphology cards with tag filtering and parsing breakdowns; **Book, Chapter, and Verse Indexes** with People Relationship Graphs, Chapter Maps, and Original/Translation Vocabulary (with `1x` hapax and `2-3x` rare word badges).
 - **Comparison**: Sticky **Chapter Comparison** table (Verse-by-Verse with English & Chinese word-diff highlighting, or Side-by-Side) and **Verse Comparison** across up to 6 translations.

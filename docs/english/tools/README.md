@@ -7,7 +7,7 @@ BibleMate AI Desktop includes a rich suite of study tools that stay synchronized
 | Tool | Purpose | Guide |
 |---|---|---|
 | **Bible Commentary** | 30+ classic commentaries + AI Commentaries (`AIC`, `AIC_tc`, `AIC_sc`) | [Bible Commentary](tool_commentary.md) |
-| **Book Analysis & Parousia** | 10-section book studies for all 66 books & Parousia teaching outlines | [Book Analysis & Parousia](tool_analysis.md) |
+| **Book Analysis** | 10-section book studies for all 66 books | [Book Analysis](tool_analysis.md) |
 | **Chapter Summary** | Concise AI-generated chapter overviews | [Chapter Summary](tool_summary.md) |
 | **Cross-References** | ScrollMapper cross-reference expansion & distribution bar charts | [Cross-References](tool_xrefs.md) |
 | **Treasury (TSKe)** | Treasury of Scripture Knowledge with clickable person/place/Strong's links | [Treasury (TSKe)](tool_treasury.md) |

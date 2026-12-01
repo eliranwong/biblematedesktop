@@ -33,7 +33,6 @@ The **Quick Search** box in the top toolbar is a universal command bar. Type any
 | `NET:::John 3:16` | Opens `John 3:16` specifically in the `NET` translation |
 | `barnes:::John 3:16` | Opens Barnes' Commentary on `John 3:16` in the Tool pane |
 | `xrefs:::Rom 8:28` | Opens Cross-References for `Rom 8:28` |
-| `parousia:::` / `parousia_zh:::` | Opens Parousia teaching outlines (English / Chinese) |
 | `.help` | Lists supported triple-colon (`:::`) query commands |
 | `.resources` | Lists all discovered Bible, commentary, lexicon, and reference codes |
 

@@ -7,7 +7,7 @@ BibleMate AI Desktop 内置一套丰富的研经工具，能够与您的圣经�
 | 工具 | 用途 | 指南 |
 |---|---|---|
 | **圣经注释** | 30+ 经典注释书＋AI 注释（`AIC`、`AIC_tc`、`AIC_sc`） | [圣经注释](tool_commentary.md) |
-| **书卷分析与 Parousia** | 66 卷书十段结构分析与 Parousia 教导大纲 | [书卷分析与 Parousia](tool_analysis.md) |
+| **书卷分析** | 66 卷书十段结构分析 | [书卷分析](tool_analysis.md) |
 | **整章摘要** | 简洁的 AI 整章概览 | [整章摘要](tool_summary.md) |
 | **经文串珠** | ScrollMapper 串珠展开与分布柱状图 | [经文串珠](tool_xrefs.md) |
 | **经文宝库 (TSKe)** | 经文宝库（含人物／地点／Strong's 可点击链接） | [经文宝库 (TSKe)](tool_treasury.md) |
