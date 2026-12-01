@@ -1332,6 +1332,10 @@ func TestBoldBeforeTheVerseRuleDoesNotRunOn(t *testing.T) {
 	if !strings.Contains(kept, "<b><hr>Woe</b>") || !strings.Contains(kept, " next") {
 		t.Fatalf("kept = %s", kept)
 	}
+	bkc := prepareVerseCommentary("", `<p><b><vid id="v26.23.4"></vid><hr><ref onclick="bcv(26,23,4)"><u><b>23:4</b></u></ref><br><p>After describing their character`, "eng", 26, 23)
+	if strings.Contains(strings.ToLower(bkc), "<b><vid") || !strings.Contains(bkc, "<b>23:4</b>") || !strings.Contains(bkc, "After describing their character") {
+		t.Fatalf("bkc = %s", bkc)
+	}
 	home, _ := os.UserHomeDir()
 	kd := home + "/biblemate/data/commentaries/cKD.commentary"
 	if _, err := os.Stat(kd); err != nil {
@@ -1343,6 +1347,17 @@ func TestBoldBeforeTheVerseRuleDoesNotRunOn(t *testing.T) {
 	closes := strings.Count(low, "</b>")
 	if strings.Contains(low, "<b><hr") || opens-closes > 1 || !strings.Contains(live, "<b>5:5</b>") {
 		t.Fatalf("Isaiah 5 bold still runs on: open %d close %d", opens, closes)
+	}
+	bkcPath := home + "/biblemate/data_custom/commentaries/cBKC.commentary"
+	if _, err := os.Stat(bkcPath); err != nil {
+		return
+	}
+	ezekiel := FetchCommentary(bkcPath, 26, 23, 0, "eng")
+	ez := strings.ToLower(ezekiel)
+	ezOpen := strings.Count(ez, "<b>") + strings.Count(ez, "<b ")
+	ezClose := strings.Count(ez, "</b>")
+	if strings.Contains(ez, "<b><vid") || ezOpen != ezClose || !strings.Contains(ezekiel, "<b>23:4</b>") || !strings.Contains(ezekiel, "After describing their character") {
+		t.Fatalf("Ezekiel 23 bold still runs on: open %d close %d", ezOpen, ezClose)
 	}
 }
 

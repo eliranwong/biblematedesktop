@@ -657,9 +657,11 @@ func repairUnclosedUnderlines(s string) string {
 }
 
 // boldBeforeRuleRe matches a bold mark stored immediately before the line that
-// separates verses in Keil and Delitzsch. The mark never closes, so the rest of
-// the chapter stays bold. A bold line that does close after the rule stays.
-var boldBeforeRuleRe = regexp.MustCompile(`(?i)<b>\s*(<hr\b[^>]*>)`)
+// separates verses. Keil and Delitzsch put the mark on the rule. The Bible
+// Knowledge Commentary puts it on the verse marker in front of that rule. The
+// mark never closes, so the rest of the section stays bold. A bold line that
+// does close after the rule stays.
+var boldBeforeRuleRe = regexp.MustCompile(`(?i)<b>\s*((?:<vid\b[^>]*>\s*(?:</vid>\s*)?)*<hr\b[^>]*>)`)
 
 func dropUnclosedBoldBeforeRule(s string) string {
 	if !strings.Contains(strings.ToLower(s), "<b") || !strings.Contains(strings.ToLower(s), "<hr") {
