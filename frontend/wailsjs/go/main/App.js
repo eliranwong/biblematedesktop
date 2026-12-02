@@ -430,6 +430,10 @@ export function PrepareLibrary() {
   return window['go']['main']['App']['PrepareLibrary']();
 }
 
+export function PrintHTML(arg1) {
+  return window['go']['main']['App']['PrintHTML'](arg1);
+}
+
 export function ReadAgentFileLink(arg1) {
   return window['go']['main']['App']['ReadAgentFileLink'](arg1);
 }

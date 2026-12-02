@@ -110,6 +110,13 @@ func buildMediaMux(app *App) http.Handler {
 					return
 				}
 			}
+		case strings.HasPrefix(p, "/print/"):
+			token := strings.TrimPrefix(p, "/print/")
+			if html, ok := app.getPrintHTML(token); ok {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = w.Write([]byte(html))
+				return
+			}
 		case strings.HasPrefix(p, "/dbimage/"):
 			rel := strings.TrimPrefix(p, "/dbimage/")
 			parts := strings.SplitN(rel, "/", 2)

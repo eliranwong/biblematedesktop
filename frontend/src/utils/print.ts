@@ -1,3 +1,5 @@
+import { callGo } from '../bridge/wails'
+
 export type PrintScope = 'bible' | 'tool' | 'both'
 
 export interface PrintSection {
@@ -83,8 +85,20 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
 }
 
-function collectStyleTags(): string {
-  return Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+function collectInlineCss(): string {
+  const chunks: string[] = []
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      const rules = Array.from(sheet.cssRules || [])
+      if (rules.length) {
+        chunks.push(rules.map((r) => r.cssText).join('\n'))
+      }
+    } catch {
+      // Cross-origin stylesheet; ignore.
+    }
+  }
+  if (chunks.length) return `<style>${chunks.join('\n')}</style>`
+  return Array.from(document.querySelectorAll('style'))
     .map((node) => node.outerHTML)
     .join('\n')
 }
@@ -192,8 +206,42 @@ body.body--dark, .body--dark {
 }
 `
 
+function buildPrintHtml(sections: PrintSection[], autoPrintScript: boolean): string {
+  const styles = collectInlineCss()
+  const bodyHtml = sections
+    .map((sec) => {
+      const clone = clonePrintablePanel(sec.panel)
+      return `<section class="bm-print-section"><h1 class="bm-print-header">${escapeHtml(sec.title)}</h1><div class="bm-print-body">${clone.outerHTML}</div></section>`
+    })
+    .join('')
+  const script = autoPrintScript
+    ? '<script>window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 150); });</script>'
+    : ''
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(sections.map((s) => s.title).join(' — '))}</title>
+  ${styles}
+  <style>${PRINT_OVERRIDE_CSS}</style>
+</head>
+<body>
+  <div class="bm-print-root">${bodyHtml}</div>
+  ${script}
+</body>
+</html>`
+}
+
 export function printSections(sections: PrintSection[]): boolean {
   if (!sections.length) return false
+
+  const isWindows = typeof navigator !== 'undefined' && navigator.platform.toLowerCase().includes('win')
+  const hasGoPrint = typeof (window as any)?.go?.main?.App?.PrintHTML === 'function'
+  if (!isWindows && hasGoPrint) {
+    const html = buildPrintHtml(sections, true)
+    void callGo('PrintHTML', html)
+    return true
+  }
 
   const iframe = document.createElement('iframe')
   iframe.setAttribute('aria-hidden', 'true')
@@ -213,44 +261,9 @@ export function printSections(sections: PrintSection[]): boolean {
     return false
   }
 
-  const styles = collectStyleTags()
   doc.open()
-  doc.write(`<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>${escapeHtml(sections.map((s) => s.title).join(' — '))}</title>
-  ${styles}
-  <style>${PRINT_OVERRIDE_CSS}</style>
-</head>
-<body>
-  <div class="bm-print-root"></div>
-</body>
-</html>`)
+  doc.write(buildPrintHtml(sections, false))
   doc.close()
-
-  const root = doc.querySelector('.bm-print-root')
-  if (!root) {
-    iframe.remove()
-    return false
-  }
-
-  for (const sec of sections) {
-    const wrapper = doc.createElement('section')
-    wrapper.className = 'bm-print-section'
-
-    const header = doc.createElement('h1')
-    header.className = 'bm-print-header'
-    header.textContent = sec.title
-    wrapper.appendChild(header)
-
-    const body = doc.createElement('div')
-    body.className = 'bm-print-body'
-    body.appendChild(doc.importNode(clonePrintablePanel(sec.panel), true))
-    wrapper.appendChild(body)
-
-    root.appendChild(wrapper)
-  }
 
   const cleanup = () => {
     window.setTimeout(() => iframe.remove(), 300)

@@ -71,6 +71,7 @@
         </q-item>
 
         <q-separator class="q-my-sm" />
+        <q-item-label header class="text-weight-bold text-primary">{{ store.t('Information') }}</q-item-label>
         <q-item clickable @click="openLink(sourceURL)">
           <q-item-section avatar><q-icon name="code" size="xs" /></q-item-section>
           <q-item-section>{{ store.t('Source code') }}</q-item-section>

@@ -58,6 +58,9 @@ type App struct {
 	libraryMu     sync.Mutex
 	libraryRun    sync.Mutex
 	libraryCancel context.CancelFunc
+	printMu       sync.Mutex
+	printSeq      uint64
+	printDocs     map[string]string
 }
 
 func NewApp() *App {
@@ -1934,4 +1937,43 @@ func (a *App) SetFullscreen(on bool) {
 
 func (a *App) OpenExternalURL(url string) {
 	runtime.BrowserOpenURL(a.ctx, url)
+}
+
+func (a *App) PrintHTML(html string) error {
+	if strings.TrimSpace(html) == "" {
+		return nil
+	}
+	if a.mediaBaseURL == "" {
+		return fmt.Errorf("local print server is not running")
+	}
+	a.printMu.Lock()
+	if a.printDocs == nil {
+		a.printDocs = map[string]string{}
+	}
+	a.printSeq++
+	token := fmt.Sprintf("p%d", a.printSeq)
+	a.printDocs[token] = html
+	if len(a.printDocs) > 10 {
+		for k := range a.printDocs {
+			if k != token {
+				delete(a.printDocs, k)
+				if len(a.printDocs) <= 10 {
+					break
+				}
+			}
+		}
+	}
+	a.printMu.Unlock()
+	runtime.BrowserOpenURL(a.ctx, a.mediaBaseURL+"/print/"+token)
+	return nil
+}
+
+func (a *App) getPrintHTML(token string) (string, bool) {
+	a.printMu.Lock()
+	defer a.printMu.Unlock()
+	if a.printDocs == nil {
+		return "", false
+	}
+	html, ok := a.printDocs[token]
+	return html, ok
 }

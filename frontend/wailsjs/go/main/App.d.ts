@@ -227,6 +227,8 @@ export function OpenExternalURL(arg1:string):Promise<void>;
 
 export function PrepareLibrary():Promise<install.Report>;
 
+export function PrintHTML(arg1:string):Promise<void>;
+
 export function ReadAgentFileLink(arg1:string):Promise<main.WorkspaceDoc>;
 
 export function ReadWorkspaceFile(arg1:string):Promise<main.WorkspaceDoc>;
