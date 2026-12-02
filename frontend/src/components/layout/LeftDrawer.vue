@@ -56,6 +56,21 @@
         </q-item>
 
         <q-separator class="q-my-sm" />
+        <q-item-label header class="text-weight-bold text-primary">{{ store.t('Print') }}</q-item-label>
+        <q-item clickable @click="printFromDrawer('bible')">
+          <q-item-section avatar><q-icon name="print" size="xs" /></q-item-section>
+          <q-item-section>{{ store.t('Bible Area Only') }}</q-item-section>
+        </q-item>
+        <q-item clickable @click="printFromDrawer('tool')">
+          <q-item-section avatar><q-icon name="print" size="xs" /></q-item-section>
+          <q-item-section>{{ store.t('Tool Area Only') }}</q-item-section>
+        </q-item>
+        <q-item clickable @click="printFromDrawer('both')">
+          <q-item-section avatar><q-icon name="print" size="xs" /></q-item-section>
+          <q-item-section>{{ store.t('Bible + Tool Areas') }}</q-item-section>
+        </q-item>
+
+        <q-separator class="q-my-sm" />
         <q-item clickable @click="openLink(sourceURL)">
           <q-item-section avatar><q-icon name="code" size="xs" /></q-item-section>
           <q-item-section>{{ store.t('Source code') }}</q-item-section>
@@ -63,6 +78,10 @@
         <q-item clickable @click="openLink(docsURL)">
           <q-item-section avatar><q-icon name="menu_book" size="xs" /></q-item-section>
           <q-item-section>{{ store.t('Documentation') }}</q-item-section>
+        </q-item>
+        <q-item clickable @click="store.shortcutsDialogOpen = true; store.leftDrawerOpen = false">
+          <q-item-section avatar><q-icon name="keyboard" size="xs" /></q-item-section>
+          <q-item-section>{{ store.t('Keyboard Shortcuts') }}</q-item-section>
         </q-item>
       </q-list>
     </q-scroll-area>
@@ -73,6 +92,7 @@
 import { ref } from 'vue'
 import { callGo } from '../../bridge/wails'
 import { selectionForSearch } from '../../composables/useBibleEvents'
+import { type PrintScope, printActiveArea } from '../../utils/print'
 import { useAppStore } from '../../stores/appStore'
 import { bibleCode, verseComparisonBibles } from '../../utils/bibleOptions'
 import { isSearchTool } from '../../utils/toolMenu'
@@ -177,5 +197,15 @@ function openTool(id: string) {
   }
   const query = isSearchTool(id) ? selectionForSearch() : ''
   store.openInArea2(id, query ? { query } : {}, false)
+}
+
+function printFromDrawer(scope: PrintScope) {
+  store.leftDrawerOpen = false
+  window.setTimeout(() => {
+    printActiveArea(scope, {
+      bible: store.activeTab1 ? store.tabCaption(store.activeTab1) : store.t('Bible'),
+      tool: store.activeTab2 ? store.tabCaption(store.activeTab2) : store.t('Tools'),
+    })
+  }, 50)
 }
 </script>

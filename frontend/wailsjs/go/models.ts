@@ -176,6 +176,7 @@ export namespace config {
 	    google_client_id: string;
 	    google_client_secret: string;
 	    google_redirect_uri: string;
+	    shortcuts: Record<string, string>;
 	    tabs_state: Record<string, any>;
 	
 	    static createFrom(source: any = {}) {
@@ -259,6 +260,7 @@ export namespace config {
 	        this.google_client_id = source["google_client_id"];
 	        this.google_client_secret = source["google_client_secret"];
 	        this.google_redirect_uri = source["google_redirect_uri"];
+	        this.shortcuts = source["shortcuts"];
 	        this.tabs_state = source["tabs_state"];
 	    }
 	}

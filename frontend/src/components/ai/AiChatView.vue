@@ -51,6 +51,7 @@
         <q-btn flat dense round icon="add_comment" size="sm" :title="store.t('New conversation')" @click="newConversation" />
         <q-btn flat dense round icon="delete_sweep" size="sm" :title="store.t('Clear')" @click="clearChat" />
         <q-btn flat dense round icon="download" size="sm" :title="store.t('Export DOCX')" @click="exportChat" />
+        <q-btn flat dense round icon="print" size="sm" :title="store.t('Print')" @click="printChat" />
       </div>
       <div v-if="showOptions" class="row items-center q-gutter-xs q-mt-xs">
         <q-select
@@ -451,6 +452,14 @@ import { marked } from 'marked'
 import { callGo, onGoEvent } from '../../bridge/wails'
 import { selectedText } from '../../composables/useBibleEvents'
 import { TabItem, useAppStore } from '../../stores/appStore'
+import { printActiveArea } from '../../utils/print'
+
+function printChat() {
+  printActiveArea('tool', {
+    bible: '',
+    tool: store.tabCaption(props.tab),
+  })
+}
 
 interface ChatMsg {
   role: string

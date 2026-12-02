@@ -19,6 +19,8 @@ export function isSearchTool(id: string) {
   return (searchToolIds as readonly string[]).includes(id)
 }
 
+export const studyToolIds = toolOptions.filter((id) => !isSearchTool(id) && id !== 'Agents')
+
 // A pane cannot contain the workspace that holds the panes.
 export const paneToolOptions = toolOptions.filter((id) => id !== 'MultiTool')
 

@@ -2,19 +2,19 @@
   <q-layout view="hHh lpR fFf" class="full-height">
     <q-header elevated class="bg-primary text-white">
       <q-toolbar dense>
-        <q-btn flat dense round icon="menu" @click="store.leftDrawerOpen = !store.leftDrawerOpen" />
+        <q-btn flat dense round icon="menu" :title="shortcutHint('Left Menu Drawer', 'drawer')" @click="store.leftDrawerOpen = !store.leftDrawerOpen" />
         <q-toolbar-title class="bm-brand text-subtitle1 text-weight-bold cursor-pointer" :title="store.t('Share')" @click="openShare">
           BibleMate AI
         </q-toolbar-title>
-        <q-btn flat dense round icon="arrow_back" :title="store.t('Back')" :disable="!store.navBack.length" @click="store.goBack()" />
-        <q-btn flat dense round icon="arrow_forward" :title="store.t('Forward')" :disable="!store.navForward.length" @click="store.goForward()" />
+        <q-btn flat dense round icon="arrow_back" :title="`${store.t('Back')} (Alt+Left)`" :disable="!store.navBack.length" @click="store.goBack()" />
+        <q-btn flat dense round icon="arrow_forward" :title="`${store.t('Forward')} (Alt+Right)`" :disable="!store.navForward.length" @click="store.goForward()" />
         <QuickSearch ref="quickSearch" />
         <q-btn flat dense round icon="bookmarks" :title="store.t('Bookmarks & History')" @click="store.libraryDialogOpen = true" class="q-ml-xs" />
 
         <q-btn flat dense round icon="menu_book" :title="store.t('Bible')" @click="openBiblePicker(1)" class="q-mr-xs" />
         <q-btn flat dense round icon="vertical_split" :title="store.t('Parallel Bible')" @click="openBiblePicker(2)" class="q-mr-xs" />
         <q-btn flat dense round icon="compare" :title="store.t('Chapter Comparison')" @click="store.openInArea2('CompareChapter', {}, false)" class="q-mr-xs" />
-        <q-btn flat dense round icon="dashboard" :title="store.t('Multi-Tool Workspace')" @click="store.openInArea2('MultiTool', {}, false)" class="q-mr-xs" />
+        <q-btn flat dense round icon="dashboard" :title="shortcutHint('Multi-Tool Workspace', 'multiTool')" @click="store.openInArea2('MultiTool', {}, false)" class="q-mr-xs" />
         <q-btn
           flat
           dense
@@ -25,7 +25,7 @@
           @click="toggleNotes"
           class="q-mr-xs"
         />
-        <q-btn flat dense round icon="smart_toy" :title="store.t('BibleMate Agents')" class="q-mr-xs" @click.stop="store.focusAgents()" />
+        <q-btn flat dense round icon="smart_toy" :title="shortcutHint('BibleMate Agents', 'agents')" class="q-mr-xs" @click.stop="store.focusAgents()" />
         <q-btn
           flat
           dense
@@ -37,16 +37,16 @@
           class="q-mr-xs"
         />
         <q-btn-group flat dense class="q-mr-xs">
-          <q-btn flat dense icon="looks_one" :color="layout === 1 ? 'secondary' : 'white'" :title="store.t('Bible Area Only')" @click="store.setLayout(1)" />
-          <q-btn flat dense icon="vertical_split" :color="layout === 2 ? 'secondary' : 'white'" :title="store.t('Bible + Tool Areas')" @click="store.setLayout(2)" />
-          <q-btn flat dense icon="looks_two" :color="layout === 3 ? 'secondary' : 'white'" :title="store.t('Tool Area Only')" @click="store.setLayout(3)" />
+          <q-btn flat dense icon="looks_one" :color="layout === 1 ? 'secondary' : 'white'" :title="shortcutHint('Bible Area Only', 'layoutBible')" @click="store.setLayout(1)" />
+          <q-btn flat dense icon="vertical_split" :color="layout === 2 ? 'secondary' : 'white'" :title="shortcutHint('Bible + Tool Areas', 'layoutBoth')" @click="store.setLayout(2)" />
+          <q-btn flat dense icon="looks_two" :color="layout === 3 ? 'secondary' : 'white'" :title="shortcutHint('Tool Area Only', 'layoutTool')" @click="store.setLayout(3)" />
         </q-btn-group>
         <q-btn
           flat
           dense
           round
           :icon="store.windowFullscreen ? 'fullscreen_exit' : 'fullscreen'"
-          :title="store.t(store.windowFullscreen ? 'Exit fullscreen' : 'Fullscreen')"
+          :title="shortcutHint(store.windowFullscreen ? 'Exit fullscreen' : 'Fullscreen', 'fullscreen')"
           class="q-mr-xs"
           @click="store.setWindowFullscreen(!store.windowFullscreen)"
         />
@@ -104,6 +104,10 @@
                       <q-item clickable v-close-popup :disable="store.area1Tabs.length < 2" @click="store.closeOtherTabs(1)">
                         <q-item-section>{{ store.t('Close Others') }}</q-item-section>
                       </q-item>
+                      <q-separator class="q-my-xs" />
+                      <q-item clickable v-close-popup @click="printArea('bible')">
+                        <q-item-section>{{ store.t('Print Bible Tab') }}</q-item-section>
+                      </q-item>
                     </q-list>
                   </q-menu>
                 </q-btn>
@@ -150,7 +154,24 @@
                 <q-btn flat dense round icon="add" size="sm" class="bm-tool-launch" :title="store.t('Add Tool Tab')">
                   <q-menu>
                     <q-list dense class="scroll" style="min-width: 240px; max-height: 420px">
-                      <q-item v-for="id in toolOptions" :key="id" clickable v-close-popup class="bm-tool-launch" @click="addArea2Tab(id)">
+                      <template v-for="id in studyToolIds" :key="id">
+                        <q-separator v-if="id === 'Notes' || id === 'MultiTool'" class="q-my-xs" />
+                        <q-item clickable v-close-popup class="bm-tool-launch" @click="addArea2Tab(id)">
+                          <q-item-section>{{ store.t(toolLabel[id] || id) }}</q-item-section>
+                        </q-item>
+                        <q-separator v-if="id === 'Indexes'" class="q-my-xs" />
+                      </template>
+                      <q-separator class="q-my-xs" />
+                      <q-item clickable v-close-popup class="bm-tool-launch" @click="addArea2Tab('Agents')">
+                        <q-item-section>{{ store.t(toolLabel.Agents) }}</q-item-section>
+                      </q-item>
+                    </q-list>
+                  </q-menu>
+                </q-btn>
+                <q-btn flat dense round icon="search" size="sm" class="bm-tool-launch" :title="store.t('Add Search Tab')">
+                  <q-menu>
+                    <q-list dense class="scroll" style="min-width: 240px; max-height: 420px">
+                      <q-item v-for="id in searchToolIds" :key="'s-' + id" clickable v-close-popup class="bm-tool-launch" @click="addArea2Tab(id)">
                         <q-item-section>{{ store.t(toolLabel[id] || id) }}</q-item-section>
                       </q-item>
                     </q-list>
@@ -167,6 +188,10 @@
                       </q-item>
                       <q-item clickable v-close-popup :disable="store.area2Tabs.length < 2" @click="store.closeOtherTabs(2)">
                         <q-item-section>{{ store.t('Close Others') }}</q-item-section>
+                      </q-item>
+                      <q-separator class="q-my-xs" />
+                      <q-item clickable v-close-popup @click="printArea('tool')">
+                        <q-item-section>{{ store.t('Print Tool Tab') }}</q-item-section>
                       </q-item>
                     </q-list>
                   </q-menu>
@@ -226,7 +251,23 @@
 
     <BibleSelectionDialog />
     <SettingsDialog />
+    <ShortcutsDialog />
     <LibraryDialog />
+    <q-dialog v-model="printOptionsOpen">
+      <q-card style="min-width: 300px; max-width: 380px">
+        <q-card-section class="row items-center q-pb-sm">
+          <q-icon name="print" color="primary" size="sm" class="q-mr-sm" />
+          <div class="text-h6">{{ store.t('Print') }}</div>
+          <q-space />
+          <q-btn flat dense round icon="close" v-close-popup />
+        </q-card-section>
+        <q-card-section class="q-pt-none column q-gutter-sm">
+          <q-btn outline no-caps color="primary" icon="menu_book" :label="store.t('Bible Area Only')" @click="choosePrint('bible')" />
+          <q-btn outline no-caps color="primary" icon="build" :label="store.t('Tool Area Only')" @click="choosePrint('tool')" />
+          <q-btn color="primary" no-caps icon="vertical_split" :label="store.t('Bible + Tool Areas')" @click="choosePrint('both')" />
+        </q-card-section>
+      </q-card>
+    </q-dialog>
     <VerseContextMenu ref="verseCtxMenu" @highlighted="() => {}" />
     <TooltipPopup />
     <LibrarySetup
@@ -271,6 +312,7 @@ import QuickSearch from './components/common/QuickSearch.vue'
 import LibraryDialog from './components/common/LibraryDialog.vue'
 import LibrarySetup from './components/common/LibrarySetup.vue'
 import SettingsDialog from './components/common/SettingsDialog.vue'
+import ShortcutsDialog from './components/common/ShortcutsDialog.vue'
 import VerseContextMenu from './components/common/VerseContextMenu.vue'
 import TooltipPopup from './components/common/TooltipPopup.vue'
 import BibleReaderView from './components/bibles/BibleReaderView.vue'
@@ -292,8 +334,34 @@ import ParousiaView from './components/teachings/ParousiaView.vue'
 import CollectionTool from './components/tools/CollectionTool.vue'
 import NamesTool from './components/tools/NamesTool.vue'
 import AiChatView from './components/ai/AiChatView.vue'
-import { isSearchTool, toolLabel, toolOptions } from './utils/toolMenu'
+import { isSearchTool, searchToolIds, studyToolIds, toolLabel, toolOptions } from './utils/toolMenu'
 import { groupedBibleOptions, verseComparisonBibles } from './utils/bibleOptions'
+import { type PrintScope, printActiveArea } from './utils/print'
+import {
+  type ShortcutAction,
+  isEditableTarget,
+  isMacPlatform,
+  shortcutKeyFor,
+  tooltipWithShortcut,
+} from './utils/shortcuts'
+
+const mac = isMacPlatform()
+const printOptionsOpen = ref(false)
+function shortcutHint(labelKey: string, action: ShortcutAction) {
+  return tooltipWithShortcut(store.t(labelKey), shortcutKeyFor(store.settings, action), mac)
+}
+
+function printArea(scope: PrintScope) {
+  printActiveArea(scope, {
+    bible: store.activeTab1 ? store.tabCaption(store.activeTab1) : store.t('Bible'),
+    tool: store.activeTab2 ? store.tabCaption(store.activeTab2) : store.t('Tools'),
+  })
+}
+
+function choosePrint(scope: PrintScope) {
+  printOptionsOpen.value = false
+  window.setTimeout(() => printArea(scope), 60)
+}
 
 const store = useAppStore()
 const keepMedia = computed(() => store.settings.keep_audio_playing === true)
@@ -571,41 +639,68 @@ async function dismissLibrary() {
 const quickSearch = ref<{ focus: () => void } | null>(null)
 
 function onNavKey(e: KeyboardEvent) {
+  if (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) {
+    if (!document.querySelector('.q-dialog') && !isEditableTarget(e.target)) {
+      e.preventDefault()
+      store.shortcutsDialogOpen = true
+    }
+    return
+  }
   if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !e.repeat) {
     if (document.querySelector('.q-dialog')) return
-    switch (e.key.toLowerCase()) {
-      case 'f':
-        e.preventDefault()
-        quickSearch.value?.focus()
-        return
-      case 'b':
-        e.preventDefault()
-        store.setLayout(1)
-        return
-      case 't':
-        e.preventDefault()
-        store.setLayout(3)
-        return
-      case 'p':
-        e.preventDefault()
-        store.setLayout(2)
-        return
-      case 'w':
-        e.preventDefault()
-        store.setWindowFullscreen(!store.windowFullscreen)
-        return
-      case 'd':
-        e.preventDefault()
-        store.leftDrawerOpen = !store.leftDrawerOpen
-        return
-      case 'm':
-        e.preventDefault()
-        store.openInArea2('MultiTool', {}, false)
-        return
-      case 'g':
-        e.preventDefault()
-        store.focusAgents()
-        return
+    const key = e.key.toLowerCase()
+    const keyFor = (action: ShortcutAction) => shortcutKeyFor(store.settings, action)
+    if (key === keyFor('quickSearch')) {
+      e.preventDefault()
+      quickSearch.value?.focus()
+      return
+    }
+    if (key === keyFor('layoutBible')) {
+      e.preventDefault()
+      store.setLayout(1)
+      return
+    }
+    if (key === keyFor('layoutTool')) {
+      e.preventDefault()
+      store.setLayout(3)
+      return
+    }
+    if (key === keyFor('layoutBoth')) {
+      e.preventDefault()
+      store.setLayout(2)
+      return
+    }
+    if (key === keyFor('fullscreen')) {
+      e.preventDefault()
+      store.setWindowFullscreen(!store.windowFullscreen)
+      return
+    }
+    if (key === keyFor('drawer')) {
+      e.preventDefault()
+      store.leftDrawerOpen = !store.leftDrawerOpen
+      return
+    }
+    if (key === keyFor('multiTool')) {
+      e.preventDefault()
+      store.openInArea2('MultiTool', {}, false)
+      return
+    }
+    if (key === keyFor('agents')) {
+      e.preventDefault()
+      store.focusAgents()
+      return
+    }
+    if (key === keyFor('print')) {
+      e.preventDefault()
+      if (layout.value === 1) printArea('bible')
+      else if (layout.value === 3) printArea('tool')
+      else printOptionsOpen.value = true
+      return
+    }
+    if (key === keyFor('shortcuts')) {
+      e.preventDefault()
+      store.shortcutsDialogOpen = true
+      return
     }
   }
   if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return

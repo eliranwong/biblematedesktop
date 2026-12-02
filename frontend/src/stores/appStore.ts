@@ -143,6 +143,7 @@ export const useAppStore = defineStore('app', {
     activeArea2Tab: 'tab2_1',
     leftDrawerOpen: false,
     settingsDialogOpen: false,
+    shortcutsDialogOpen: false,
     libraryDialogOpen: false,
     libraryNonce: 0,
     libraryAudio: '',

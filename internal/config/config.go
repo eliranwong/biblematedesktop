@@ -196,6 +196,7 @@ type UserSettings struct {
 	GoogleClientID             string            `json:"google_client_id"`
 	GoogleClientSecret         string            `json:"google_client_secret"`
 	GoogleRedirectURI          string            `json:"google_redirect_uri"`
+	Shortcuts                  map[string]string `json:"shortcuts"`
 	TabsState                  map[string]any    `json:"tabs_state"`
 }
 
@@ -261,6 +262,7 @@ func DefaultUserSettings() UserSettings {
 		HTTPPort:                33355,
 		VersesLimit:             2000,
 		DefaultTool:             "Agents",
+		Shortcuts:               map[string]string{},
 		TabsState:               map[string]any{},
 	}
 }

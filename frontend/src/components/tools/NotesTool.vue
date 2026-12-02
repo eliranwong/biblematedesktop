@@ -28,6 +28,7 @@
       </q-btn>
       <q-btn color="primary" dense icon="save" :label="store.t('Save')" @click="save" />
       <q-btn v-if="!isNotepad || selectedTopic !== 'notepad'" flat dense icon="delete" @click="remove" :title="store.t('Delete this note')" />
+      <q-btn flat dense round icon="print" :title="store.t('Print')" @click="printNote" />
       <q-btn flat dense icon="download" :title="store.t('Save as')">
         <q-menu>
           <q-list dense>
@@ -119,6 +120,14 @@ import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo, onGoEvent } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
+import { printActiveArea } from '../../utils/print'
+
+function printNote() {
+  printActiveArea('tool', {
+    bible: '',
+    tool: store.tabCaption(props.tab),
+  })
+}
 
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()

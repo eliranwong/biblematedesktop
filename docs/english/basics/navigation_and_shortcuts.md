@@ -35,6 +35,8 @@ The **Quick Search** box in the top toolbar is a universal command bar. Type any
 | `xrefs:::Rom 8:28` | Opens Cross-References for `Rom 8:28` |
 | `.help` | Lists supported triple-colon (`:::`) query commands |
 | `.resources` | Lists all discovered Bible, commentary, lexicon, and reference codes |
+| `.shortcuts` / `.keys` | Opens the Keyboard Shortcuts cheatsheet dialog |
+| `.print` | Prints the active Bible/Tool content for the current layout |
 
 ---
 
@@ -53,7 +55,34 @@ Click the **Share** button in the toolbar to:
 
 ---
 
+## Printing
+
+BibleMate Desktop prints active Bible passages, study tool results, notes, charts, and BibleMate Agents conversations using a clean, light-paper print layout—even when Dark Mode is enabled.
+
+### Ways to Print
+
+- **Keyboard Shortcut (`Ctrl+P` / `Cmd+P`)**:
+  - In **Bible Area Only** layout, prints the active Bible tab directly.
+  - In **Tool Area Only** layout, prints the active Tool tab directly.
+  - In **Bible + Tool Areas** layout, opens the **Print** dialog so you can choose **Bible Area Only**, **Tool Area Only**, or **Bible + Tool Areas**.
+- **Left Drawer Menu**: Open the **Print** section (below **Bookmarks**) to directly print **Bible Area Only**, **Tool Area Only**, or **Bible + Tool Areas**.
+- **Tab Menu (`⋮`)**:
+  - Bible Area `⋮` menu → **Print Bible Tab** (prints only the active Bible tab).
+  - Tool Area `⋮` menu → **Print Tool Tab** (prints only the active Tool tab).
+- **Tool Toolbars**: **Notes / Notepad** and **BibleMate Agents** each include a dedicated **Print** button in their toolbar.
+- **Quick Search**: Type `.print` and press `Enter`.
+
+### Print Formatting Details
+
+- **Clean Paper Output**: Toolbars, buttons, input fields, and tab bars are stripped automatically, and Dark Mode colors are converted to dark text on a white background.
+- **Full Multi-Page Pagination**: Scrollable chapters, search results, commentaries, and long AI chats are expanded so content flows naturally across pages without clipping.
+- **Charts & Notes**: Canvas charts are snapshotted as images for printing, and Notes in Edit mode are printed as readable text even before switching to Read mode.
+
+---
+
 ## Keyboard Shortcuts
+
+Press `Ctrl+/` / `Cmd+/` (or `?` outside text inputs), type `.shortcuts` / `.keys` in Quick Search, or click **Keyboard Shortcuts** in the Left Drawer to view all shortcuts. Global shortcuts can be customized in **Settings → Keyboard Shortcuts**.
 
 | Shortcut | Context | Action |
 |---|---|---|
@@ -62,11 +91,13 @@ Click the **Share** button in the toolbar to:
 | `Ctrl + F` / `Cmd + F` | Global | Focus and select the Quick Search box |
 | `Ctrl + B` / `Cmd + B` | Global | Switch layout to **Bible Area Only** |
 | `Ctrl + T` / `Cmd + T` | Global | Switch layout to **Tool Area Only** |
-| `Ctrl + P` / `Cmd + P` | Global | Switch layout to **Bible + Tool Areas** |
+| `Ctrl + Y` / `Cmd + Y` | Global | Switch layout to **Bible + Tool Areas** |
 | `Ctrl + W` / `Cmd + W` | Global | Toggle **Fullscreen** / Exit Fullscreen |
 | `Ctrl + D` / `Cmd + D` | Global | Toggle **Left Menu Drawer** open/close |
 | `Ctrl + M` / `Cmd + M` | Global | Open **Multi-Tool Workspace** |
 | `Ctrl + G` / `Cmd + G` | Global | Open **BibleMate Agents** |
+| `Ctrl + P` / `Cmd + P` | Global | **Print** active Bible/Tool content |
+| `Ctrl + /` / `Cmd + /` or `?` | Global | Open **Keyboard Shortcuts** dialog (`?` outside inputs) |
 | `Ctrl + S` / `Cmd + S` | Notes / Notepad / Agents Edit Mode | Save current note |
 | `Ctrl + S` / `Cmd + S` | BibleMate Agents Chat | Send prompt |
 | `Ctrl + Enter` / `Cmd + Enter` | BibleMate Agents Chat | Send prompt |

@@ -333,6 +333,29 @@
         </div>
         </div>
         </div>
+        <q-separator class="q-my-md" />
+        <div class="row items-center justify-between q-mb-sm">
+          <div>
+            <div class="text-subtitle2">{{ store.t('Keyboard Shortcuts') }}</div>
+            <div class="text-caption text-grey-6">
+              {{ store.t('Click a shortcut key and press a new key to customize.') }}
+            </div>
+          </div>
+          <q-btn flat dense no-caps color="secondary" icon="restart_alt" :label="store.t('Reset Defaults')" @click="resetShortcuts" />
+        </div>
+        <div class="bm-shortcuts-grid">
+          <div v-for="item in SHORTCUT_ITEMS" :key="item.action" class="bm-shortcut-row">
+            <span class="bm-shortcut-label">{{ store.t(item.label) }}</span>
+            <q-input
+              :model-value="formatShortcutCombo(shortcutKeyFor(store.settings, item.action), mac)"
+              dense
+              outlined
+              readonly
+              class="bm-shortcut-input"
+              @keydown.prevent="onShortcutKey(item.action, $event)"
+            />
+          </div>
+        </div>
       </q-card-section>
 
       <q-separator />
@@ -370,8 +393,42 @@ import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { useAppStore } from '../../stores/appStore'
+import {
+  SHORTCUT_ITEMS,
+  type ShortcutAction,
+  formatShortcutCombo,
+  isMacPlatform,
+  normalizeShortcutKey,
+  shortcutKeyFor,
+} from '../../utils/shortcuts'
 const store = useAppStore()
 const $q = useQuasar()
+const mac = computed(() => isMacPlatform())
+
+function onShortcutKey(action: ShortcutAction, e: KeyboardEvent) {
+  if (['Meta', 'Control', 'Shift', 'Alt', 'CapsLock', 'Tab', 'Escape'].includes(e.key)) return
+  const key = normalizeShortcutKey(e.key)
+  if (!key) {
+    $q.notify({ message: store.t('Use a letter, number, or / . , ; - = [ ] \\ \' key.'), type: 'warning', timeout: 1800 })
+    return
+  }
+  const conflict = SHORTCUT_ITEMS.find(
+    (item) => item.action !== action && shortcutKeyFor(store.settings, item.action) === key,
+  )
+  if (conflict) {
+    $q.notify({
+      message: `${formatShortcutCombo(key, mac.value)} — ${store.t(conflict.label)}`,
+      type: 'warning',
+      timeout: 2000,
+    })
+    return
+  }
+  store.settings.shortcuts = { ...(store.settings.shortcuts || {}), [action]: key }
+}
+
+function resetShortcuts() {
+  store.settings.shortcuts = {}
+}
 const showGoogleId = ref(false)
 const showGoogleSecret = ref(false)
 const sourceURL = 'https://github.com/eliranwong/biblematedesktop'
@@ -646,8 +703,39 @@ async function saveAndClose() {
 .bm-port {
   width: 168px;
 }
+.bm-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 18px;
+}
+.bm-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bm-shortcut-label {
+  font-size: 13px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bm-shortcut-input {
+  width: 96px;
+  flex-shrink: 0;
+}
+.bm-shortcut-input :deep(input) {
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  cursor: pointer;
+}
+@media (max-width: 1020px) {
+  .bm-shortcuts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 860px) {
   .bm-settings-columns { grid-template-columns: 1fr; }
+  .bm-shortcuts-grid { grid-template-columns: 1fr; }
   .bm-span-6,
   .bm-span-4 { grid-column: span 12; }
 }

@@ -30,16 +30,17 @@ import { callGo } from '../../bridge/wails'
 import { selectionForSearch } from '../../composables/useBibleEvents'
 import { useAppStore } from '../../stores/appStore'
 import { verseComparisonBibles } from '../../utils/bibleOptions'
+import { printActiveArea } from '../../utils/print'
+import { isMacPlatform, shortcutKeyFor, tooltipWithShortcut } from '../../utils/shortcuts'
 import { toolLabel, toolOptions } from '../../utils/toolMenu'
 
 const store = useAppStore()
 const text = ref('')
 const menu = ref(false)
 const field = ref<{ $el?: HTMLElement; focus?: () => void } | null>(null)
-const searchTitle = computed(() => {
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
-  return `${store.t('Quick search')} (${mac ? '⌘F' : 'Ctrl+F'})`
-})
+const searchTitle = computed(() =>
+  tooltipWithShortcut(store.t('Quick search'), shortcutKeyFor(store.settings, 'quickSearch'), isMacPlatform()),
+)
 
 function applyTitle() {
   field.value?.$el?.setAttribute('title', searchTitle.value)
@@ -238,6 +239,22 @@ async function run() {
   suppressMenu = true
   menu.value = false
   try {
+    const lower = raw.toLowerCase()
+    if (lower === '.shortcuts' || lower === '.keys') {
+      store.shortcutsDialogOpen = true
+      text.value = ''
+      return
+    }
+    if (lower === '.print') {
+      const layout = store.settings.layout || 2
+      const scope = layout === 1 ? 'bible' : layout === 3 ? 'tool' : 'both'
+      printActiveArea(scope, {
+        bible: store.activeTab1 ? store.tabCaption(store.activeTab1) : store.t('Bible'),
+        tool: store.activeTab2 ? store.tabCaption(store.activeTab2) : store.t('Tools'),
+      })
+      text.value = ''
+      return
+    }
     const typedBible = canonicalBible(raw)
     if (typedBible) {
       const here = store.currentBCV
