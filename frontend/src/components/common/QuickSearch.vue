@@ -7,6 +7,7 @@
     standout
     :placeholder="store.t('Quick search')"
     class="col q-mx-sm bm-quick-search"
+    enterkeyhint="search"
     @keydown.enter.prevent="run"
     @focus="menu = suggestions.length > 0"
     @blur="menu = false"

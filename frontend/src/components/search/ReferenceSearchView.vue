@@ -2,7 +2,7 @@
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <q-btn v-if="tab.title !== 'API'" flat dense round :icon="showEntries ? 'menu_open' : 'menu'" :title="store.t(showEntries ? 'Hide entries' : 'Show entries')" @click="showEntries = !showEntries" />
-      <q-select v-if="tab.title === 'Lexicons'" v-model="selectedLex" :options="store.resources.lexicons" dense outlined style="min-width: 110px" @update:model-value="browseLexicon" />
+      <q-select v-if="tab.title === 'Lexicons'" v-model="selectedLex" :options="store.resources.lexicons" dense outlined style="width: 96px; min-width: 84px" @update:model-value="browseLexicon" />
       <q-select
         v-if="tab.title === 'Encyclopedias'"
         v-model="selectedEnc"
@@ -14,20 +14,29 @@
         dense
         outlined
         options-dense
+        :display-value="selectedEnc"
         class="bm-one-line"
-        style="min-width: 180px; max-width: 360px"
+        style="width: 96px; min-width: 84px"
         @filter="filterEncs"
         @update:model-value="chooseEncyclopedia"
       />
-      <q-input v-model="query" dense outlined :placeholder="searchPlaceholder" class="col" @keyup.enter="search" @keyup.up="restoreLast" @keydown="onSuggestKey">
+      <q-input v-model="query" dense outlined :placeholder="searchPlaceholder" class="col" style="min-width: 110px" enterkeyhint="search" @keydown.enter.prevent="search" @keyup.up="restoreLast" @keydown="onSuggestKey">
         <template #append>
           <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
         </template>
       </q-input>
-      <q-btn color="primary" dense icon="search" @click="search" />
-      <q-btn v-if="verseQuery" flat dense no-caps icon="auto_stories" :label="store.t('Show All Verses')" @click="openVerses" />
-      <q-btn v-if="tab.title === 'Characters' && activeKey" flat dense no-caps icon="hub" :label="store.t('Relationships')" @click="openRelations" />
-      <q-btn v-if="tab.title === 'Locations' && activeKey" flat dense no-caps icon="map" :label="store.t('Maps')" @click="openPlaceMap" />
+      <q-btn color="primary" dense icon="search" :title="store.t('Search')" @click="search">
+        <q-tooltip>{{ store.t('Search') }}</q-tooltip>
+      </q-btn>
+      <q-btn v-if="verseQuery" flat dense round icon="auto_stories" :title="store.t('Show All Verses')" @click="openVerses">
+        <q-tooltip>{{ store.t('Show All Verses') }}</q-tooltip>
+      </q-btn>
+      <q-btn v-if="tab.title === 'Characters' && activeKey" flat dense round icon="hub" :title="store.t('Relationships')" @click="openRelations">
+        <q-tooltip>{{ store.t('Relationships') }}</q-tooltip>
+      </q-btn>
+      <q-btn v-if="tab.title === 'Locations' && activeKey" flat dense round icon="map" :title="store.t('Maps')" @click="openPlaceMap">
+        <q-tooltip>{{ store.t('Maps') }}</q-tooltip>
+      </q-btn>
       <q-btn v-if="canExport" flat dense round icon="download" :title="store.t('Download')">
         <q-menu>
           <q-list dense>
@@ -98,7 +107,7 @@
           </div>
         </q-scroll-area>
       </div>
-      <q-scroll-area class="col q-pa-md">
+      <q-scroll-area class="col q-pa-md" style="min-width: 0">
           <div v-if="location && location.lat" class="relative-position q-mb-sm">
             <div ref="locMapEl" class="bm-leaflet" style="height: 280px" />
             <q-btn class="absolute-top-right q-ma-sm" style="z-index: 500" round dense color="primary" icon="center_focus_strong" :title="store.t('Restore Center')" @click="restoreMapCenter" />
@@ -240,7 +249,7 @@ async function showLocationMap() {
   })
   setTimeout(() => locMap?.invalidateSize(), 200)
 }
-const showEntries = ref(true)
+const showEntries = ref($q.screen.width >= 768)
 const indexPrefixes = /^(BP|BL|HIT|NAV|TCR|TOR|TOP|AMT|BBD|BMC|BUC|CBA|DRE|EAS|FAU|FOS|HBN|MOR|PMD|SBD|USS|VNT|DAC|DCG|HAS|ISBE|ISB|KIT|MSC)\d+$/
 const verseQuery = computed(() => {
   const q = (activeKey.value || query.value).trim()
@@ -696,6 +705,7 @@ async function search() {
 
 async function selectItem(item: { key: string; label: string; extra?: any }) {
   activeKey.value = item.key
+  if ($q.screen.width < 768) showEntries.value = false
   if (props.tab.title !== 'Locations' && props.tab.title !== 'Maps') clearLocationMap()
   switch (props.tab.title) {
     case 'Lexicons':

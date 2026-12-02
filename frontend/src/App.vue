@@ -756,6 +756,7 @@ onMounted(async () => {
     isPortrait.value = window.innerWidth < window.innerHeight
   })
   window.addEventListener('keydown', onNavKey, true)
+  window.addEventListener('bm-open-share', openShare)
   setupGlobalBibleEvents((b, c, v, bible, root) => {
     verseCtxMenu.value?.show(b, c, v, bible, root)
   })
@@ -782,6 +783,7 @@ onUnmounted(() => {
   offDeepLink?.()
   offLibrary?.()
   window.removeEventListener('keydown', onNavKey, true)
+  window.removeEventListener('bm-open-share', openShare)
 })
 </script>
 

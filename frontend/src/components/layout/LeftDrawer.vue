@@ -38,7 +38,7 @@
 
         <q-separator class="q-my-sm" />
         <q-item-label header class="text-weight-bold text-primary">{{ store.t('BibleMate Agents') }}</q-item-label>
-        <q-item clickable @click="store.focusAgents()">
+        <q-item clickable @click="store.focusAgents(); store.leftDrawerOpen = false">
           <q-item-section avatar><q-icon name="smart_toy" size="xs" color="secondary" /></q-item-section>
           <q-item-section>{{ store.t('BibleMate Agents') }}</q-item-section>
         </q-item>
@@ -53,6 +53,13 @@
         >
           <q-item-section avatar><q-icon name="bookmark" size="xs" /></q-item-section>
           <q-item-section>{{ store.bookmarkLabel(bm) }}</q-item-section>
+        </q-item>
+
+        <q-separator class="q-my-sm" />
+        <q-item-label header class="text-weight-bold text-primary">{{ store.t('Share') }}</q-item-label>
+        <q-item clickable @click="openShareQR">
+          <q-item-section avatar><q-icon name="qr_code_2" size="xs" /></q-item-section>
+          <q-item-section>{{ store.t('URL & QR Code') }}</q-item-section>
         </q-item>
 
         <q-separator class="q-my-sm" />
@@ -198,6 +205,11 @@ function openTool(id: string) {
   }
   const query = isSearchTool(id) ? selectionForSearch() : ''
   store.openInArea2(id, query ? { query } : {}, false)
+}
+
+function openShareQR() {
+  store.leftDrawerOpen = false
+  window.dispatchEvent(new CustomEvent('bm-open-share'))
 }
 
 function printFromDrawer(scope: PrintScope) {

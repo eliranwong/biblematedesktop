@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+    <div class="row items-center no-wrap q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <q-select
         v-model="selectedComm"
         :options="filteredComm"
@@ -11,8 +11,9 @@
         dense
         outlined
         options-dense
+        :display-value="selectedComm"
         class="bm-one-line"
-        style="min-width: 180px; max-width: 340px"
+        style="width: 96px; min-width: 84px"
         @filter="filterComm"
         @update:model-value="chooseModule"
       />
@@ -21,8 +22,10 @@
         dense
         outlined
         class="col"
+        style="min-width: 72px"
         :placeholder="store.t('Enter bible verse reference(s) here...')"
-        @keyup.enter="load"
+        enterkeyhint="search"
+        @keydown.enter.prevent="load"
         @keyup.up="restoreLast"
         @focus="passageFocused = true"
         @blur="passageFocused = false; suggestOpen = false"
