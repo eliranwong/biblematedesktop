@@ -1268,6 +1268,24 @@ export namespace notes {
 	        this.conflicts = source["conflicts"];
 	    }
 	}
+	export class TopicNote {
+	    name: string;
+	    title: string;
+	    rel_path: string;
+	    snippet: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TopicNote(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.title = source["title"];
+	        this.rel_path = source["rel_path"];
+	        this.snippet = source["snippet"];
+	    }
+	}
 
 }
 

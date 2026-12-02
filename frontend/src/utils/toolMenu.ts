@@ -51,7 +51,7 @@ export const toolLabel: Record<string, string> = {
   Characters: 'Characters',
   Locations: 'Locations',
   Maps: 'Maps',
-  Journey: 'Journey Map',
+  Journey: 'Journey',
   Names: 'Names',
   Relationships: 'Relationships',
   Promises: 'Promises',

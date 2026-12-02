@@ -38,7 +38,7 @@
         </q-item>
         <q-item clickable v-close-popup @click="openJourney">
           <q-item-section avatar><q-icon name="route" /></q-item-section>
-          <q-item-section>{{ store.t('Journey Map') }}</q-item-section>
+          <q-item-section>{{ store.t('Journey') }}</q-item-section>
         </q-item>
         <q-item clickable v-close-popup @click="openTool('Morphology')">
           <q-item-section avatar><q-icon name="translate" /></q-item-section>
@@ -186,7 +186,7 @@ function quoteInAgents() {
 }
 
 function openJourney() {
-  store.openInArea2('Journey', passageOpts({ query: reference(), label: store.t('Journey Map') }), true)
+  store.openInArea2('Journey', passageOpts({ query: reference(), label: store.t('Journey') }), true)
 }
 
 function deepDive() {

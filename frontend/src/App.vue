@@ -571,11 +571,42 @@ async function dismissLibrary() {
 const quickSearch = ref<{ focus: () => void } | null>(null)
 
 function onNavKey(e: KeyboardEvent) {
-  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !e.repeat && (e.key === 'f' || e.key === 'F')) {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !e.repeat) {
     if (document.querySelector('.q-dialog')) return
-    e.preventDefault()
-    quickSearch.value?.focus()
-    return
+    switch (e.key.toLowerCase()) {
+      case 'f':
+        e.preventDefault()
+        quickSearch.value?.focus()
+        return
+      case 'b':
+        e.preventDefault()
+        store.setLayout(1)
+        return
+      case 't':
+        e.preventDefault()
+        store.setLayout(3)
+        return
+      case 'p':
+        e.preventDefault()
+        store.setLayout(2)
+        return
+      case 'w':
+        e.preventDefault()
+        store.setWindowFullscreen(!store.windowFullscreen)
+        return
+      case 'd':
+        e.preventDefault()
+        store.leftDrawerOpen = !store.leftDrawerOpen
+        return
+      case 'm':
+        e.preventDefault()
+        store.openInArea2('MultiTool', {}, false)
+        return
+      case 'g':
+        e.preventDefault()
+        store.focusAgents()
+        return
+    }
   }
   if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
   if (e.key === 'ArrowLeft' && store.navBack.length) {

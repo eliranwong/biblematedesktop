@@ -174,7 +174,7 @@ function remember() {
     ownQuery = payload
     if (props.tab.query !== payload) props.tab.query = payload
     const named = title.value.trim()
-    props.tab.label = named || store.t('Journey Map')
+    props.tab.label = named || store.t('Journey')
     void store.saveSettings()
   }, 250)
 }
@@ -398,7 +398,7 @@ async function exportImage() {
     let y = img.height + 24
     ctx.textBaseline = 'middle'
     ctx.font = '600 16px sans-serif'
-    paintLabel(ctx, title.value.trim() || store.t('Journey Map'), 12, y)
+    paintLabel(ctx, title.value.trim() || store.t('Journey'), 12, y)
     y += 22
     ctx.font = '14px sans-serif'
     stops.value.forEach((s, i) => {

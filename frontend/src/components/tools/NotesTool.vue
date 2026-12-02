@@ -1,7 +1,15 @@
 <template>
-  <div class="column full-height no-wrap q-pa-sm bm-notes">
+  <div class="column full-height no-wrap q-pa-sm bm-notes" @keydown="onEditorKeydown">
     <div class="row items-center q-gutter-xs">
-      <q-btn v-if="!isNotepad" flat dense no-caps icon="list" :label="`${store.t('Notes')} (${notes.length})`" @click="showIndex = !showIndex" />
+      <q-btn
+        flat
+        dense
+        no-caps
+        icon="list"
+        :label="isNotepad ? `${store.t('Topics')} (${topicNotes.length})` : `${store.t('Notes')} (${notes.length})`"
+        @click="showIndex = !showIndex"
+      />
+      <q-btn v-if="isNotepad" flat dense round icon="note_add" :title="store.t('Add Note')" @click="createTopic" />
       <q-input
         v-if="!isNotepad"
         v-model="passage"
@@ -11,20 +19,20 @@
         :placeholder="store.t('Enter bible verse reference(s) here...')"
         @keyup.enter="jump"
       />
-      <q-badge v-else color="primary">{{ store.t('Notepad') }}</q-badge>
-      <div class="text-subtitle2">{{ isNotepad ? '~/biblemate/notes/notepad.md' : noteKind }}</div>
+      <q-badge v-else color="primary">{{ selectedTopic === 'notepad' ? store.t('Notepad') : selectedTopic }}</q-badge>
+      <div class="text-subtitle2 ellipsis">{{ isNotepad ? `~/biblemate/notes/${currentTopicRelPath}` : noteKind }}</div>
       <q-space />
       <q-btn flat dense round :icon="reading ? 'edit' : 'visibility'" :title="store.t(reading ? 'Edit' : 'Read')" @click="reading = !reading" />
-      <q-btn v-if="!isNotepad" flat dense round icon="cloud" :title="driveMessage" @click="driveAction">
+      <q-btn flat dense round icon="cloud" :title="driveMessage" @click="driveAction">
         <q-tooltip>{{ driveMessage }}</q-tooltip>
       </q-btn>
       <q-btn color="primary" dense icon="save" :label="store.t('Save')" @click="save" />
-      <q-btn v-if="!isNotepad" flat dense icon="delete" @click="remove" :title="store.t('Delete this note')" />
-      <q-btn flat dense icon="download" :title="store.t('Download')">
+      <q-btn v-if="!isNotepad || selectedTopic !== 'notepad'" flat dense icon="delete" @click="remove" :title="store.t('Delete this note')" />
+      <q-btn flat dense icon="download" :title="store.t('Save as')">
         <q-menu>
           <q-list dense>
             <q-item clickable v-close-popup @click="downloadMarkdown">
-              <q-item-section>{{ store.t('Download') }}</q-item-section>
+              <q-item-section>{{ store.t('Save as') }}</q-item-section>
             </q-item>
             <q-item clickable v-close-popup @click="exportDocx">
               <q-item-section>DOCX</q-item-section>
@@ -33,7 +41,7 @@
               <q-item-section>{{ store.t('Import') }}</q-item-section>
             </q-item>
             <q-item clickable v-close-popup @click="exportAll">
-              <q-item-section>{{ store.t('Download All') }}</q-item-section>
+              <q-item-section>{{ store.t('Zip All') }}</q-item-section>
             </q-item>
             <q-item clickable v-close-popup @click="importArchive">
               <q-item-section>{{ store.t('Import notes archive') }}</q-item-section>
@@ -41,7 +49,7 @@
             <q-item clickable v-close-popup @click="rebuildIndex">
               <q-item-section>{{ store.t('Rebuild Index') }}</q-item-section>
             </q-item>
-            <q-item v-if="isNotepad" clickable v-close-popup @click="clearNotepad">
+            <q-item v-if="isNotepad && selectedTopic === 'notepad'" clickable v-close-popup @click="clearNotepad">
               <q-item-section>{{ store.t('Clear notepad') }}</q-item-section>
             </q-item>
           </q-list>
@@ -60,10 +68,28 @@
       <q-scroll-area v-else class="col bordered rounded-borders q-pa-md bm-note-read">
         <div class="bm-study-html" v-html="rendered" />
       </q-scroll-area>
-      <div v-if="showIndex && !isNotepad" class="bm-note-index column">
+      <div v-if="showIndex" class="bm-note-index column">
         <q-input v-model="filter" dense outlined :placeholder="store.t('Find a note')" class="q-mb-xs" />
         <q-scroll-area class="col">
-          <q-list dense>
+          <q-list v-if="isNotepad" dense>
+            <q-item
+              v-for="topic in filteredTopics"
+              :key="topic.name"
+              clickable
+              :active="topic.name === selectedTopic"
+              active-class="bg-primary text-white"
+              @click="openTopic(topic.name)"
+            >
+              <q-item-section>
+                <q-item-label>{{ topic.name === 'notepad' ? store.t('Notepad') : topic.title }}</q-item-label>
+                <q-item-label v-if="topic.snippet" caption class="ellipsis">{{ topic.snippet }}</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item v-if="!filteredTopics.length">
+              <q-item-section class="text-grey">{{ store.t('No saved notes yet.') }}</q-item-section>
+            </q-item>
+          </q-list>
+          <q-list v-else dense>
             <q-item
               v-for="note in filteredNotes"
               :key="note.key"
@@ -120,7 +146,18 @@ interface NoteItem {
   label: string
   snippet?: string
 }
+interface TopicNoteItem {
+  name: string
+  title: string
+  rel_path: string
+  snippet?: string
+}
 const notes = ref<NoteItem[]>([])
+const topicNotes = ref<TopicNoteItem[]>([])
+const selectedTopic = ref('notepad')
+const currentTopicRelPath = computed(() =>
+  selectedTopic.value === 'notepad' ? 'notepad.md' : `topics/${selectedTopic.value}.md`,
+)
 const contentHits = ref<Record<string, string>>({})
 let filterTimer = 0
 function shortNoteQuery(q: string) {
@@ -163,6 +200,19 @@ const filteredNotes = computed(() => {
   return [...byLabel, ...extra]
 })
 
+const filteredTopics = computed(() => {
+  const q = filter.value.trim().toLowerCase()
+  if (!q) return topicNotes.value
+  return topicNotes.value.filter((topic) => {
+    const key = topic.name === 'notepad' ? 'notepad' : `topic:${topic.name}`
+    return (
+      topic.title.toLowerCase().includes(q) ||
+      (topic.snippet || '').toLowerCase().includes(q) ||
+      !!contentHits.value[key]
+    )
+  })
+})
+
 const rendered = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
 let renderTimer = 0
@@ -193,11 +243,50 @@ function noteItem(key: string): NoteItem | null {
 }
 
 async function loadIndex() {
+  if (isNotepad.value) {
+    topicNotes.value = (await callGo<TopicNoteItem[]>('ListTopicNotes')) || []
+    if (selectedTopic.value !== 'notepad' && !topicNotes.value.some((t) => t.name === selectedTopic.value)) {
+      selectedTopic.value = 'notepad'
+    }
+    return
+  }
   const keys = (await callGo<string[]>('ListAllNotes')) || []
   notes.value = keys
     .map(noteItem)
     .filter((note): note is NoteItem => !!note)
     .sort((a, b) => a.b - b.b || a.c - b.c || a.v - b.v)
+}
+
+function openTopic(name: string) {
+  selectedTopic.value = name || 'notepad'
+  showIndex.value = false
+  void load()
+}
+
+function createTopic() {
+  $q.dialog({
+    title: store.t('Add Note'),
+    message: store.t('Please enter a name for your file:'),
+    prompt: {
+      model: '',
+      type: 'text',
+    },
+    cancel: true,
+    persistent: false,
+  }).onOk(async (raw: string) => {
+    const clean = (raw || '').trim().replace(/\.md$/i, '')
+    if (!clean) return
+    try {
+      await callGo('SaveTopicNote', clean, `# ${clean}\n\n`)
+      selectedTopic.value = clean.toLowerCase() === 'notepad' ? 'notepad' : clean
+      await loadIndex()
+      await load()
+      showIndex.value = false
+      reading.value = false
+    } catch (err) {
+      $q.notify({ message: String(err), type: 'warning' })
+    }
+  })
 }
 
 function openNote(note: NoteItem) {
@@ -213,7 +302,7 @@ function openNote(note: NoteItem) {
 async function load() {
   if (!isNotepad.value) passage.value = noteLabel.value
   if (isNotepad.value) {
-    content.value = await callGo<string>('GetNotepad')
+    content.value = await callGo<string>('GetTopicNote', selectedTopic.value)
   } else {
     content.value = await callGo<string>('GetNote', props.tab.b, props.tab.c, props.tab.v)
   }
@@ -274,20 +363,58 @@ async function jump() {
 
 async function persist() {
   if (isNotepad.value) {
-    await callGo('SaveNotepad', content.value)
+    await callGo('SaveTopicNote', selectedTopic.value, content.value)
+    loaded.value = content.value
+    await loadIndex()
     return
   }
   await callGo('SaveNote', props.tab.b, props.tab.c, props.tab.v, content.value)
+  loaded.value = content.value
   store.noteRevision++
   await loadIndex()
 }
 
+let pendingSyncNotify = false
+let pendingSyncTimer = 0
+
+function markPendingSyncNotify() {
+  pendingSyncNotify = true
+  if (pendingSyncTimer) window.clearTimeout(pendingSyncTimer)
+  pendingSyncTimer = window.setTimeout(() => {
+    pendingSyncNotify = false
+  }, 10000)
+}
+
+function onEditorKeydown(e: KeyboardEvent) {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+    e.preventDefault()
+    void save()
+  }
+}
+
 async function save() {
   await persist()
+  markPendingSyncNotify()
   $q.notify({ message: store.t('Saved!'), type: 'positive', timeout: 1200 })
 }
 
 function remove() {
+  if (isNotepad.value) {
+    if (selectedTopic.value === 'notepad') return
+    $q.dialog({
+      title: store.t('Delete this note'),
+      message: `${selectedTopic.value}.md`,
+      cancel: { label: store.t('Cancel'), flat: true },
+      ok: { label: store.t('Delete'), color: 'negative' },
+    }).onOk(async () => {
+      await callGo('DeleteTopicNote', selectedTopic.value)
+      selectedTopic.value = 'notepad'
+      await loadIndex()
+      await load()
+      $q.notify({ message: store.t('Deleted'), type: 'positive', timeout: 1200 })
+    })
+    return
+  }
   $q.dialog({
     title: store.t('Delete this note'),
     message: noteLabel.value,
@@ -296,22 +423,23 @@ function remove() {
   }).onOk(async () => {
     await callGo('SaveNote', props.tab.b, props.tab.c, props.tab.v, '')
     content.value = ''
+    loaded.value = ''
     store.noteRevision++
     await loadIndex()
     $q.notify({ message: store.t('Deleted'), type: 'positive', timeout: 1200 })
   })
 }
 
-function downloadMarkdown() {
+async function downloadMarkdown() {
   const name = isNotepad.value
-    ? 'biblemate_notes.md'
+    ? currentTopicRelPath.value
     : `Note_${store.bookName(props.tab.b)}_${props.tab.c}_${props.tab.v}.md`
-  const url = URL.createObjectURL(new Blob([content.value], { type: 'text/markdown' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  URL.revokeObjectURL(url)
+  try {
+    const saved = await callGo<string>('ExportMarkdown', name, content.value)
+    if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'warning' })
+  }
 }
 
 async function exportAll() {
@@ -370,7 +498,9 @@ function clearNotepad() {
 }
 
 async function exportDocx() {
-  const name = isNotepad.value ? 'Notepad' : `Note_${store.bookName(props.tab.b)}_${props.tab.c}_${props.tab.v}`
+  const name = isNotepad.value
+    ? (selectedTopic.value === 'notepad' ? 'Notepad' : selectedTopic.value)
+    : `Note_${store.bookName(props.tab.b)}_${props.tab.c}_${props.tab.v}`
   const saved = await callGo<string>('ExportDOCX', name, content.value)
   if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
@@ -386,20 +516,34 @@ function applyNoteQuery(raw: string) {
 watch(content, schedulePreview)
 watch(() => [props.tab.title, props.tab.b, props.tab.c, props.tab.v], load)
 watch(() => props.tab.query, (q) => applyNoteQuery(q || ''))
-const stopSync = onGoEvent('notes-sync', async () => {
+const refreshOnChange = async (report?: { error?: string }) => {
   if (content.value === loaded.value) await load()
-  if (!isNotepad.value) await loadIndex()
+  await loadIndex()
   await refreshDrive()
+  if (!isNotepad.value) store.noteRevision++
+  if (pendingSyncNotify && report && typeof report === 'object' && !report.error) {
+    pendingSyncNotify = false
+    if (pendingSyncTimer) window.clearTimeout(pendingSyncTimer)
+    $q.notify({ message: store.t('Saved and synced!'), type: 'positive', timeout: 1500 })
+  }
+}
+const stopSync = onGoEvent('notes-sync', (report: { error?: string }) => {
+  void refreshOnChange(report)
+})
+const stopUpdated = onGoEvent('notes-updated', () => {
+  void refreshOnChange()
 })
 onMounted(async () => {
   applyNoteQuery(props.tab.query || '')
   await load()
-  if (!isNotepad.value) {
-    await loadIndex()
-    await refreshDrive()
-  }
+  await loadIndex()
+  await refreshDrive()
 })
-onUnmounted(stopSync)
+onUnmounted(() => {
+  stopSync()
+  stopUpdated()
+  if (pendingSyncTimer) window.clearTimeout(pendingSyncTimer)
+})
 </script>
 
 <style scoped>

@@ -30,7 +30,7 @@ BibleMate AI Desktop only enables CLIs that are installed and executable on your
 ## Notes & Sync
 
 ### Where are my notes stored?
-All verse, chapter, and book notes plus your global Notepad are stored as plain Markdown files inside `~/biblemate/notes/`.
+All verse, chapter, and book notes plus your global `notepad.md` and topic notes (`~/biblemate/notes/topics/*.md`) are stored as plain Markdown files inside `~/biblemate/notes/` and sync with Google Drive automatically (after saving, on startup, and every minute in the background) as well as manually.
 
 ### What happens if there is a Google Drive sync conflict?
 BibleMate AI Desktop never silently overwrites conflicting edits. If both local and remote versions of a note changed since the last sync, a conflict copy is saved in `~/biblemate/notes/conflicts/` so you can review and merge both versions safely. For step-by-step instructions on creating your Google Client ID and Client Secret, see [Notes, Notepad & Google Drive Sync](../tools/tool_notes_notepad.md#google-drive-two-way-sync).

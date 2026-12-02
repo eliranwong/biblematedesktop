@@ -42,6 +42,14 @@ export function DefaultSettings() {
   return window['go']['main']['App']['DefaultSettings']();
 }
 
+export function DeleteTopicNote(arg1) {
+  return window['go']['main']['App']['DeleteTopicNote'](arg1);
+}
+
+export function DeleteWorkspaceFile(arg1) {
+  return window['go']['main']['App']['DeleteWorkspaceFile'](arg1);
+}
+
 export function EncodeQR(arg1) {
   return window['go']['main']['App']['EncodeQR'](arg1);
 }
@@ -52,6 +60,10 @@ export function ExecuteAPIQuery(arg1) {
 
 export function ExportDOCX(arg1, arg2) {
   return window['go']['main']['App']['ExportDOCX'](arg1, arg2);
+}
+
+export function ExportMarkdown(arg1, arg2) {
+  return window['go']['main']['App']['ExportMarkdown'](arg1, arg2);
 }
 
 export function ExportNotesZip() {
@@ -306,6 +318,10 @@ export function GetTooltipData(arg1) {
   return window['go']['main']['App']['GetTooltipData'](arg1);
 }
 
+export function GetTopicNote(arg1) {
+  return window['go']['main']['App']['GetTopicNote'](arg1);
+}
+
 export function GetTranslations() {
   return window['go']['main']['App']['GetTranslations']();
 }
@@ -394,6 +410,10 @@ export function ListReferenceBooks() {
   return window['go']['main']['App']['ListReferenceBooks']();
 }
 
+export function ListTopicNotes() {
+  return window['go']['main']['App']['ListTopicNotes']();
+}
+
 export function ListWorkspaceFiles() {
   return window['go']['main']['App']['ListWorkspaceFiles']();
 }
@@ -418,6 +438,10 @@ export function ReadWorkspaceFile(arg1) {
   return window['go']['main']['App']['ReadWorkspaceFile'](arg1);
 }
 
+export function RenameWorkspaceFile(arg1, arg2) {
+  return window['go']['main']['App']['RenameWorkspaceFile'](arg1, arg2);
+}
+
 export function RenderJourneyMap(arg1) {
   return window['go']['main']['App']['RenderJourneyMap'](arg1);
 }
@@ -438,6 +462,10 @@ export function ResolveReference(arg1) {
   return window['go']['main']['App']['ResolveReference'](arg1);
 }
 
+export function RevealWorkspaceFile(arg1) {
+  return window['go']['main']['App']['RevealWorkspaceFile'](arg1);
+}
+
 export function RunAgentLookup(arg1) {
   return window['go']['main']['App']['RunAgentLookup'](arg1);
 }
@@ -456,6 +484,10 @@ export function SavePNG(arg1, arg2) {
 
 export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
+}
+
+export function SaveTopicNote(arg1, arg2) {
+  return window['go']['main']['App']['SaveTopicNote'](arg1, arg2);
 }
 
 export function SaveWorkspaceFile(arg1, arg2) {

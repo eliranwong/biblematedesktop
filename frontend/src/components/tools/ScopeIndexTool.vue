@@ -354,7 +354,7 @@ async function drawPlaceMap() {
   }).addTo(placeMap)
   const icon = L.divIcon({
     className: '',
-    html: '<span style="display:block;width:12px;height:12px;border-radius:50%;background:#c7c279;border:2px solid #827e67"></span>',
+    html: '<span style="display:block;width:12px;height:12px;border-radius:50%;background:#1d4ed8;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.45)"></span>',
     iconSize: [12, 12],
     iconAnchor: [6, 6],
   })

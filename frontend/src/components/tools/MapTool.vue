@@ -459,7 +459,7 @@ async function exportImage() {
 function openJourney() {
   const ids = places.value.map((p) => p.id)
   const query = ids.length ? JSON.stringify({ title: '', ids }) : ''
-  store.openInArea2('Journey', { query, label: store.t('Journey Map') }, true)
+  store.openInArea2('Journey', { query, label: store.t('Journey') }, true)
 }
 
 function openArticle(place: Place | string) {
@@ -527,7 +527,7 @@ watch([fromId, toId], () => {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #c0392b;
+  background: #1d4ed8;
   border: 2px solid #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }

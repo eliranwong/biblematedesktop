@@ -1543,6 +1543,16 @@ func (a *App) emitNoteSync(report notes.SyncReport) {
 	runtime.EventsEmit(a.ctx, "notes-sync", report)
 }
 
+func (a *App) onNotesDiskChange() {
+	if a.notes != nil {
+		a.notes.RebuildIndex()
+	}
+	a.scheduleNoteSync()
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "notes-updated", true)
+	}
+}
+
 func (a *App) GetChapterNotesVerses(b, c int) []string {
 	return a.notes.GetChapterNotesVerses(b, c)
 }
@@ -1556,7 +1566,35 @@ func (a *App) GetNotepad() string {
 }
 
 func (a *App) SaveNotepad(content string) error {
-	return a.notes.SaveNotepad(content)
+	err := a.notes.SaveNotepad(content)
+	if err == nil {
+		a.onNotesDiskChange()
+	}
+	return err
+}
+
+func (a *App) ListTopicNotes() []notes.TopicNote {
+	return a.notes.ListTopicNotes()
+}
+
+func (a *App) GetTopicNote(name string) string {
+	return a.notes.GetTopicNote(name)
+}
+
+func (a *App) SaveTopicNote(name, content string) error {
+	err := a.notes.SaveTopicNote(name, content)
+	if err == nil {
+		a.onNotesDiskChange()
+	}
+	return err
+}
+
+func (a *App) DeleteTopicNote(name string) error {
+	err := a.notes.DeleteTopicNote(name)
+	if err == nil {
+		a.onNotesDiskChange()
+	}
+	return err
 }
 
 // LinkNoteHTML turns verse references in rendered note HTML into Bible links.
@@ -1673,7 +1711,11 @@ func (a *App) ImportNotesArchive() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return a.notes.ImportFile(filepath.Base(path), raw)
+	n, err := a.notes.ImportFile(filepath.Base(path), raw)
+	if err == nil && n > 0 {
+		a.onNotesDiskChange()
+	}
+	return n, err
 }
 
 func (a *App) ExportTimeline(name string) (string, error) {
@@ -1716,6 +1758,41 @@ func (a *App) ExportTXT(defaultName, content string) (string, error) {
 		return "", err
 	}
 	return path, export.SaveTXT(path, content)
+}
+
+func (a *App) ExportMarkdown(defaultName, content string) (string, error) {
+	defaultName = strings.TrimSpace(defaultName)
+	isTopic := strings.HasPrefix(defaultName, "topics/") || strings.HasPrefix(defaultName, "topics\\") || strings.EqualFold(defaultName, "notepad.md")
+	defaultName = filepath.Base(defaultName)
+	if defaultName == "" || defaultName == "." {
+		defaultName = "notepad.md"
+	} else if !strings.HasSuffix(strings.ToLower(defaultName), ".md") {
+		defaultName += ".md"
+	}
+	notesDir := filepath.Join(a.cfg.UserDir, "notes")
+	if isTopic {
+		notesDir = filepath.Join(notesDir, "topics")
+	}
+	_ = os.MkdirAll(notesDir, 0o755)
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		DefaultDirectory: notesDir,
+		DefaultFilename:  defaultName,
+		Title:            "Save as",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "Markdown (*.md)", Pattern: "*.md"},
+			{DisplayName: "Text Files (*.txt)", Pattern: "*.txt"},
+		},
+	})
+	if err != nil || path == "" {
+		return "", err
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		return "", err
+	}
+	if strings.HasPrefix(filepath.Clean(path), filepath.Clean(a.cfg.NotesDir)) {
+		a.onNotesDiskChange()
+	}
+	return path, nil
 }
 
 func (a *App) ExportDOCX(defaultName, content string) (string, error) {
@@ -1831,6 +1908,7 @@ func (a *App) StreamWorkspacePrompt(streamID, backend, prompt, persona, skill st
 			"content": content,
 		})
 	})
+	a.onNotesDiskChange()
 	errStr := ""
 	if err != nil && !errors.Is(err, context.Canceled) {
 		errStr = err.Error()

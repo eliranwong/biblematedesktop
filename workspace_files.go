@@ -6,8 +6,10 @@ import (
 	"html"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	goruntime "runtime"
 	"sort"
 	"strings"
 
@@ -76,8 +78,44 @@ func (a *App) ResolveAgentLink(href, label string) (AgentLink, error) {
 	return resolveAgentLink(a.cfg.UserDir, href, label, a.cfg.GetSettings().UiLanguage)
 }
 
+func isNotesWorkspacePath(rel string) bool {
+	clean := strings.TrimPrefix(strings.ReplaceAll(strings.TrimSpace(rel), "\\", "/"), "./")
+	return clean == "notes" || strings.HasPrefix(clean, "notes/")
+}
+
 func (a *App) SaveWorkspaceFile(rel, content string) error {
-	return saveWorkspaceMarkdown(a.cfg.UserDir, rel, content)
+	err := saveWorkspaceMarkdown(a.cfg.UserDir, rel, content)
+	if err == nil && isNotesWorkspacePath(rel) {
+		a.onNotesDiskChange()
+	}
+	return err
+}
+
+func (a *App) DeleteWorkspaceFile(rel string) error {
+	err := deleteWorkspaceFile(a.cfg.UserDir, rel)
+	if err == nil && isNotesWorkspacePath(rel) {
+		a.onNotesDiskChange()
+	}
+	return err
+}
+
+func (a *App) RenameWorkspaceFile(oldRel, newRel string) (string, error) {
+	next, err := renameWorkspaceFile(a.cfg.UserDir, oldRel, newRel)
+	if err == nil && (isNotesWorkspacePath(oldRel) || isNotesWorkspacePath(next)) {
+		a.onNotesDiskChange()
+	}
+	return next, err
+}
+
+func (a *App) RevealWorkspaceFile(rel string) error {
+	full, err := workspaceFile(a.cfg.UserDir, rel)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(full); err != nil {
+		return err
+	}
+	return revealInFileManager(full)
 }
 
 func (a *App) ExportWorkspaceFile(rel string) (string, error) {
@@ -448,6 +486,9 @@ func saveWorkspaceMarkdown(root, rel, content string) error {
 	if !strings.HasSuffix(strings.ToLower(full), ".md") {
 		return fmt.Errorf("only a markdown file can be edited")
 	}
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		return err
+	}
 	return os.WriteFile(full, []byte(content), 0o644)
 }
 
@@ -495,4 +536,103 @@ func workspaceFile(root, rel string) (string, error) {
 		return "", fmt.Errorf("file not found")
 	}
 	return cleanFull, nil
+}
+
+func workspaceFileManageable(rel string) bool {
+	rel = filepath.ToSlash(strings.TrimSpace(rel))
+	if rel == "" || strings.Contains(rel, "..") {
+		return false
+	}
+	base := strings.ToLower(filepath.Base(rel))
+	if base == "readme.md" {
+		return false
+	}
+	lower := strings.ToLower(rel)
+	if lower == "docs" || strings.HasPrefix(lower, "docs/") {
+		return false
+	}
+	if lower == "images/timelines" || strings.HasPrefix(lower, "images/timelines/") {
+		return false
+	}
+	for _, root := range []string{"biblemate/", "bibles/", "export/", "images/", "notes/"} {
+		if strings.HasPrefix(lower, root) && len(lower) > len(root) {
+			return true
+		}
+	}
+	return false
+}
+
+func deleteWorkspaceFile(root, rel string) error {
+	if !workspaceFileManageable(rel) {
+		return fmt.Errorf("this file cannot be deleted")
+	}
+	full, err := workspaceFile(root, rel)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(full)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return fmt.Errorf("folders cannot be deleted here")
+	}
+	return os.Remove(full)
+}
+
+func renameWorkspaceFile(root, oldRel, newRel string) (string, error) {
+	if !workspaceFileManageable(oldRel) {
+		return "", fmt.Errorf("this file cannot be renamed")
+	}
+	oldFull, err := workspaceFile(root, oldRel)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(oldFull)
+	if err != nil {
+		return "", err
+	}
+	if info.IsDir() {
+		return "", fmt.Errorf("folders cannot be renamed here")
+	}
+	cleanNew := filepath.ToSlash(strings.TrimSpace(newRel))
+	cleanNew = strings.TrimPrefix(cleanNew, "/")
+	if !strings.Contains(cleanNew, "/") {
+		dir := filepath.ToSlash(filepath.Dir(filepath.ToSlash(strings.TrimSpace(oldRel))))
+		if dir != "." && dir != "" {
+			cleanNew = dir + "/" + cleanNew
+		}
+	}
+	if !workspaceFileManageable(cleanNew) {
+		return "", fmt.Errorf("invalid destination path")
+	}
+	newFull, err := workspaceFile(root, cleanNew)
+	if err != nil {
+		return "", err
+	}
+	if oldFull == newFull {
+		return cleanNew, nil
+	}
+	if _, err := os.Stat(newFull); err == nil {
+		return "", fmt.Errorf("a file with that name already exists")
+	}
+	if err := os.MkdirAll(filepath.Dir(newFull), 0o755); err != nil {
+		return "", err
+	}
+	if err := os.Rename(oldFull, newFull); err != nil {
+		return "", err
+	}
+	return cleanNew, nil
+}
+
+func revealInFileManager(full string) error {
+	clean := filepath.Clean(full)
+	switch goruntime.GOOS {
+	case "darwin":
+		return exec.Command("open", "-R", clean).Start()
+	case "windows":
+		return exec.Command("explorer", "/select,"+clean).Start()
+	default:
+		return exec.Command("xdg-open", filepath.Dir(clean)).Start()
+	}
 }

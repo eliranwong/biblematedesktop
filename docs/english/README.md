@@ -55,7 +55,7 @@ See the [main README](../../README.md) for download links and quick-start build 
 
 ### [Search & Reference](search/README.md)
 - [Bible Verse Search](search/verse_search.md) — Literal, Regex, Semantic (Ollama), scope prefixes, study IDs, distribution charts, word-diff comparison, exports
-- [Study & Reference Search](search/study_and_reference_search.md) — Promises, Parallels, Topics, Dictionaries, Encyclopedias, Lexicons, Characters, Locations, Names (2,619+), Family Graph, Maps & Journey Map
+- [Study & Reference Search](search/study_and_reference_search.md) — Promises, Parallels, Topics, Dictionaries, Encyclopedias, Lexicons, Characters, Locations, Names (2,619+), Family Graph, Maps & Journey
 
 ### [BibleMate Agents](agents/README.md)
 - Unified AI workspace for `agy`, `claude`, `grok`, and `codex`, personas & skills, `/` slash commands, quoting, live execution panels, workspace file editor, and instant local `/bible`, `/commentary`, `/lexicon`, `/search`, `/summary`, `/analysis`, `/testimony` lookups

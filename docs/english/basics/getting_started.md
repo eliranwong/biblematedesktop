@@ -29,7 +29,7 @@ By default, BibleMate AI Desktop stores all data, notes, and configuration under
 |---|---|
 | `~/biblemate/data/` | Core SQLite databases (`.bible`, `.clause`, `.commentary`, `.lexicon`, `.book`, `morphology.sqlite`, `images.sqlite`, `vectors/*.db`, `audio/`, `podcast/`) |
 | `~/biblemate/data_custom/` | Your own custom Bibles, commentaries, reference books, clauses, and audio |
-| `~/biblemate/notes/` | Local-first Markdown verse, chapter, and book notes + global `notepad.md` (`notes/conflicts/` stores sync conflict copies) |
+| `~/biblemate/notes/` | Local-first Markdown verse, chapter, and book notes + global `notepad.md` (`notes/topics/` stores topic notes; `notes/conflicts/` stores sync conflict copies) |
 | `~/biblemate/biblematedesktop.json` | Desktop application preferences, bookmarks, reading history, verse highlights, reading plan progress, layout state, and Google Drive credentials |
 | `~/biblemate/.installed_manifest.json` | Recorded GitHub library versions for incremental updates |
 | `~/biblemate/biblemateweb.config` | Shared web configuration (Google Drive reads client credentials from here only if the fields in `biblematedesktop.json` are empty) |

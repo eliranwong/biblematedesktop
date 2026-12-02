@@ -244,3 +244,42 @@ func TestSyncDownloadsAWebNoteAndUploadsALocalOne(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSyncTopicNotesAndNotepad(t *testing.T) {
+	dir := t.TempDir()
+	store := NewStore(dir)
+	if err := store.SaveNotepad("global pad"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveTopicNote("faith", "# Faith\nHebrews 11"); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate an external agent writing a verse note directly on disk.
+	if err := os.WriteFile(filepath.Join(dir, "1_1_1.md"), []byte("agent verse note"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	drive := &memDrive{files: map[string]remoteFile{
+		"rem-grace": {ID: "rem-grace", Name: "topic_grace.json", Content: `{"topic":"grace","content":"from drive"}`, Modified: time.Now()},
+	}}
+	syncer := NewSyncer(store)
+	report := syncer.syncWith(context.Background(), drive)
+	if report.Error != "" {
+		t.Fatal(report.Error)
+	}
+	if report.Uploaded != 3 || report.Downloaded != 1 {
+		t.Fatalf("unexpected report: %+v", report)
+	}
+	if got := store.GetTopicNote("grace"); got != "from drive" {
+		t.Fatalf("expected downloaded topic grace, got %q", got)
+	}
+	if _, ok := drive.files["id-topic_notepad.json"]; !ok {
+		t.Fatalf("notepad not uploaded: %#v", drive.files)
+	}
+	if _, ok := drive.files["id-topic_faith.json"]; !ok {
+		t.Fatalf("topic faith not uploaded: %#v", drive.files)
+	}
+	idx := drive.files["id-bible_index.json"].Content
+	if strings.Contains(idx, "notepad") || strings.Contains(idx, "faith") || !strings.Contains(idx, "1_1_1") {
+		t.Fatalf("bible_index.json should contain only verse notes, got %s", idx)
+	}
+}

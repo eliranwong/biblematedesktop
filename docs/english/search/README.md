@@ -12,4 +12,4 @@ When you highlight text in the **Bible Area** or **Tool Area** and then open any
 ## Guides in This Section
 
 - [Bible Verse Search](verse_search.md) — Literal, Regex, and Semantic search (Ollama `paraphrase-multilingual`), scope prefixes, study IDs, distribution bar charts, word-diff comparison, and exports
-- [Study & Reference Search](study_and_reference_search.md) — Promises, Parallels, Topics, Dictionaries (15+), Encyclopedias (6), Lexicons (Hebrew/Greek/Morphology), Characters, Locations, Bible Names (2,619+), Relationships (Interactive Family Graph), Maps (OpenStreetMap + Leaflet), and Journey Map
+- [Study & Reference Search](study_and_reference_search.md) — Promises, Parallels, Topics, Dictionaries (15+), Encyclopedias (6), Lexicons (Hebrew/Greek/Morphology), Characters, Locations, Bible Names (2,619+), Relationships (Interactive Family Graph), Maps (OpenStreetMap + Leaflet), and Journey

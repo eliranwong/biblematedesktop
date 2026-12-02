@@ -340,8 +340,7 @@ func (s *Syncer) syncWith(ctx context.Context, api driveAPI) SyncReport {
 			haveIndex = true
 			continue
 		}
-		id := strings.TrimSuffix(f.Name, ".json")
-		if _, _, _, ok := parseNoteID(id); ok {
+		if id, ok := remoteNoteID(f.Name); ok {
 			byName[id] = f
 		}
 	}
@@ -399,12 +398,17 @@ func (s *Syncer) syncWith(ctx context.Context, api driveAPI) SyncReport {
 			haveRemote = false
 		}
 		if act.upload {
-			payload, _ := json.Marshal(map[string]string{"verse_id": id, "content": act.content})
+			var payload []byte
+			if slug, ok := parseTopicID(id); ok {
+				payload, _ = json.Marshal(map[string]string{"topic": slug, "content": act.content})
+			} else {
+				payload, _ = json.Marshal(map[string]string{"verse_id": id, "content": act.content})
+			}
 			fileID := ""
 			if haveRemote {
 				fileID = rem.ID
 			}
-			if _, err := api.Put(ctx, fileID, id+".json", string(payload)); err != nil {
+			if _, err := api.Put(ctx, fileID, remoteNoteName(id), string(payload)); err != nil {
 				report.Error = err.Error()
 				return report
 			}
@@ -412,7 +416,9 @@ func (s *Syncer) syncWith(ctx context.Context, api driveAPI) SyncReport {
 		}
 		if act.hash != "" {
 			next[id] = act.hash
-			index[id] = true
+			if _, _, _, ok := parseNoteID(id); ok {
+				index[id] = true
+			}
 		}
 	}
 	indexBody, _ := json.Marshal(index)
@@ -430,6 +436,33 @@ func (s *Syncer) syncWith(ctx context.Context, api driveAPI) SyncReport {
 	s.mu.Unlock()
 	_ = s.saveState()
 	return report
+}
+
+func remoteNoteID(fileName string) (string, bool) {
+	if !strings.HasSuffix(fileName, ".json") {
+		return "", false
+	}
+	base := strings.TrimSuffix(fileName, ".json")
+	if _, _, _, ok := parseNoteID(base); ok {
+		return base, true
+	}
+	if strings.HasPrefix(base, "topic_") {
+		slug := strings.TrimPrefix(base, "topic_")
+		if slug == "notepad" {
+			return "notepad", true
+		}
+		if norm, err := normalizeTopicSlug(slug); err == nil && norm != "notepad" {
+			return "topic:" + norm, true
+		}
+	}
+	return "", false
+}
+
+func remoteNoteName(id string) string {
+	if slug, ok := parseTopicID(id); ok {
+		return "topic_" + slug + ".json"
+	}
+	return id + ".json"
 }
 
 type noteSide struct {

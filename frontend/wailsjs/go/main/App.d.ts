@@ -33,11 +33,17 @@ export function ConnectGoogleDrive():Promise<notes.SyncStatus>;
 
 export function DefaultSettings():Promise<config.UserSettings>;
 
+export function DeleteTopicNote(arg1:string):Promise<void>;
+
+export function DeleteWorkspaceFile(arg1:string):Promise<void>;
+
 export function EncodeQR(arg1:string):Promise<string>;
 
 export function ExecuteAPIQuery(arg1:string):Promise<string>;
 
 export function ExportDOCX(arg1:string,arg2:string):Promise<string>;
+
+export function ExportMarkdown(arg1:string,arg2:string):Promise<string>;
 
 export function ExportNotesZip():Promise<string>;
 
@@ -165,6 +171,8 @@ export function GetTimelines():Promise<Record<string, Array<string>>>;
 
 export function GetTooltipData(arg1:string):Promise<db.TooltipData>;
 
+export function GetTopicNote(arg1:string):Promise<string>;
+
 export function GetTranslations():Promise<i18n.TranslationBundle>;
 
 export function GetTreasury(arg1:string):Promise<string>;
@@ -209,6 +217,8 @@ export function ListPeople():Promise<Array<db.FamilyPerson>>;
 
 export function ListReferenceBooks():Promise<Array<string>>;
 
+export function ListTopicNotes():Promise<Array<notes.TopicNote>>;
+
 export function ListWorkspaceFiles():Promise<Array<main.WorkspaceNode>>;
 
 export function NotesSyncStatus():Promise<notes.SyncStatus>;
@@ -221,6 +231,8 @@ export function ReadAgentFileLink(arg1:string):Promise<main.WorkspaceDoc>;
 
 export function ReadWorkspaceFile(arg1:string):Promise<main.WorkspaceDoc>;
 
+export function RenameWorkspaceFile(arg1:string,arg2:string):Promise<string>;
+
 export function RenderJourneyMap(arg1:Array<main.MapPlace>):Promise<main.JourneyPicture>;
 
 export function RenderMapPicture(arg1:Array<main.MapPlace>,arg2:string,arg3:string):Promise<main.JourneyPicture>;
@@ -231,6 +243,8 @@ export function ResolveAgentLink(arg1:string,arg2:string):Promise<main.AgentLink
 
 export function ResolveReference(arg1:string):Promise<Record<string, number>>;
 
+export function RevealWorkspaceFile(arg1:string):Promise<void>;
+
 export function RunAgentLookup(arg1:string):Promise<ai.AgentLookup>;
 
 export function SaveNote(arg1:number,arg2:number,arg3:number,arg4:string):Promise<void>;
@@ -240,6 +254,8 @@ export function SaveNotepad(arg1:string):Promise<void>;
 export function SavePNG(arg1:string,arg2:string):Promise<string>;
 
 export function SaveSettings(arg1:config.UserSettings):Promise<void>;
+
+export function SaveTopicNote(arg1:string,arg2:string):Promise<void>;
 
 export function SaveWorkspaceFile(arg1:string,arg2:string):Promise<void>;
 

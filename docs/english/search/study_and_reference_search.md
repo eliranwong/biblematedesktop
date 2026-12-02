@@ -37,4 +37,4 @@ BibleMate AI Desktop includes **12 specialized reference & discovery tools**—m
 - **Relationships (`Relationships`)**: Interactive **People Family & Relationship Graph**—visually explore genealogy, marriage, parent/child, and historical connections.
 - **Locations (`Locations`)**: Geographic profiles of biblical cities, regions, mountains, and rivers.
 - **Maps (`Maps`)**: Interactive **OpenStreetMap + Leaflet** biblical maps with clickable site markers and **distance measurement** between locations.
-- **Journey Map (`Journey`)**: Plot multi-stop biblical journeys (e.g., Paul's missionary journeys or the Exodus) on an interactive map and export map pictures as **`.png`**.
+- **Journey (`Journey`)**: Plot multi-stop biblical journeys (e.g., Paul's missionary journeys or the Exodus) on an interactive map and export map pictures as **`.png`**.

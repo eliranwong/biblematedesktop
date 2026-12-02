@@ -1,8 +1,7 @@
 <template>
-  <div class="column full-height no-wrap bm-agents" @click="onAgentLink">
+  <div class="column full-height no-wrap bm-agents" @click="onAgentLink" @keydown="onEditorKeydown">
     <div class="q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <div class="row items-center q-gutter-xs">
-        <div class="text-subtitle2 text-weight-bold q-pl-xs">{{ store.t('BibleMate Agents') }}</div>
         <q-select
           v-model="backend"
           :options="backendOptions"
@@ -15,7 +14,40 @@
         />
         <q-space />
         <q-btn flat dense round icon="tune" size="sm" :title="store.t('Persona and skill')" @click="showOptions = !showOptions" />
-        <q-btn flat dense round icon="folder" size="sm" :title="store.t('Saved studies')" @click="toggleFiles" />
+        <q-btn flat dense round icon="folder" size="sm" :title="store.t('Saved studies')" @click.stop="toggleFiles" />
+        <q-btn flat dense round icon="history" size="sm" :title="store.t('History')">
+          <q-menu auto-close>
+            <q-list dense style="min-width: 260px; max-width: 340px">
+              <q-item-label header class="text-caption text-weight-bold">{{ store.t('History') }}</q-item-label>
+              <q-item v-if="historyList.length === 0">
+                <q-item-section class="text-caption text-grey">{{ store.t('No files yet') }}</q-item-section>
+              </q-item>
+              <q-item
+                v-for="item in historyList"
+                :key="item.id"
+                clickable
+                :active="item.id === activeConvoId"
+                @click="loadHistoryItem(item)"
+              >
+                <q-item-section>
+                  <q-item-label class="ellipsis">{{ item.title }}</q-item-label>
+                  <q-item-label caption>{{ item.backend }} · {{ formatHistoryTime(item.updatedAt) }}</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    size="xs"
+                    icon="close"
+                    :aria-label="store.t('Delete')"
+                    @click.stop="deleteHistoryItem(item.id)"
+                  />
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
         <q-btn flat dense round icon="add_comment" size="sm" :title="store.t('New conversation')" @click="newConversation" />
         <q-btn flat dense round icon="delete_sweep" size="sm" :title="store.t('Clear')" @click="clearChat" />
         <q-btn flat dense round icon="download" size="sm" :title="store.t('Export DOCX')" @click="exportChat" />
@@ -52,11 +84,48 @@
       </div>
     </div>
 
-    <div v-if="filesOpen" class="bm-file-tree column no-wrap">
+    <div v-if="filesOpen" ref="fileTreeRef" class="bm-file-tree column no-wrap" @click.stop>
       <div class="row items-center q-px-sm q-py-xs">
         <div class="text-caption text-weight-bold col">{{ store.t('Saved studies') }}</div>
+        <q-btn flat dense round icon="cloud" size="sm" :title="driveMessage" @click="driveAction">
+          <q-tooltip>{{ driveMessage }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="note_add" size="sm" :title="store.t('Add Note')" @click="createNoteFile" />
         <q-btn flat dense round icon="refresh" size="sm" @click="loadFiles" />
         <q-btn flat dense round icon="close" size="sm" @click="filesOpen = false" />
+      </div>
+      <div v-if="selectedFileNode && !selectedFileNode.dir" class="row items-center q-px-sm q-pb-xs q-gutter-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+        <div class="col text-caption ellipsis text-grey">{{ selectedFileNode.label }}</div>
+        <q-btn
+          v-if="canManageFile(selectedFileNode.id)"
+          flat
+          dense
+          round
+          size="xs"
+          icon="drive_file_rename_outline"
+          :title="store.t('Rename')"
+          @click="renameWorkspaceFile(selectedFileNode.id)"
+        />
+        <q-btn
+          flat
+          dense
+          round
+          size="xs"
+          icon="folder_open"
+          :title="store.t('Reveal in File Manager')"
+          @click="revealWorkspaceFile(selectedFileNode.id)"
+        />
+        <q-btn
+          v-if="canManageFile(selectedFileNode.id)"
+          flat
+          dense
+          round
+          size="xs"
+          color="negative"
+          icon="delete"
+          :title="store.t('Delete')"
+          @click="deleteWorkspaceFile(selectedFileNode.id)"
+        />
       </div>
       <q-scroll-area class="col">
         <q-tree
@@ -66,7 +135,30 @@
           no-connectors
           :selected="selectedFileId"
           @update:selected="onSelectFile"
-        />
+        >
+          <template #default-header="prop">
+            <div class="row items-center full-width no-wrap">
+              <span class="ellipsis">{{ prop.node.label }}</span>
+              <q-menu v-if="!prop.node.dir" context-menu auto-close>
+                <q-list dense style="min-width: 190px">
+                  <q-item v-if="canManageFile(prop.node.id)" clickable @click="renameWorkspaceFile(prop.node.id)">
+                    <q-item-section avatar><q-icon name="drive_file_rename_outline" size="xs" /></q-item-section>
+                    <q-item-section>{{ store.t('Rename') }}</q-item-section>
+                  </q-item>
+                  <q-item clickable @click="revealWorkspaceFile(prop.node.id)">
+                    <q-item-section avatar><q-icon name="folder_open" size="xs" /></q-item-section>
+                    <q-item-section>{{ store.t('Reveal in File Manager') }}</q-item-section>
+                  </q-item>
+                  <q-separator v-if="canManageFile(prop.node.id)" />
+                  <q-item v-if="canManageFile(prop.node.id)" clickable class="text-negative" @click="deleteWorkspaceFile(prop.node.id)">
+                    <q-item-section avatar><q-icon name="delete" size="xs" /></q-item-section>
+                    <q-item-section>{{ store.t('Delete') }}</q-item-section>
+                  </q-item>
+                </q-list>
+              </q-menu>
+            </div>
+          </template>
+        </q-tree>
         <div v-if="!fileNodes.length" class="text-caption text-grey q-pa-sm">{{ store.t('No files yet') }}</div>
       </q-scroll-area>
     </div>
@@ -75,6 +167,15 @@
       <div class="row items-center q-gutter-xs q-mb-xs">
         <q-btn flat dense no-caps icon="arrow_back" :label="store.t('Back')" @click="closeDoc" />
         <div class="col text-subtitle2 ellipsis">{{ doc.name }}</div>
+        <q-btn
+          v-if="doc.kind === 'md'"
+          flat
+          dense
+          no-caps
+          icon="download"
+          :label="store.t('Export DOCX')"
+          @click="exportDocxFile"
+        />
         <q-btn
           v-if="doc.kind === 'md' && doc.editable"
           flat
@@ -116,7 +217,36 @@
           :bg-color="m.role === 'user' ? 'primary' : (store.settings.dark_mode ? 'grey-9' : 'grey-3')"
           :text-color="m.role === 'user' ? 'white' : (store.settings.dark_mode ? 'white' : 'black')"
         >
-          <div v-if="m.role === 'user'" style="white-space: pre-wrap">{{ m.content }}</div>
+          <div v-if="m.role === 'user'">
+            <div style="white-space: pre-wrap">{{ m.content }}</div>
+            <div v-if="m.content" class="row justify-end q-gutter-xs q-mt-xs">
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                class="bm-agent-copy"
+                icon="edit"
+                :disable="streaming"
+                :aria-label="store.t('Edit')"
+                @click="loadPrompt(m.content)"
+              >
+                <q-tooltip>{{ store.t('Edit') }}</q-tooltip>
+              </q-btn>
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                class="bm-agent-copy"
+                :icon="copiedIdx === idx ? 'check' : 'content_copy'"
+                :aria-label="store.t('Copy')"
+                @click="copyResponse(m.content, idx)"
+              >
+                <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
+              </q-btn>
+            </div>
+          </div>
           <div v-else>
             <div v-if="streaming && idx === messages.length - 1" class="row items-center q-mb-xs text-caption text-secondary text-weight-bold">
               <q-spinner-dots size="16px" class="q-mr-xs" />
@@ -162,8 +292,53 @@
             <div class="bm-agent-body" v-html="renderMarkdown(m.content)" />
             <div
               v-if="m.content && !(streaming && idx === messages.length - 1)"
-              class="row justify-end q-mt-xs"
+              class="row justify-end q-gutter-xs q-mt-xs"
             >
+              <q-btn
+                v-if="canRetry(m, idx)"
+                flat
+                dense
+                round
+                size="sm"
+                class="bm-agent-copy"
+                icon="refresh"
+                :aria-label="store.t('Retry')"
+                @click="retryResponse(idx)"
+              >
+                <q-tooltip>{{ store.t('Retry') }}</q-tooltip>
+              </q-btn>
+              <q-btn
+                flat
+                dense
+                round
+                size="sm"
+                class="bm-agent-copy"
+                icon="bookmark_add"
+                :aria-label="store.t('Save')"
+              >
+                <q-tooltip>{{ store.t('Save') }}</q-tooltip>
+                <q-menu auto-close>
+                  <q-list dense style="min-width: 190px">
+                    <q-item clickable @click="appendToNotepad(m.content)">
+                      <q-item-section avatar><q-icon name="note_add" size="xs" /></q-item-section>
+                      <q-item-section>{{ store.t('Notepad') }}</q-item-section>
+                    </q-item>
+                    <q-item clickable @click="saveAsVerseNote(m.content)">
+                      <q-item-section avatar><q-icon name="sticky_note_2" size="xs" /></q-item-section>
+                      <q-item-section>{{ store.t('Verse Note') }}</q-item-section>
+                    </q-item>
+                    <q-item clickable @click="saveToStudies(m.content)">
+                      <q-item-section avatar><q-icon name="create_new_folder" size="xs" /></q-item-section>
+                      <q-item-section>{{ store.t('Saved studies') }}</q-item-section>
+                    </q-item>
+                    <q-separator />
+                    <q-item clickable @click="exportSingleResponse(m.content)">
+                      <q-item-section avatar><q-icon name="download" size="xs" /></q-item-section>
+                      <q-item-section>{{ store.t('Export DOCX') }}</q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-menu>
+              </q-btn>
               <q-btn
                 flat
                 dense
@@ -211,9 +386,24 @@
         @click="tapLookup(item)"
       />
     </div>
-    <div class="row items-center q-gutter-xs q-px-sm q-pt-xs">
+    <div class="row items-center q-gutter-xs q-px-sm q-pt-xs" style="flex-wrap: wrap">
       <q-btn flat dense no-caps icon="format_quote" :label="store.t('Quote highlight')" :disable="streaming" @mousedown.prevent @click="quoteHighlight" />
       <q-btn flat dense no-caps icon="menu_book" :label="store.t('Quote this verse')" :disable="streaming" @click="quoteVerse" />
+      <q-btn flat dense no-caps icon="auto_awesome" :label="store.t('Suggestion')" :disable="streaming">
+        <q-menu auto-close>
+          <q-list dense style="min-width: 220px">
+            <q-item
+              v-for="preset in studyPresets"
+              :key="preset.label"
+              clickable
+              @click="applyPreset(preset.prompt)"
+            >
+              <q-item-section avatar><q-icon :name="preset.icon" size="xs" /></q-item-section>
+              <q-item-section>{{ preset.label }}</q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
     </div>
     <div v-if="slashVisible" class="q-px-sm q-pt-xs">
       <q-list ref="slashListEl" dense bordered class="bm-slash rounded-borders">
@@ -269,6 +459,7 @@ interface ChatMsg {
   toolStatus?: string
   toolOutput?: string
   logs?: string
+  failed?: boolean
 }
 
 interface BackendRow {
@@ -321,6 +512,29 @@ const fileNodes = ref<WorkspaceNode[]>([])
 const selectedFileId = ref('')
 const doc = ref<WorkspaceDoc | null>(null)
 const editing = ref(false)
+interface SavedConvo {
+  id: string
+  title: string
+  backend: string
+  updatedAt: number
+  messages: ChatMsg[]
+}
+
+const HISTORY_KEY = 'bm-agent-history'
+const MAX_HISTORY = 20
+
+function readHistory(): SavedConvo[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+const historyList = ref<SavedConvo[]>(readHistory())
+const activeConvoId = ref('')
 const copiedIdx = ref<number | null>(null)
 let copiedTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -342,6 +556,72 @@ interface WorkspaceDoc {
 const scrollArea = ref<any>(null)
 let currentStreamId = ''
 let offWorkspace: (() => void) | null = null
+let offNotesSync: (() => void) | null = null
+let offNotesUpdated: (() => void) | null = null
+const driveConnected = ref(false)
+const driveMessage = ref(store.t('Google Drive'))
+const fileTreeRef = ref<HTMLElement | null>(null)
+let pendingSyncNotify = false
+let pendingSyncTimer = 0
+
+function markPendingSyncNotify() {
+  pendingSyncNotify = true
+  if (pendingSyncTimer) window.clearTimeout(pendingSyncTimer)
+  pendingSyncTimer = window.setTimeout(() => {
+    pendingSyncNotify = false
+  }, 10000)
+}
+
+function onOutsideFileClick(ev: MouseEvent) {
+  if (!filesOpen.value) return
+  const target = ev.target as HTMLElement | null
+  if (!target) return
+  if (fileTreeRef.value?.contains(target)) return
+  if (target.closest('.q-menu, .q-dialog')) return
+  filesOpen.value = false
+}
+
+async function refreshDrive() {
+  const st = await callGo<{ connected: boolean; message: string; last_sync?: string }>('NotesSyncStatus')
+  driveConnected.value = !!st?.connected
+  if (st?.last_sync) {
+    const when = new Date(st.last_sync)
+    if (!Number.isNaN(when.getTime())) {
+      driveMessage.value = `${store.t('Last sync')} ${when.toLocaleString()}`
+      return
+    }
+  }
+  const msg = st?.message || ''
+  driveMessage.value = msg ? store.t(msg) : store.t('Google Drive')
+}
+
+async function driveAction() {
+  if (driveConnected.value) {
+    const report = await callGo<{ error?: string }>('SyncNotesNow')
+    if (report?.error) $q.notify({ message: store.t(report.error), type: 'warning' })
+    else $q.notify({ message: store.t('Notes synced'), type: 'positive', timeout: 1200 })
+  } else {
+    $q.notify({ message: store.t('Opening Google sign-in'), type: 'info', timeout: 1500 })
+    const st = await callGo<{ message: string; connected: boolean; last_sync?: string }>('ConnectGoogleDrive')
+    driveConnected.value = !!st?.connected
+    await refreshDrive()
+    $q.notify({ message: driveMessage.value, type: st?.connected ? 'positive' : 'warning' })
+  }
+  if (filesOpen.value) await loadFiles()
+}
+
+async function refreshFromNotesEvent(report?: { error?: string }) {
+  if (filesOpen.value) await loadFiles()
+  if (doc.value?.path && doc.value.path.startsWith('notes/') && !editing.value) {
+    await onSelectFile(doc.value.path)
+  }
+  await refreshDrive()
+  if (pendingSyncNotify && report && typeof report === 'object' && !report.error) {
+    pendingSyncNotify = false
+    if (pendingSyncTimer) window.clearTimeout(pendingSyncTimer)
+    $q.notify({ message: store.t('Saved and synced!'), type: 'positive', timeout: 1500 })
+  }
+}
 let appliedInbox = 0
 
 const backendOptions = computed(() =>
@@ -386,6 +666,43 @@ const sendDisabled = computed(() => {
   if (typed.startsWith('/')) return false
   return !backendReady.value
 })
+
+const studyPresets = computed(() => [
+  {
+    icon: 'analytics',
+    label: store.t('Full Analysis'),
+    prompt: 'Provide a clear exegesis of this passage: historical context, structure, key themes, and theological significance.',
+  },
+  {
+    icon: 'format_list_bulleted',
+    label: store.t('Structural Outline'),
+    prompt: 'Create a sermon or teaching outline for this passage with a main idea, 3-4 clear points with supporting verses, and practical application.',
+  },
+  {
+    icon: 'translate',
+    label: store.t('Word Study'),
+    prompt: 'Identify the key Hebrew or Greek terms in this passage, explain their lexical nuances, and show how they are used elsewhere in Scripture.',
+  },
+  {
+    icon: 'hub',
+    label: store.t('Cross-references'),
+    prompt: 'Synthesize the major Old and New Testament cross-references related to this passage and explain how they illuminate its meaning.',
+  },
+  {
+    icon: 'favorite',
+    label: store.t('Practical Living'),
+    prompt: 'Share a concise devotional reflection on this passage with key takeaways, reflection questions, and a brief prayer focus.',
+  },
+])
+
+function applyPreset(prompt: string) {
+  if (streaming.value) return
+  if (quotes.value.length === 0) {
+    void quoteVerse()
+  }
+  input.value = prompt
+  slashDismissed.value = true
+}
 
 const lookups = computed(() => {
   const bible = store.currentBible || 'NET'
@@ -441,7 +758,7 @@ function quoteHighlight() {
   addQuote(`${store.t('Quote highlight')} · ${ref}`, text)
 }
 
-async function quoteVerse() {
+async function fetchActiveVerseQuote(): Promise<{ label: string; text: string }> {
   const bcv = store.currentBCV
   const bible = store.currentBible
   const ref = `${bible} ${store.bookName(bcv.b, true)} ${bcv.c}:${bcv.v}`
@@ -452,7 +769,12 @@ async function quoteVerse() {
   } catch {
     text = ''
   }
-  addQuote(ref, text || ref)
+  return { label: ref, text: text || ref }
+}
+
+async function quoteVerse() {
+  const q = await fetchActiveVerseQuote()
+  addQuote(q.label, q.text)
 }
 
 function composedPrompt(user: string) {
@@ -498,6 +820,7 @@ async function send() {
   } catch (err: any) {
     if (currentStreamId === streamID && !messages.value[assistantIdx].content) {
       messages.value[assistantIdx].content = `${store.t('Error')}: ${err?.message || err}`
+      messages.value[assistantIdx].failed = true
     }
     if (currentStreamId === streamID) streaming.value = false
   }
@@ -508,20 +831,86 @@ async function stop() {
   await callGo('CancelAIChat')
   streaming.value = false
   const last = messages.value[messages.value.length - 1]
-  if (last && last.role === 'assistant' && !last.content) last.content = store.t('Stopped.')
+  if (last && last.role === 'assistant' && !last.content) {
+    last.content = store.t('Stopped.')
+    last.failed = true
+  }
 }
 
 function clearChat() {
   messages.value = []
   copiedIdx.value = null
+  activeConvoId.value = ''
 }
 
 async function newConversation() {
   messages.value = []
   copiedIdx.value = null
+  activeConvoId.value = ''
   quotes.value = []
   input.value = ''
   await callGo('ClearAgentSession', backend.value)
+}
+
+function saveCurrentHistory() {
+  if (messages.value.length === 0) return
+  const firstUser = messages.value.find((m) => m.role === 'user' && m.content.trim())
+  const title = (firstUser?.content || store.t('BibleMate Agents')).replace(/\s+/g, ' ').trim().slice(0, 56)
+  const id = activeConvoId.value || `c_${Date.now()}`
+  activeConvoId.value = id
+  const snapshot: SavedConvo = {
+    id,
+    title,
+    backend: backend.value,
+    updatedAt: Date.now(),
+    messages: messages.value.map((m) => ({
+      role: m.role,
+      content: m.content,
+      thinking: m.thinking,
+      toolOutput: m.toolOutput,
+      logs: m.logs,
+      failed: m.failed,
+    })),
+  }
+  const rest = historyList.value.filter((item) => item.id !== id)
+  historyList.value = [snapshot, ...rest].slice(0, MAX_HISTORY)
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(historyList.value))
+  } catch {
+    // Ignore storage quota errors cleanly.
+  }
+}
+
+async function loadHistoryItem(item: SavedConvo) {
+  if (streaming.value) return
+  doc.value = null
+  editing.value = false
+  activeConvoId.value = item.id
+  copiedIdx.value = null
+  messages.value = item.messages.map((m) => ({ ...m }))
+  if (item.backend && backends.value.some((b) => b.id === item.backend && b.available)) {
+    backend.value = item.backend
+  }
+  await callGo('ClearAgentSession', backend.value)
+  scrollDown()
+}
+
+function deleteHistoryItem(id: string) {
+  historyList.value = historyList.value.filter((item) => item.id !== id)
+  if (activeConvoId.value === id) activeConvoId.value = ''
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(historyList.value))
+  } catch {
+    // Ignore storage quota errors cleanly.
+  }
+}
+
+function formatHistoryTime(ts: number): string {
+  try {
+    return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  } catch {
+    return ''
+  }
 }
 
 async function copyResponse(text: string, idx: number) {
@@ -537,6 +926,112 @@ async function copyResponse(text: string, idx: number) {
   } catch (err) {
     $q.notify({ message: String(err), type: 'warning' })
   }
+}
+
+async function exportSingleResponse(text: string) {
+  if (!text) return
+  try {
+    const saved = await callGo<string>('ExportDOCX', 'BibleMate_Agent_Response', text)
+    if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'warning' })
+  }
+}
+
+async function exportDocxFile() {
+  const current = doc.value
+  if (!current || current.kind !== 'md') return
+  const baseName = (current.name || 'BibleMate_Study').replace(/\.md$/i, '')
+  try {
+    const saved = await callGo<string>('ExportDOCX', baseName, current.text || '')
+    if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'warning' })
+  }
+}
+
+async function appendToNotepad(text: string) {
+  const body = text.trim()
+  if (!body) return
+  try {
+    const current = (await callGo<string>('GetNotepad')) || ''
+    const sep = current.trim() ? '\n\n---\n\n' : ''
+    await callGo('SaveNotepad', `${current}${sep}${body}\n`)
+    $q.notify({ message: `${store.t('Saved to')} ${store.t('Notepad')}`, type: 'positive', timeout: 1400 })
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'warning' })
+  }
+}
+
+async function saveAsVerseNote(text: string) {
+  const body = text.trim()
+  if (!body) return
+  const bcv = store.currentBCV
+  const ref = `${store.bookName(bcv.b, true)} ${bcv.c}:${bcv.v}`
+  try {
+    const current = (await callGo<string>('GetNote', bcv.b, bcv.c, bcv.v)) || ''
+    const sep = current.trim() ? '\n\n---\n\n' : ''
+    await callGo('SaveNote', bcv.b, bcv.c, bcv.v, `${current}${sep}${body}`)
+    $q.notify({ message: `${store.t('Saved to')} ${ref}`, type: 'positive', timeout: 1400 })
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'warning' })
+  }
+}
+
+function saveToStudies(text: string) {
+  const body = text.trim()
+  if (!body) return
+  const bcv = store.currentBCV
+  const stamp = new Date().toISOString().slice(0, 10)
+  const slug = `${store.bookName(bcv.b, true)}_${bcv.c}_${bcv.v}_${stamp}`.replace(/[^a-zA-Z0-9_-]+/g, '_')
+  $q.dialog({
+    title: store.t('Saved studies'),
+    message: store.t('Please enter a name for your file:'),
+    prompt: {
+      model: `notes/topics/${slug}.md`,
+      type: 'text',
+    },
+    cancel: true,
+    persistent: false,
+  }).onOk(async (name: string) => {
+    const clean = (name || '').trim().replace(/^\/+/, '')
+    if (!clean) return
+    const withExt = clean.toLowerCase().endsWith('.md') ? clean : `${clean}.md`
+    const allowedRoots = ['biblemate/', 'bibles/', 'export/', 'images/', 'notes/']
+    const rel = allowedRoots.some((r) => withExt.toLowerCase().startsWith(r)) ? withExt : `notes/topics/${withExt}`
+    try {
+      await callGo('SaveWorkspaceFile', rel, `${body}\n`)
+      if (filesOpen.value) await loadFiles()
+      $q.notify({ message: `${store.t('Saved to')} ${rel}`, type: 'positive', timeout: 1400 })
+    } catch (err) {
+      $q.notify({ message: String(err), type: 'warning' })
+    }
+  })
+}
+
+function loadPrompt(text: string) {
+  if (!text || streaming.value) return
+  input.value = text
+  slashDismissed.value = true
+}
+
+function canRetry(m: ChatMsg, idx: number): boolean {
+  if (streaming.value || idx !== messages.value.length - 1 || idx < 1) return false
+  if (messages.value[idx - 1]?.role !== 'user') return false
+  return idx === 1 || !!m.failed
+}
+
+async function retryResponse(idx: number) {
+  const m = messages.value[idx]
+  if (!m || !canRetry(m, idx)) return
+  const prompt = messages.value[idx - 1].content
+  messages.value.splice(idx - 1, 2)
+  copiedIdx.value = null
+  if (idx === 1) {
+    await callGo('ClearAgentSession', backend.value)
+  }
+  input.value = prompt
+  await send()
 }
 
 async function exportChat() {
@@ -607,17 +1102,33 @@ onMounted(async () => {
         break
       case 'done':
         last.toolStatus = ''
-        if (data.content && !last.content) last.content = `${store.t('Error')}: ${data.content}`
+        if (data.content && !last.content) {
+          last.content = `${store.t('Error')}: ${data.content}`
+          last.failed = true
+        }
         streaming.value = false
+        if (filesOpen.value) void loadFiles()
         break
     }
     scrollDown()
   })
+  void refreshDrive()
+  window.addEventListener('click', onOutsideFileClick)
+  offNotesSync = onGoEvent('notes-sync', (report: { error?: string }) => {
+    void refreshFromNotesEvent(report)
+  })
+  offNotesUpdated = onGoEvent('notes-updated', () => {
+    void refreshFromNotesEvent()
+  })
 })
 
 onUnmounted(() => {
+  window.removeEventListener('click', onOutsideFileClick)
   offWorkspace?.()
+  offNotesSync?.()
+  offNotesUpdated?.()
   if (copiedTimer) clearTimeout(copiedTimer)
+  if (pendingSyncTimer) window.clearTimeout(pendingSyncTimer)
 })
 
 watch(backend, async (id) => {
@@ -634,6 +1145,7 @@ watch(streaming, (on, was) => {
     const next = { ...panelOpen.value }
     for (const kind of ['think', 'tool', 'logs']) next[panelKey(idx, kind)] = false
     panelOpen.value = next
+    saveCurrentHistory()
   }
 })
 
@@ -671,6 +1183,10 @@ function findNode(nodes: WorkspaceNode[], id: string): WorkspaceNode | null {
   return null
 }
 
+const selectedFileNode = computed(() =>
+  selectedFileId.value ? findNode(fileNodes.value, selectedFileId.value) : null
+)
+
 function canEditFile(id: string) {
   const lower = id.toLowerCase()
   if (!lower.endsWith('.md')) return false
@@ -678,6 +1194,104 @@ function canEditFile(id: string) {
   if (lower === 'docs' || lower.startsWith('docs/')) return false
   if (lower === 'images/timelines' || lower.startsWith('images/timelines/')) return false
   return true
+}
+
+function canManageFile(id: string) {
+  const lower = id.toLowerCase()
+  if (lower === 'readme.md' || lower.endsWith('/readme.md')) return false
+  if (lower === 'docs' || lower.startsWith('docs/')) return false
+  if (lower === 'images/timelines' || lower.startsWith('images/timelines/')) return false
+  return ['biblemate/', 'bibles/', 'export/', 'images/', 'notes/'].some((r) => lower.startsWith(r) && lower.length > r.length)
+}
+
+function createNoteFile() {
+  const bcv = store.currentBCV
+  const stamp = new Date().toISOString().slice(0, 10)
+  const slug = `${store.bookName(bcv.b, true)}_${bcv.c}_${bcv.v}_${stamp}`.replace(/[^a-zA-Z0-9_-]+/g, '_')
+  $q.dialog({
+    title: store.t('Add Note'),
+    message: store.t('Please enter a name for your file:'),
+    prompt: {
+      model: `notes/topics/${slug}.md`,
+      type: 'text',
+    },
+    cancel: true,
+    persistent: false,
+  }).onOk(async (name: string) => {
+    const clean = (name || '').trim().replace(/^\/+/, '')
+    if (!clean) return
+    const withExt = clean.toLowerCase().endsWith('.md') ? clean : `${clean}.md`
+    const allowedRoots = ['biblemate/', 'bibles/', 'export/', 'images/', 'notes/']
+    const rel = allowedRoots.some((r) => withExt.toLowerCase().startsWith(r)) ? withExt : `notes/topics/${withExt}`
+    const title = withExt.split('/').pop()?.replace(/\.md$/i, '') || 'Note'
+    try {
+      await callGo('SaveWorkspaceFile', rel, `# ${title}\n\n`)
+      await loadFiles()
+      await onSelectFile(rel)
+      if (doc.value?.editable) editing.value = true
+    } catch (err) {
+      $q.notify({ message: String(err), type: 'warning' })
+    }
+  })
+}
+
+function renameWorkspaceFile(id: string) {
+  if (!id || !canManageFile(id)) return
+  const currentName = id.split('/').pop() || id
+  $q.dialog({
+    title: store.t('Rename'),
+    message: store.t('Please enter a name for your file:'),
+    prompt: {
+      model: currentName,
+      type: 'text',
+    },
+    cancel: true,
+    persistent: false,
+  }).onOk(async (name: string) => {
+    const clean = (name || '').trim().replace(/^\/+/, '')
+    if (!clean || clean === currentName) return
+    try {
+      const nextRel = await callGo<string>('RenameWorkspaceFile', id, clean)
+      await loadFiles()
+      if (selectedFileId.value === id) selectedFileId.value = nextRel
+      if (doc.value?.path === id) {
+        await onSelectFile(nextRel)
+      }
+      $q.notify({ message: store.t('Saved!'), type: 'positive', timeout: 1200 })
+    } catch (err) {
+      $q.notify({ message: String(err), type: 'warning' })
+    }
+  })
+}
+
+function deleteWorkspaceFile(id: string) {
+  if (!id || !canManageFile(id)) return
+  const label = id.split('/').pop() || id
+  $q.dialog({
+    title: store.t('Delete'),
+    message: `${store.t('Delete')} "${label}"?`,
+    cancel: { label: store.t('Cancel'), flat: true },
+    ok: { label: store.t('Delete'), color: 'negative' },
+  }).onOk(async () => {
+    try {
+      await callGo('DeleteWorkspaceFile', id)
+      if (selectedFileId.value === id) selectedFileId.value = ''
+      if (doc.value?.path === id) closeDoc()
+      await loadFiles()
+      $q.notify({ message: store.t('Deleted'), type: 'positive', timeout: 1200 })
+    } catch (err) {
+      $q.notify({ message: String(err), type: 'warning' })
+    }
+  })
+}
+
+async function revealWorkspaceFile(id: string) {
+  if (!id) return
+  try {
+    await callGo('RevealWorkspaceFile', id)
+  } catch (err) {
+    $q.notify({ message: String(err), type: 'warning' })
+  }
 }
 
 async function onSelectFile(id: string) {
@@ -754,13 +1368,22 @@ function closeDoc() {
   selectedFileId.value = ''
 }
 
+function onEditorKeydown(e: KeyboardEvent) {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+    if (doc.value?.editable && editing.value) {
+      e.preventDefault()
+      void saveDoc()
+    }
+  }
+}
+
 async function saveDoc() {
   const current = doc.value
   if (!current) return
   try {
     await callGo('SaveWorkspaceFile', current.path, current.text)
-    editing.value = false
-    $q.notify({ message: store.t('Saved!'), type: 'positive' })
+    if (current.path.startsWith('notes/')) markPendingSyncNotify()
+    $q.notify({ message: store.t('Saved!'), type: 'positive', timeout: 1200 })
   } catch (err) {
     $q.notify({ message: String(err), type: 'warning' })
   }
@@ -871,6 +1494,66 @@ watch(() => store.agentInbox, () => takeInbox())
 .bm-agent-body :deep(h3),
 .bm-agent-body :deep(h4) { font-size: 1rem; margin: 0.35em 0 0.15em; }
 .bm-agent-body :deep(p) { margin: 0.35em 0; }
+.bm-agent-body :deep(ul),
+.bm-agent-body :deep(ol) {
+  margin: 0.35em 0;
+  padding-left: 1.4em;
+}
+.bm-agent-body :deep(blockquote) {
+  margin: 0.5em 0;
+  padding: 0.35em 0.75em;
+  border-left: 3px solid var(--q-secondary, #26a69a);
+  background: rgba(128, 128, 128, 0.08);
+  border-radius: 0 6px 6px 0;
+}
+.bm-agent-body :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5em 0;
+  font-size: 0.92em;
+  display: block;
+  overflow-x: auto;
+}
+.bm-agent-body :deep(th),
+.bm-agent-body :deep(td) {
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.bm-agent-body :deep(th) {
+  background: rgba(128, 128, 128, 0.14);
+  font-weight: 600;
+}
+.bm-agent-body :deep(tr:nth-child(even) td) {
+  background: rgba(128, 128, 128, 0.06);
+}
+.bm-agent-body :deep(code) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.14);
+}
+.bm-agent-body :deep(pre) {
+  margin: 0.5em 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.12);
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  overflow-x: auto;
+  font-size: 0.85em;
+  line-height: 1.45;
+}
+.bm-agent-body :deep(pre code) {
+  padding: 0;
+  background: transparent;
+}
+.bm-agent-body :deep(hr) {
+  border: 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.3);
+  margin: 0.7em 0;
+}
 .bm-agent-log {
   margin: 4px 0 0;
   max-height: 160px;

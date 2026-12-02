@@ -63,7 +63,11 @@ While a CLI is running, three collapsible panels stream live progress and collap
 ### Interactive Links & Workspace Browser
 - **Scripture Links**: Clicking any scripture reference in an Agent reply (e.g., `Psalm 121:3–4`) opens it in the Bible pane.
 - **File & Web Links**: Relative file links resolve from `~/biblemate/` and open in the built-in workspace file viewer/editor; external URLs open in your default browser.
-- **Workspace Folder Browser**: Click the **Folder** button to browse `~/biblemate/` study files, read or edit Markdown files, or export them.
+- **Workspace Folder Browser (`Saved studies`)**:
+  - Click the **Folder** button to browse `~/biblemate/` study files, create new topic notes (defaulting to `~/biblemate/notes/topics/`), rename, delete, or export them.
+  - Click anywhere outside the file panel (such as the chat or editor area) to close it automatically.
+  - **Edit Mode & Saving**: When editing a Markdown file, clicking **Save** (or pressing `Ctrl + S` / `Cmd + S`) saves your changes and keeps you in edit mode so you can continue writing; click **Read** when you want to switch back to reader mode.
+  - **Automatic Note Sync & Live Refresh**: Creating, editing, renaming, or deleting files under `~/biblemate/notes/`—whether via the Agents UI or an external Agent CLI—automatically rebuilds the note index, triggers Google Drive sync (showing `Saved and synced!` once synced online), and refreshes open Notes/Notepad tabs and the file browser. You can also click the **Google Drive** cloud button in the **Saved studies** toolbar to sync manually.
 
 ---
 
@@ -95,5 +99,5 @@ Any prompt that is not one of these local lookups streams from your selected AI 
 
 ## Shortcuts
 
-- `Ctrl + S` / `Cmd + S`: Send prompt
+- `Ctrl + S` / `Cmd + S`: Save the open note when in edit mode (or send the prompt when in chat)
 - `Ctrl + Enter` / `Cmd + Enter`: Send prompt

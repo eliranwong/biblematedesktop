@@ -60,8 +60,16 @@ Click the **Share** button in the toolbar to:
 | `Alt + Left` | Global | Navigate Back in reading history |
 | `Alt + Right` | Global | Navigate Forward in reading history |
 | `Ctrl + F` / `Cmd + F` | Global | Focus and select the Quick Search box |
-| `Ctrl + S` / `Cmd + S` | BibleMate Agents | Send prompt |
-| `Ctrl + Enter` / `Cmd + Enter` | BibleMate Agents | Send prompt |
+| `Ctrl + B` / `Cmd + B` | Global | Switch layout to **Bible Area Only** |
+| `Ctrl + T` / `Cmd + T` | Global | Switch layout to **Tool Area Only** |
+| `Ctrl + P` / `Cmd + P` | Global | Switch layout to **Bible + Tool Areas** |
+| `Ctrl + W` / `Cmd + W` | Global | Toggle **Fullscreen** / Exit Fullscreen |
+| `Ctrl + D` / `Cmd + D` | Global | Toggle **Left Menu Drawer** open/close |
+| `Ctrl + M` / `Cmd + M` | Global | Open **Multi-Tool Workspace** |
+| `Ctrl + G` / `Cmd + G` | Global | Open **BibleMate Agents** |
+| `Ctrl + S` / `Cmd + S` | Notes / Notepad / Agents Edit Mode | Save current note |
+| `Ctrl + S` / `Cmd + S` | BibleMate Agents Chat | Send prompt |
+| `Ctrl + Enter` / `Cmd + Enter` | BibleMate Agents Chat | Send prompt |
 | `Arrow Up` / `Arrow Down` | Agents `/` Menu | Navigate slash-command suggestions |
 | `Tab` / `Enter` | Agents `/` Menu | Insert selected slash command |
 | `Arrow Up` | Tool Input Boxes | Restore previous search/reference query |

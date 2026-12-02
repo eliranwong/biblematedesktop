@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -120,19 +121,164 @@ func (s *Store) SaveNote(b, c, v int, content string) error {
 }
 
 func (s *Store) GetNotepad() string {
+	return s.GetTopicNote("notepad")
+}
+
+func (s *Store) SaveNotepad(content string) error {
+	return s.SaveTopicNote("notepad", content)
+}
+
+// TopicNote describes either notepad.md or a file inside ~/biblemate/notes/topics/.
+type TopicNote struct {
+	Name    string `json:"name"`
+	Title   string `json:"title"`
+	RelPath string `json:"rel_path"`
+	Snippet string `json:"snippet"`
+}
+
+func (s *Store) TopicsDir() string {
+	return filepath.Join(s.NotesDir, "topics")
+}
+
+func normalizeTopicSlug(raw string) (string, error) {
+	name := strings.TrimSpace(raw)
+	name = strings.TrimPrefix(name, "topic:")
+	name = strings.ReplaceAll(name, "\\", "/")
+	name = strings.TrimPrefix(name, "notes/topics/")
+	name = strings.TrimPrefix(name, "topics/")
+	name = strings.TrimSuffix(name, ".md")
+	name = strings.TrimSuffix(name, ".MD")
+	name = strings.TrimSpace(name)
+	if name == "" || strings.EqualFold(name, "notepad") {
+		return "notepad", nil
+	}
+	if strings.Contains(name, "/") || strings.Contains(name, "..") || strings.HasPrefix(name, ".") {
+		return "", fmt.Errorf("invalid topic note name")
+	}
+	for _, r := range name {
+		if r < 32 || r == ':' || r == '*' || r == '?' || r == '"' || r == '<' || r == '>' || r == '|' {
+			return "", fmt.Errorf("invalid topic note name")
+		}
+	}
+	return name, nil
+}
+
+func (s *Store) topicPathLocked(slug string) string {
+	if slug == "notepad" {
+		return filepath.Join(s.NotesDir, "notepad.md")
+	}
+	return filepath.Join(s.TopicsDir(), slug+".md")
+}
+
+func topicSnippet(raw []byte) string {
+	fields := strings.Fields(string(raw))
+	if len(fields) == 0 {
+		return ""
+	}
+	s := strings.Join(fields, " ")
+	runes := []rune(s)
+	if len(runes) > 90 {
+		return string(runes[:90]) + "…"
+	}
+	return s
+}
+
+// ListTopicNotes returns notepad.md followed by every .md file in ~/biblemate/notes/topics/.
+func (s *Store) ListTopicNotes() []TopicNote {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	raw, err := os.ReadFile(filepath.Join(s.NotesDir, "notepad.md"))
+	notepadRaw, _ := os.ReadFile(s.topicPathLocked("notepad"))
+	out := []TopicNote{{
+		Name:    "notepad",
+		Title:   "Notepad",
+		RelPath: "notepad.md",
+		Snippet: topicSnippet(notepadRaw),
+	}}
+	entries, err := os.ReadDir(s.TopicsDir())
+	if err != nil {
+		return out
+	}
+	var topics []TopicNote
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(strings.ToLower(name), ".md") || strings.HasPrefix(name, ".") {
+			continue
+		}
+		slug := name[:len(name)-3]
+		if _, err := normalizeTopicSlug(slug); err != nil || slug == "notepad" {
+			continue
+		}
+		raw, _ := os.ReadFile(filepath.Join(s.TopicsDir(), name))
+		topics = append(topics, TopicNote{
+			Name:    slug,
+			Title:   slug,
+			RelPath: "topics/" + name,
+			Snippet: topicSnippet(raw),
+		})
+	}
+	sort.Slice(topics, func(i, j int) bool {
+		return strings.ToLower(topics[i].Title) < strings.ToLower(topics[j].Title)
+	})
+	return append(out, topics...)
+}
+
+func (s *Store) GetTopicNote(name string) string {
+	slug, err := normalizeTopicSlug(name)
+	if err != nil {
+		return ""
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	raw, err := os.ReadFile(s.topicPathLocked(slug))
 	if err != nil {
 		return ""
 	}
 	return string(raw)
 }
 
-func (s *Store) SaveNotepad(content string) error {
+func (s *Store) SaveTopicNote(name, content string) error {
+	slug, err := normalizeTopicSlug(name)
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return os.WriteFile(filepath.Join(s.NotesDir, "notepad.md"), []byte(content), 0644)
+	if slug != "notepad" {
+		if err := os.MkdirAll(s.TopicsDir(), 0755); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(s.topicPathLocked(slug), []byte(content), 0644)
+}
+
+func (s *Store) DeleteTopicNote(name string) error {
+	slug, err := normalizeTopicSlug(name)
+	if err != nil {
+		return err
+	}
+	if slug == "notepad" {
+		return s.SaveTopicNote("notepad", "")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	err = os.Remove(s.topicPathLocked(slug))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	return err
+}
+
+func parseTopicID(id string) (string, bool) {
+	if id == "notepad" {
+		return "notepad", true
+	}
+	if strings.HasPrefix(id, "topic:") {
+		slug, err := normalizeTopicSlug(strings.TrimPrefix(id, "topic:"))
+		if err == nil && slug != "notepad" {
+			return slug, true
+		}
+	}
+	return "", false
 }
 
 func parseNoteID(id string) (int, int, int, bool) {
@@ -156,32 +302,68 @@ type LocalNote struct {
 	Mod     time.Time
 }
 
-// Snapshot reads every verse note. The caller can compare these with Google Drive.
+// Snapshot reads every verse note, notepad.md, and topic notes from disk.
 func (s *Store) Snapshot() map[string]LocalNote {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rebuildLocked()
 	out := map[string]LocalNote{}
+	addFile := func(id, path string) {
+		raw, err := os.ReadFile(path)
+		if err != nil || strings.TrimSpace(string(raw)) == "" {
+			return
+		}
+		info, _ := os.Stat(path)
+		mod := time.Time{}
+		if info != nil {
+			mod = info.ModTime()
+		}
+		out[id] = LocalNote{ID: id, Content: string(raw), Mod: mod}
+	}
 	for key := range s.Index {
 		b, c, v, ok := parseNoteID(key)
 		if !ok {
 			continue
 		}
-		raw, err := os.ReadFile(s.notePath(b, c, v))
-		if err != nil {
-			continue
+		addFile(key, s.notePath(b, c, v))
+	}
+	addFile("notepad", s.topicPathLocked("notepad"))
+	if entries, err := os.ReadDir(s.TopicsDir()); err == nil {
+		for _, e := range entries {
+			name := e.Name()
+			if e.IsDir() || !strings.HasSuffix(strings.ToLower(name), ".md") || strings.HasPrefix(name, ".") {
+				continue
+			}
+			slug := name[:len(name)-3]
+			if _, err := normalizeTopicSlug(slug); err != nil || slug == "notepad" {
+				continue
+			}
+			addFile("topic:"+slug, filepath.Join(s.TopicsDir(), name))
 		}
-		info, _ := os.Stat(s.notePath(b, c, v))
-		mod := time.Time{}
-		if info != nil {
-			mod = info.ModTime()
-		}
-		out[key] = LocalNote{ID: key, Content: string(raw), Mod: mod}
 	}
 	return out
 }
 
-// PutNote writes a verse note from a sync. An empty body removes it.
+// PutNote writes a verse or topic note from a sync. An empty body removes it.
 func (s *Store) PutNote(id, content string) error {
+	if slug, ok := parseTopicID(id); ok {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		p := s.topicPathLocked(slug)
+		if strings.TrimSpace(content) == "" {
+			err := os.Remove(p)
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		if slug != "notepad" {
+			if err := os.MkdirAll(s.TopicsDir(), 0755); err != nil {
+				return err
+			}
+		}
+		return os.WriteFile(p, []byte(content), 0644)
+	}
 	b, c, v, ok := parseNoteID(id)
 	if !ok {
 		return fmt.Errorf("not a verse note: %s", id)
@@ -206,7 +388,8 @@ func (s *Store) SaveConflict(id, content string) error {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
 	}
-	name := fmt.Sprintf("%s-%s.md", id, time.Now().UTC().Format("20060102-150405"))
+	safeID := strings.NewReplacer(":", "_", "/", "_", "\\", "_").Replace(id)
+	name := fmt.Sprintf("%s-%s.md", safeID, time.Now().UTC().Format("20060102-150405"))
 	return os.WriteFile(filepath.Join(dir, name), []byte(content), 0644)
 }
 
@@ -266,6 +449,32 @@ func (s *Store) WriteBackup(w io.Writer) (int, error) {
 		}
 		_, _ = jf.Write(payload)
 	}
+	if topicEntries, err := os.ReadDir(s.TopicsDir()); err == nil {
+		for _, e := range topicEntries {
+			name := e.Name()
+			if e.IsDir() || !strings.HasSuffix(strings.ToLower(name), ".md") || strings.HasPrefix(name, ".") {
+				continue
+			}
+			slug := name[:len(name)-3]
+			if _, err := normalizeTopicSlug(slug); err != nil || slug == "notepad" {
+				continue
+			}
+			raw, err := os.ReadFile(filepath.Join(s.TopicsDir(), name))
+			if err != nil {
+				continue
+			}
+			f, err := zw.Create("topics/" + name)
+			if err != nil {
+				_ = zw.Close()
+				return n, err
+			}
+			if _, err := f.Write(raw); err != nil {
+				_ = zw.Close()
+				return n, err
+			}
+			n++
+		}
+	}
 	return n, zw.Close()
 }
 
@@ -314,11 +523,20 @@ func (s *Store) importZipLocked(data []byte) (int, error) {
 			continue
 		}
 		lower := strings.ToLower(name)
+		normZipPath := strings.ReplaceAll(f.Name, "\\", "/")
 		var added int
 		if strings.HasSuffix(lower, ".json") {
 			added, _ = s.importJSONLocked(name, raw)
 		} else if strings.HasSuffix(lower, ".md") {
-			added, _ = s.importMDLocked(name, raw)
+			if strings.HasPrefix(normZipPath, "topics/") {
+				if slug, err := normalizeTopicSlug(strings.TrimPrefix(normZipPath, "topics/")); err == nil && slug != "notepad" {
+					if os.MkdirAll(s.TopicsDir(), 0755) == nil && os.WriteFile(s.topicPathLocked(slug), raw, 0644) == nil {
+						added = 1
+					}
+				}
+			} else {
+				added, _ = s.importMDLocked(name, raw)
+			}
 		}
 		if added > 0 {
 			seen[strings.TrimSuffix(strings.TrimSuffix(name, ".json"), ".md")] = true
@@ -412,6 +630,31 @@ func (s *Store) SearchText(query string, limit int) []NoteHit {
 			continue
 		}
 		out = append(out, NoteHit{Key: key, Snippet: noteSnippet(text, idx, len(query))})
+	}
+	if topicEntries, err := os.ReadDir(s.TopicsDir()); err == nil {
+		for _, e := range topicEntries {
+			if len(out) >= limit {
+				break
+			}
+			name := e.Name()
+			if e.IsDir() || !strings.HasSuffix(strings.ToLower(name), ".md") || strings.HasPrefix(name, ".") {
+				continue
+			}
+			slug := name[:len(name)-3]
+			if _, err := normalizeTopicSlug(slug); err != nil || slug == "notepad" {
+				continue
+			}
+			raw, err := os.ReadFile(filepath.Join(s.TopicsDir(), name))
+			if err != nil {
+				continue
+			}
+			text := string(raw)
+			idx := strings.Index(strings.ToLower(text), needle)
+			if idx < 0 {
+				continue
+			}
+			out = append(out, NoteHit{Key: "topic:" + slug, Snippet: noteSnippet(text, idx, len(query))})
+		}
 	}
 	return out
 }
