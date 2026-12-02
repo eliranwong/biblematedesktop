@@ -1,5 +1,5 @@
 <template>
-  <div class="row items-center q-gutter-x-xs no-wrap q-px-xs bm-passage-bar bg-transparent">
+  <div class="row items-center bm-passage-bar bg-transparent">
     <q-btn flat dense round icon="chevron_left" size="sm" @click="prevChapter" :title="store.t('Previous Chapter')" />
     <q-select
       v-model="localBible"
@@ -13,7 +13,7 @@
       input-debounce="0"
       emit-value
       map-options
-      style="min-width: 96px"
+      style="min-width: 64px"
       @filter="filterBibles"
       @update:model-value="onBibleChange"
     >
@@ -38,7 +38,7 @@
       dense
       outlined
       options-dense
-      style="min-width: 140px"
+      style="min-width: 72px"
       @filter="filterBooks"
       @update:model-value="onBookChange"
     >
@@ -60,7 +60,7 @@
       dense
       outlined
       options-dense
-      style="min-width: 72px"
+      style="min-width: 56px"
       @filter="filterChapters"
       @update:model-value="onChapterChange"
     />
@@ -76,13 +76,14 @@
       dense
       outlined
       options-dense
-      style="min-width: 72px"
+      style="min-width: 56px"
       @filter="filterVerses"
       @update:model-value="onVerseChange"
     />
     <q-btn flat dense round icon="chevron_right" size="sm" @click="nextChapter" :title="store.t('Next Chapter')" />
-    <q-space />
-    <slot name="actions" />
+    <div v-if="$slots.actions" class="row items-center no-wrap bm-passage-actions">
+      <slot name="actions" />
+    </div>
   </div>
 </template>
 
@@ -322,7 +323,13 @@ defineExpose({ prevChapter, nextChapter })
 
 <style scoped>
 .bm-passage-bar {
+  gap: 4px;
+  padding: 2px 4px;
   border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+}
+.bm-passage-actions {
+  gap: 4px;
+  margin-left: auto;
 }
 .bm-passage-bar :deep(.q-field__bottom) {
   display: none;
@@ -341,8 +348,9 @@ defineExpose({ prevChapter, nextChapter })
   padding-bottom: 0;
 }
 .bm-passage-bar :deep(.q-field__input) {
+  flex: 1 1 0px;
   min-width: 1px !important;
-  width: auto;
+  width: 0;
   align-self: center;
 }
 .bm-passage-bar :deep(.q-select__selected-value) {
