@@ -334,6 +334,10 @@ export function GetVerseCollections(arg1, arg2, arg3) {
   return window['go']['main']['App']['GetVerseCollections'](arg1, arg2, arg3);
 }
 
+export function GetVerseIndexSection(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['GetVerseIndexSection'](arg1, arg2, arg3, arg4);
+}
+
 export function GetWorkspaceBackends() {
   return window['go']['main']['App']['GetWorkspaceBackends']();
 }

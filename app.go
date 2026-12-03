@@ -73,6 +73,8 @@ func NewApp() *App {
 	}
 	app.drive = notes.NewSyncer(app.notes)
 	app.useDriveCreds()
+	db.SetBibleSearchCacheMax(4)
+	db.SetBibleSearchCacheEnabled(cfg.GetSettings().CacheBibleSearch)
 	return app
 }
 
@@ -217,6 +219,7 @@ func (a *App) DefaultSettings() config.UserSettings {
 
 func (a *App) SaveSettings(s config.UserSettings) error {
 	err := a.cfg.SaveSettings(s)
+	db.SetBibleSearchCacheEnabled(s.CacheBibleSearch)
 	a.cfg.ScanResources()
 	a.useDriveCreds()
 	return err
@@ -1222,6 +1225,11 @@ func (a *App) GetIndexes(b, c, v int) map[string]string {
 func (a *App) GetIndexSection(b, c, v int, section string) string {
 	s := a.cfg.GetSettings()
 	return db.FetchIndexSection(filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), s.UiLanguage, b, c, v, section)
+}
+
+func (a *App) GetVerseIndexSection(b, c, v int, section string) []db.StudyChip {
+	s := a.cfg.GetSettings()
+	return db.FetchVerseIndexSection(filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), s.UiLanguage, b, c, v, section)
 }
 
 func (a *App) GetChapterCollections(b, c int) map[string][]db.CollectionTopic {

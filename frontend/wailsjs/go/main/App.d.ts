@@ -179,6 +179,8 @@ export function GetTreasury(arg1:string):Promise<string>;
 
 export function GetVerseCollections(arg1:number,arg2:number,arg3:number):Promise<Record<string, Array<db.CollectionTopic>>>;
 
+export function GetVerseIndexSection(arg1:number,arg2:number,arg3:number,arg4:string):Promise<Array<db.StudyChip>>;
+
 export function GetWorkspaceBackends():Promise<Record<string, string>>;
 
 export function GetXrefs(arg1:string,arg2:number,arg3:number,arg4:number,arg5:string):Promise<Record<string, any>>;

@@ -172,6 +172,7 @@ export namespace config {
 	    enable_local_http_api: boolean;
 	    http_port: number;
 	    verses_limit: number;
+	    cache_bible_search: boolean;
 	    default_tool: string;
 	    google_client_id: string;
 	    google_client_secret: string;
@@ -256,6 +257,7 @@ export namespace config {
 	        this.enable_local_http_api = source["enable_local_http_api"];
 	        this.http_port = source["http_port"];
 	        this.verses_limit = source["verses_limit"];
+	        this.cache_bible_search = source["cache_bible_search"];
 	        this.default_tool = source["default_tool"];
 	        this.google_client_id = source["google_client_id"];
 	        this.google_client_secret = source["google_client_secret"];
