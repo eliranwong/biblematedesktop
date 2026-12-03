@@ -472,7 +472,7 @@ func (a *App) searchBible(query string, bibles []string, bookFilter []int, mode 
 	}
 	var queryVector []float32
 	if mode == 3 {
-		queryVector, _ = db.EmbedQuery(query)
+		queryVector, _ = db.EmbedQuery(query, s.OllamaServer)
 	}
 	return db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, limit, s.UiLanguage, true, filepath.Join(a.cfg.DataDir, "vectors", "bible.db"), queryVector)
 }
@@ -706,7 +706,7 @@ func (a *App) GetCollectionList(table, query string) CollectionSearch {
 		return CollectionSearch{Entries: list}
 	}
 	table = db.SafeCollectionTable(table)
-	vec, err := db.EmbedQuery(query)
+	vec, err := db.EmbedQuery(query, a.cfg.GetSettings().OllamaServer)
 	if err != nil || table == "" {
 		return CollectionSearch{Entries: list}
 	}
@@ -796,7 +796,7 @@ func (a *App) studyTitleOrSimilar(dbPath, table, query string, limit int) StudyS
 	if len(hits) > 0 || strings.TrimSpace(query) == "" {
 		return StudySearch{Hits: hits}
 	}
-	vec, err := db.EmbedQuery(query)
+	vec, err := db.EmbedQuery(query, a.cfg.GetSettings().OllamaServer)
 	if err != nil {
 		return StudySearch{Hits: hits}
 	}
@@ -1170,7 +1170,7 @@ func (a *App) SearchBibleNames(query string) []db.StudyHit {
 	if lang == "tc" || lang == "sc" {
 		table += "_" + lang
 	}
-	vec, err := db.EmbedQuery(query)
+	vec, err := db.EmbedQuery(query, a.cfg.GetSettings().OllamaServer)
 	if err != nil {
 		return nil
 	}

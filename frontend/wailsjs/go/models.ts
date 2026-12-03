@@ -173,10 +173,12 @@ export namespace config {
 	    http_port: number;
 	    verses_limit: number;
 	    cache_bible_search: boolean;
+	    simple_bible_menu: boolean;
 	    default_tool: string;
 	    google_client_id: string;
 	    google_client_secret: string;
 	    google_redirect_uri: string;
+	    ollama_server: string;
 	    shortcuts: Record<string, string>;
 	    tabs_state: Record<string, any>;
 	
@@ -258,10 +260,12 @@ export namespace config {
 	        this.http_port = source["http_port"];
 	        this.verses_limit = source["verses_limit"];
 	        this.cache_bible_search = source["cache_bible_search"];
+	        this.simple_bible_menu = source["simple_bible_menu"];
 	        this.default_tool = source["default_tool"];
 	        this.google_client_id = source["google_client_id"];
 	        this.google_client_secret = source["google_client_secret"];
 	        this.google_redirect_uri = source["google_redirect_uri"];
+	        this.ollama_server = source["ollama_server"];
 	        this.shortcuts = source["shortcuts"];
 	        this.tabs_state = source["tabs_state"];
 	    }
