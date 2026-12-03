@@ -154,6 +154,7 @@ export namespace config {
 	    layout_swap_button: boolean;
 	    bible_select_button: boolean;
 	    show_tabs: boolean;
+	    show_focus_button: boolean;
 	    check_library_on_launch: boolean;
 	    check_app_on_launch: boolean;
 	    loop_audio: boolean;
@@ -244,6 +245,7 @@ export namespace config {
 	        this.layout_swap_button = source["layout_swap_button"];
 	        this.bible_select_button = source["bible_select_button"];
 	        this.show_tabs = source["show_tabs"];
+	        this.show_focus_button = source["show_focus_button"];
 	        this.check_library_on_launch = source["check_library_on_launch"];
 	        this.check_app_on_launch = source["check_app_on_launch"];
 	        this.loop_audio = source["loop_audio"];

@@ -11,7 +11,8 @@ BibleMate AI Desktop is built around a distraction-free, highly flexible **two-p
   1. **Bible Only** (`Layout = 1`): Full-width reading mode for focused devotional or uninterrupted chapter reading.
   2. **Split / Both** (`Layout = 2`, default): Side-by-side Scripture and study tools.
   3. **Tools Only** (`Layout = 3`): Full-width workspace for deep commentary reading, multi-column Multi-Tool grids, maps, or BibleMate Agents.
-- **Fullscreen Mode**: Toggle fullscreen from the **Fullscreen** button in the top toolbar (which replaced the former dark/light mode button) or from **Settings → Appearance → Fullscreen**.
+- **Fullscreen Mode**: Toggle fullscreen from the **Fullscreen** button in the top toolbar (which replaced the former dark/light mode button) or from **Settings → Toggle Features → Fullscreen**.
+- **Focus Mode**: Enable **Settings → Toggle Features → Focus Button** to display a draggable floating button (remembers its last position). Clicking it hides the top/bottom bars, area tabs, and internal toolbars to show only the main content area (or both content areas in Split Mode).
 
 ---
 

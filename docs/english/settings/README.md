@@ -22,6 +22,7 @@ Changes in the Settings dialog take effect after clicking **Save** (theme colors
 | **Note marks** | `notes` | `true` | Place a mark beside a verse that has a saved note. |
 | **Show Tabs** | `show_tabs` | `true` | Show the Bible and tool tab bars. Disable for a minimal single-tab view. |
 | **Keep Audio** | `keep_audio_playing` | `false` | Keep **Bible Audio** and **Bible Podcast** (including inside **Multi-Tool Workspace**) playing when switching to other tabs in the Tool Area, until another recording starts. |
+| **Focus Button** | `show_focus_button` | `false` *(desktop)* / `true` *(mobile)* | Show or hide the draggable floating **Focus Mode** button (does not toggle Focus Mode itself). |
 | **Fullscreen** | *(window state)* | `false` | Expand the window to fill the screen; toggle again to exit fullscreen. Also available directly from the **Fullscreen** button in the top toolbar. |
 
 ---
