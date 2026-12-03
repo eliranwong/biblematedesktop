@@ -101,3 +101,15 @@ Any prompt that is not one of these local lookups streams from your selected AI 
 
 - `Ctrl + S` / `Cmd + S`: Save the open note when in edit mode (or send the prompt when in chat)
 - `Ctrl + Enter` / `Cmd + Enter`: Send prompt
+
+---
+
+## Remote Agent Server (Optional Alternative)
+
+Prefer not to install AI CLIs on this computer (or want to share one central workstation/server across multiple computers)? BibleMate AI Desktop can connect to a **BibleMate Remote Agent Server** (`biblemate-server`) instead of running local CLIs:
+
+1. Open **Settings → BibleMate Agents** and switch from **Local CLI** to **Remote Agent Server**.
+2. Enter your **Remote Agent Server URL** (for example `http://192.168.1.50:33356` or `https://...`) and **Remote Agent Token (optional)**, then click **Save**.
+3. Open **BibleMate Agents**—installed CLIs, personas, and skills on the remote server load automatically and stream live.
+
+👉 **Step-by-step server setup guide:** [Remote Agent Server Setup](remote_agent_server.md)

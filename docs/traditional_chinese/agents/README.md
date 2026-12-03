@@ -97,3 +97,15 @@ BibleMate 代理會自動從 `PATH` 與常見安裝路徑（`~/.local/bin`、`~/
 
 - `Ctrl + S` / `Cmd + S`：送出提示詞
 - `Ctrl + Enter` / `Cmd + Enter`：送出提示詞
+
+---
+
+## 遠端代理伺服器（選用替代方案）
+
+如果您不想在這台電腦安裝本地 AI CLI，或希望多台電腦共用同一部主力工作站／雲端伺服器，BibleMate AI Desktop 支援改用 **BibleMate 遠端代理伺服器**（`biblemate-server`）：
+
+1. 開啟 **設定 → BibleMate 代理**，將模式由 **本機 CLI** 切換為 **遠端代理伺服器**。
+2. 填入 **遠端代理伺服器網址**（例如 `http://192.168.1.50:33356` 或 `https://...`）與 **遠端代理權杖（選填）**，然後點擊**儲存**。
+3. 開啟 **BibleMate 代理** 面板，即可直接載入並即時串流遠端伺服器上已登入的 CLI、角色設定（Personas）與技能（Skills）。
+
+👉 **詳細架設教學：** [遠端代理伺服器設定指南](remote_agent_server.md)

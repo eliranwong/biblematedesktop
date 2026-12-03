@@ -50,7 +50,9 @@ type App struct {
 	drive         *notes.Syncer
 	syncMu        sync.Mutex
 	syncTimer     *time.Timer
-	aiClient      *ai.Client
+	aiClient       *ai.Client
+	remoteCancelMu sync.Mutex
+	remoteCancel   context.CancelFunc
 	linkMu        sync.Mutex
 	pendingLink   *deeplink.Link
 	frontendReady bool
@@ -1866,6 +1868,19 @@ func (a *App) StreamAIChat(streamID string, messages []ai.Message) (string, erro
 
 func (a *App) CancelAIChat() {
 	a.aiClient.Cancel()
+	a.remoteCancelMu.Lock()
+	cancel := a.remoteCancel
+	a.remoteCancelMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if base, tok := a.hasRemoteAgent(); base != "" {
+		go func() {
+			ctx, c := context.WithTimeout(context.Background(), 5*time.Second)
+			defer c()
+			_, _ = remoteRPC[any](ctx, base, tok, "CancelAIChat")
+		}()
+	}
 }
 
 func (a *App) GetWorkspaceBackends() map[string]string {
@@ -1873,15 +1888,43 @@ func (a *App) GetWorkspaceBackends() map[string]string {
 }
 
 func (a *App) GetAgentBackends() []ai.AgentBackend {
+	if a.isRemoteAgentMode() {
+		if base, tok := a.hasRemoteAgent(); base != "" {
+			ctx, cancel := context.WithTimeout(a.ctx, 8*time.Second)
+			defer cancel()
+			if remote, err := remoteRPC[[]ai.AgentBackend](ctx, base, tok, "GetAgentBackends"); err == nil && len(remote) > 0 {
+				return remote
+			}
+		}
+		list := ai.AgentBackends()
+		for i := range list {
+			list[i].Available = false
+		}
+		return list
+	}
 	return ai.AgentBackends()
 }
 
 func (a *App) GetAgentCatalog(backend string) ai.AgentCatalog {
+	if base, tok := a.hasRemoteAgent(); base != "" {
+		ctx, cancel := context.WithTimeout(a.ctx, 8*time.Second)
+		defer cancel()
+		if cat, err := remoteRPC[ai.AgentCatalog](ctx, base, tok, "GetAgentCatalog", backend); err == nil {
+			return cat
+		}
+	}
 	return ai.LoadAgentCatalog(a.cfg.UserDir, backend)
 }
 
 func (a *App) ClearAgentSession(backend string) {
 	a.aiClient.ClearSession(backend)
+	if base, tok := a.hasRemoteAgent(); base != "" {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_, _ = remoteRPC[any](ctx, base, tok, "ClearAgentSession", backend)
+		}()
+	}
 }
 
 // RunAgentLookup answers a workspace slash command from the local database
@@ -1912,6 +1955,19 @@ func (a *App) RunAgentLookup(query string) ai.AgentLookup {
 }
 
 func (a *App) StreamWorkspacePrompt(streamID, backend, prompt, persona, skill string) error {
+	if a.isRemoteAgentMode() {
+		base, tok := a.hasRemoteAgent()
+		if base == "" {
+			err := fmt.Errorf("configure a Remote Agent Server URL in Settings (or switch BibleMate Agents to Local CLI)")
+			runtime.EventsEmit(a.ctx, "workspace:event", map[string]string{
+				"id":      streamID,
+				"kind":    "done",
+				"content": err.Error(),
+			})
+			return err
+		}
+		return a.streamRemoteAgent(streamID, base, tok, backend, prompt, persona, skill)
+	}
 	err := a.aiClient.StreamWorkspaceCLI(a.ctx, a.cfg.UserDir, backend, prompt, persona, skill, func(kind, content string) {
 		runtime.EventsEmit(a.ctx, "workspace:event", map[string]string{
 			"id":      streamID,

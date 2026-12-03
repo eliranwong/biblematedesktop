@@ -179,6 +179,9 @@ export namespace config {
 	    google_client_secret: string;
 	    google_redirect_uri: string;
 	    ollama_server: string;
+	    agent_mode: string;
+	    remote_agent_url: string;
+	    remote_agent_token: string;
 	    shortcuts: Record<string, string>;
 	    tabs_state: Record<string, any>;
 	
@@ -266,6 +269,9 @@ export namespace config {
 	        this.google_client_secret = source["google_client_secret"];
 	        this.google_redirect_uri = source["google_redirect_uri"];
 	        this.ollama_server = source["ollama_server"];
+	        this.agent_mode = source["agent_mode"];
+	        this.remote_agent_url = source["remote_agent_url"];
+	        this.remote_agent_token = source["remote_agent_token"];
 	        this.shortcuts = source["shortcuts"];
 	        this.tabs_state = source["tabs_state"];
 	    }

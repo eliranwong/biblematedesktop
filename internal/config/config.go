@@ -199,6 +199,9 @@ type UserSettings struct {
 	GoogleClientSecret         string            `json:"google_client_secret"`
 	GoogleRedirectURI          string            `json:"google_redirect_uri"`
 	OllamaServer               string            `json:"ollama_server"`
+	AgentMode                  string            `json:"agent_mode"`
+	RemoteAgentURL             string            `json:"remote_agent_url"`
+	RemoteAgentToken           string            `json:"remote_agent_token"`
 	Shortcuts                  map[string]string `json:"shortcuts"`
 	TabsState                  map[string]any    `json:"tabs_state"`
 }

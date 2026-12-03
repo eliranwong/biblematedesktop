@@ -1097,13 +1097,26 @@ function takeInbox() {
   store.agentInbox = null
 }
 
-onMounted(async () => {
+async function refreshAgentBackends() {
   backends.value = (await callGo<BackendRow[]>('GetAgentBackends')) || []
   if (!backends.value.some((b) => b.id === backend.value && b.available)) {
     const first = backends.value.find((b) => b.available)
     if (first) backend.value = first.id
   }
   await loadCatalog()
+}
+
+watch(
+  () => [store.settingsDialogOpen, store.settings.agent_mode, store.settings.remote_agent_url, store.settings.remote_agent_token] as const,
+  ([open], [wasOpen]) => {
+    if (!open && wasOpen) {
+      void refreshAgentBackends()
+    }
+  }
+)
+
+onMounted(async () => {
+  await refreshAgentBackends()
   const mine = store.area2Tabs.find((t) => t.id === props.tab.id)
   if (mine?.query) {
     input.value = mine.query
