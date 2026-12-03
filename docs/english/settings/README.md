@@ -87,7 +87,7 @@ Notes can sync two-way through Google Drive using your own Google Cloud OAuth de
 | **Check for library updates** | *(action button)* | — | Immediately check and download available library updates. |
 | **Check for app updates** | *(action button)* | — | Immediately check for a newer published desktop release. |
 | **More Bible audio** | *(action button)* | — | Opens the **More Bible audio** dialog to download additional Bible audio recordings (`NET`, `OHGB`, `BHS5`, and `OGNT` are installed automatically; choosing another recording replaces any existing audio for that Bible). |
-| **Custom Data Folder** | `data_dir_override` | `""` | Custom directory path for `data/` (leave blank to use `~/biblemate/data`). |
+| **Custom Data Folder** | `data_dir_override` | `""` | Custom directory path for the main `data/` library (`bibles/`, `commentaries/`, `lexicons/`, `audio/`, etc.); leave blank to use `~/biblemate/data`. Does **not** move `data_custom/`, `notes/`, or `biblematedesktop.json`. |
 | **Enable Local HTTP API (restart required)** | `enable_local_http_api` | `false` | Start the local `127.0.0.1` REST API server on launch (requires app restart to take effect). |
 | **Port** | `http_port` | `33355` | Port number for the Local HTTP API. |
 

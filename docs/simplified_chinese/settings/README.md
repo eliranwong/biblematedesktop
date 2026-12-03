@@ -87,7 +87,7 @@
 | **检查资料更新** | *（操作按钮）* | — | 立即检查并下载可用的资料库更新。 |
 | **检查程序更新** | *（操作按钮）* | — | 立即检查是否有较新的已发布桌面版本。 |
 | **更多圣经语音** | *（操作按钮）* | — | 打开**更多圣经语音**对话框下载其他译本语音（`NET`、`OHGB`、`BHS5` 与 `OGNT` 会自动安装；另选语音会取代该译本已安装的语音）。 |
-| **自定义数据文件夹** | `data_dir_override` | `""` | 自定义 `data/` 文件夹路径（留空则默认使用 `~/biblemate/data`）。 |
+| **自定义数据文件夹** | `data_dir_override` | `""` | 自定义主要 `data/` 数据库文件夹路径（包含 `bibles/`、`commentaries/`、`lexicons/`、`audio/` 等；留空则默认使用 `~/biblemate/data`）。**不会**移动 `data_custom/`、`notes/` 或 `biblematedesktop.json`。 |
 | **启用本地 HTTP API（需重启）** | `enable_local_http_api` | `false` | 启动时开启 `127.0.0.1` 本地 REST API 服务（修改后需重启应用生效）。 |
 | **端口** | `http_port` | `33355` | 本地 HTTP API 监听端口。 |
 
