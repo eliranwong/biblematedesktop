@@ -1,0 +1,14 @@
+---
+description: Apply shared BibleMate fixes to both the desktop and mobile repos
+alwaysApply: true
+---
+
+# Shared desktop and mobile fixes
+
+BibleMate desktop is `/Users/admin/dev/biblematedesktop`. BibleMate mobile is `/Users/admin/dev/biblematemobile`. They share most of the code and the same databases under `~/biblemate`.
+
+When a fix or improvement applies to both (commentary HTML, lexicon links, parser, search, shared study data, or the same screen behavior), change both repositories.
+
+When a change belongs to only one app, change only that repository. Desktop-only examples: Wails bindings, `keepWailsMethods`, the Mac app bundle, Linux binaries, and window or tray behavior. Mobile-only examples: the iOS project, mobile navigation, and screens that exist only on mobile.
+
+Keep each repo's own module path. Desktop imports `BibleMateDesktop/...`. Mobile Go lives under `go/` and imports `BibleMateMobile/...`. Do not copy a built desktop binary into the mobile project.

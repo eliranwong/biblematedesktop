@@ -43,26 +43,26 @@ func (a *App) EncodeQR(text string) string {
 }
 
 type App struct {
-	ctx           context.Context
-	cfg           *config.Manager
-	apiEngine     *api.Engine
-	notes         *notes.Store
-	drive         *notes.Syncer
-	syncMu        sync.Mutex
-	syncTimer     *time.Timer
+	ctx            context.Context
+	cfg            *config.Manager
+	apiEngine      *api.Engine
+	notes          *notes.Store
+	drive          *notes.Syncer
+	syncMu         sync.Mutex
+	syncTimer      *time.Timer
 	aiClient       *ai.Client
 	remoteCancelMu sync.Mutex
 	remoteCancel   context.CancelFunc
-	linkMu        sync.Mutex
-	pendingLink   *deeplink.Link
-	frontendReady bool
-	mediaBaseURL  string
-	libraryMu     sync.Mutex
-	libraryRun    sync.Mutex
-	libraryCancel context.CancelFunc
-	printMu       sync.Mutex
-	printSeq      uint64
-	printDocs     map[string]string
+	linkMu         sync.Mutex
+	pendingLink    *deeplink.Link
+	frontendReady  bool
+	mediaBaseURL   string
+	libraryMu      sync.Mutex
+	libraryRun     sync.Mutex
+	libraryCancel  context.CancelFunc
+	printMu        sync.Mutex
+	printSeq       uint64
+	printDocs      map[string]string
 }
 
 func NewApp() *App {
@@ -1619,7 +1619,7 @@ func (a *App) LinkNoteHTML(html string) string {
 	if lang == "" {
 		lang = "eng"
 	}
-	return db.LinkPlainBookTitles(parser.NewVerseParser(lang).ParseText(html))
+	return db.LinkNoteText(lang, html)
 }
 
 func (a *App) SearchNotes(query string) []notes.NoteHit {

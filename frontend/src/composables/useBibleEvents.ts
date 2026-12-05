@@ -284,6 +284,7 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
       const strong = (word?.getAttribute('class') || '').split(/\s+/).find((token) => /^[HG]\d+$/.test(token))
       if (strong) {
         ev.preventDefault()
+        ev.stopPropagation()
         store.openInArea2('Lexicons', { query: strong, label: `${store.t('Lexicon')}: ${strong}` }, true)
         return
       }
@@ -436,8 +437,10 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
       case 'bookfn': {
         const n = String(args[0] || '').trim()
         if (!/^\d+$/.test(n)) break
+        const which = Math.max(0, Number.parseInt(String(args[1] ?? '0'), 10) || 0)
         const root = lastClickEl?.closest('.bm-study-html') || document
-        const el = root.querySelector(`sup[data-bm-fn="${n}"]`)
+        const all = root.querySelectorAll(`sup[data-bm-fn="${n}"]`)
+        const el = all[which] || all[0]
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' })
           el.classList.add('verse-flash')

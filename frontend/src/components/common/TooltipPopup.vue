@@ -1,8 +1,8 @@
 <template>
   <div
     v-if="tooltipState.visible"
-    class="tooltip-content"
-    :style="{ top: tooltipState.top + 'px', left: tooltipState.left + 'px' }"
+    class="tooltip-content bm-word-tooltip"
+    :style="{ top: tooltipState.top + 'px', left: tooltipState.left + 'px', visibility: tooltipState.placed ? 'visible' : 'hidden' }"
     @mouseenter="keepTooltipOpen"
     @mouseleave="scheduleTooltipHide"
   >

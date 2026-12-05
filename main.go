@@ -117,6 +117,10 @@ func buildMediaMux(app *App) http.Handler {
 				_, _ = w.Write([]byte(html))
 				return
 			}
+		case strings.HasPrefix(p, "/maptile/"):
+			if app.serveMapTile(w, r) {
+				return
+			}
 		case strings.HasPrefix(p, "/dbimage/"):
 			rel := strings.TrimPrefix(p, "/dbimage/")
 			parts := strings.SplitN(rel, "/", 2)
@@ -155,7 +159,8 @@ func newMediaMiddleware(app *App) assetserver.Middleware {
 				strings.HasPrefix(p, "/podcast/") ||
 				strings.HasPrefix(p, "/timelines/") ||
 				strings.HasPrefix(p, "/bookmedia/") ||
-				strings.HasPrefix(p, "/dbimage/") {
+				strings.HasPrefix(p, "/dbimage/") ||
+				strings.HasPrefix(p, "/maptile/") {
 				media.ServeHTTP(w, r)
 				return
 			}
