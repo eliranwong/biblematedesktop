@@ -29,7 +29,7 @@ flowchart LR
 
 ### 2. 本地媒体服务器与 Wails 资源中间件
 `main.go` 同时运行资源服务器中间件与本地回环媒体服务器（`127.0.0.1:<ephemeral>`），提供：
-- `/bhs5_audio/` 与 `/ognt_audio/` — 希伯来文与希腊文单词／词根音频
+- `/bhs5_audio/`、`/ognt_audio/`、`/lxx_audio/` 与 `/lxx_a_audio/` — 希伯来文、希腊文新约与七十士译本（LXX / LXX-a）单词／词根音频
 - `/audio/` — 来自 `data/audio` 与 `data_custom/audio` 的章节音频
 - `/podcast/` — `.m3u` 播放列表指向的广播 `.mp3` 文件
 - `/timelines/` — 交互式时间轴 SVG 资源

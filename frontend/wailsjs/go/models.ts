@@ -175,6 +175,7 @@ export namespace config {
 	    verses_limit: number;
 	    cache_bible_search: boolean;
 	    simple_bible_menu: boolean;
+	    compare_chapter_in_bible_area: boolean;
 	    default_tool: string;
 	    google_client_id: string;
 	    google_client_secret: string;
@@ -266,6 +267,7 @@ export namespace config {
 	        this.verses_limit = source["verses_limit"];
 	        this.cache_bible_search = source["cache_bible_search"];
 	        this.simple_bible_menu = source["simple_bible_menu"];
+	        this.compare_chapter_in_bible_area = source["compare_chapter_in_bible_area"];
 	        this.default_tool = source["default_tool"];
 	        this.google_client_id = source["google_client_id"];
 	        this.google_client_secret = source["google_client_secret"];

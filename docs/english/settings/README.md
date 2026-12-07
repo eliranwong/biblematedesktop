@@ -18,6 +18,8 @@ Changes in the Settings dialog take effect after clicking **Save** (theme colors
 | **Secondary** | `secondary_color` | `"#c7c279"` | Secondary highlight/accent theme color. |
 | **Negative** | `negative_color` | `"#ff384f"` | Negative / alert accent color. |
 | **Dark Mode** | `dark_mode` | `true` | Use dark colors for the window and automatically adapt legacy commentary HTML colors for legibility. *(Note: The top toolbar now hosts the Fullscreen button; toggle Dark Mode here.)* |
+| **Bible Grid** | `simple_bible_menu` | `false` | Use a three-step Book → Chapter → Verse grid menu, ideal for mobile screens. |
+| **Bible Compare** | `compare_chapter_in_bible_area` | `false` | Open **Chapter Comparison** in the Bible Area instead of the Tool Area. |
 | **Hover Tooltip** | `hover_tooltip` | `true` | Show a short original-language / Strong's note when the pointer rests on a word. |
 | **Note marks** | `notes` | `true` | Place a mark beside a verse that has a saved note. |
 | **Show Tabs** | `show_tabs` | `true` | Show the Bible and tool tab bars. Disable for a minimal single-tab view. |

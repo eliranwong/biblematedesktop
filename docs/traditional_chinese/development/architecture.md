@@ -29,7 +29,7 @@ flowchart LR
 
 ### 2. 本地媒體伺服器與 Wails 資產中介軟體
 `main.go` 同時執行資產伺服器中介軟體與本地迴環媒體伺服器（`127.0.0.1:<ephemeral>`），提供：
-- `/bhs5_audio/` 與 `/ognt_audio/` — 希伯來文與希臘文單詞／詞根語音
+- `/bhs5_audio/`、`/ognt_audio/`、`/lxx_audio/` 與 `/lxx_a_audio/` — 希伯來文、希臘文新約與七十士譯本（LXX / LXX-a）單詞／詞根語音
 - `/audio/` — 來自 `data/audio` 與 `data_custom/audio` 的章節語音
 - `/podcast/` — `.m3u` 播放清單指向的廣播 `.mp3` 檔案
 - `/timelines/` — 互動式時間軸 SVG 資源

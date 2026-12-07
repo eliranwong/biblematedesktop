@@ -29,7 +29,7 @@ flowchart LR
 
 ### 2. Local Media Server & Wails Asset Middleware
 `main.go` runs both an asset-server middleware and a local loopback media server (`127.0.0.1:<ephemeral>`), serving:
-- `/bhs5_audio/` and `/ognt_audio/` — Hebrew and Greek word/lexeme audio
+- `/bhs5_audio/`, `/ognt_audio/`, `/lxx_audio/`, and `/lxx_a_audio/` — Hebrew, Greek NT, and Septuagint (LXX / LXX-a) word/lexeme audio
 - `/audio/` — Chapter audio from `data/audio` and `data_custom/audio`
 - `/podcast/` — Podcast `.mp3` files referenced by `.m3u` playlists
 - `/timelines/` — Interactive timeline SVG assets

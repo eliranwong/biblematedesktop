@@ -18,7 +18,7 @@ Good typography and instant contextual actions remove friction from reading:
 - **Paragraphs & Section Headings**: Continuous prose paragraphs with clear pericope/section headings where supported by the translation.
 - **Poetry & Red-Letter Text**: Poetic sections (Psalms, Proverbs, Prophets) preserve line indentation; words of Jesus appear in red-letter styling when tagged in the translation.
 - **Inline Footnotes & Cross-References**: Clickable footnote markers and cross-reference links open directly without losing your place.
-- **Translation-Specific Book Lists**: Automatically adapts the book selector to each module—supporting standard 66-book Bibles, Bibles with **Apocrypha / Deuterocanonical** books, and **New Testament-only** texts.
+- **Compact Passage Selector & 3-Section Bible Menu**: Each Bible and Parallel Bible tab displays a compact icon button (`ASV · Jer 32:9`) between the previous/next chapter arrows. Clicking it opens the Bible Selection dialog, which dynamically adapts to the chosen module across **Old Testament**, **New Testament**, and **Apocrypha** sections—hiding empty sections and loading the exact books, chapters, and verses present in that Bible (including `LXX` and `*-a` editions).
 - **Note Indicators**: Verses with saved personal Markdown notes display a clickable note badge; books with book-level notes are also indicated.
 
 ---
@@ -39,7 +39,8 @@ Click any **verse number** (or right-click a verse) to open the **Verse Context 
 
 ## Chapter & Book Menus & Native Exports
 
-From the Bible pane header and **three-dot menu**:
-- **Chapter Tools**: Open *Chapter Summary*, *Chapter Indexes*, *Chapter Comparison*, *Bible Audio*, or *Bible Podcast* for the current chapter.
-- **Book Tools**: Open *Book Analysis* or *Book Indexes* for the current book.
-- **Native Exports**: Export the current chapter cleanly as **`.txt`** or **`.docx`** using BibleMate AI Desktop's pure-Go exporters and native OS Save dialog.
+From the Bible pane header and tool menus:
+- **Open Parallel Bible in Tool Area**: Opens your **Primary Bible** in the Tool Area (or your **Secondary Bible** if the Primary Bible is already active in the Bible Area).
+- **Book Tools** (`collections_bookmark` icon): Open *Bible Timelines*, *Introduction* (when available), *Book Analysis* sections, *Book Study*, *Book Indexes*, or *Book Note* for the current book.
+- **Chapter Tools** (`list_alt` icon): Open *Copy Chapter*, *Bookmark Chapter*, *Bible Audio*, *Bible Podcast*, *Chapter Comparison*, *Chapter Summary*, *Chapter Map*, *Chapter Journey*, *Chapter Study*, *Chapter Indexes*, *Chapter Note*, or *Add to Notepad*.
+- **Verse Tools** (`format_list_bulleted` icon) & **Native Exports**: Open the Verse Context Menu or export the current chapter as **`.txt`** or **`.docx`**.

@@ -13,6 +13,9 @@ BibleMate AI Desktop offers **five distinct original-language Bible modes** buil
 | **`OPB`** | **Original Parallel Bible** | Comparing original clauses directly against 2 OT + 2 NT English/Chinese translations side by side |
 | **`ODB`** | **Original Discourse Bible** | Tracing syntax, main verbs, and embedded speech/quotations in discourse analysis |
 | **`OLB`** | **Original Linguistic Bible** | Interactive clause-level (`c1` / `°°`) highlighting for grammatical and structural diagramming |
+| **`LXX` / `LXX-a`** | **Septuagint (Greek OT + Apocrypha)** | Left-to-right reading of the Greek Septuagint (main and alternate editions) with `wl` word tooltips and audio |
+| **`LXX-int` / `LXX-int-a`** | **Septuagint Interlinear** | Word-by-word Greek-English Septuagint interlinear aligned with `MorphologyLXX` |
+| **`ABT-LXX` / `ABT-LXX-a`** | **English LXX Translation** | English translation aligned with `wl` tags for mutual highlighting and verse audio |
 
 ---
 
@@ -46,18 +49,18 @@ BibleMate AI Desktop offers **five distinct original-language Bible modes** buil
 Across all five original-language modes:
 
 1. **Instant Hover Tooltips** (toggleable in Settings):
-   - Hover over (or click) any Hebrew or Greek word to see:
+   - Hover over (or click) any Hebrew or Greek word (`wh`, `w`, or `wl` in LXX/ABT-LXX) to see:
      - **Manuscript form** with transliteration and pronunciation
-     - **Lexical / lemma form** and Strong's number
+     - **Lexical / lemma form** and Strong's / `MorphologyLXX` (`L70...`) number
      - **Full morphological parsing** (part of speech, tense/voice/mood, case/number/gender, Hebrew stem/binyan, etc.)
      - **Interlinear gloss** and concise lexicon definition
-   - Click the manuscript word or lemma inside the tooltip to open full entries in **Lexicons** or **Word Morphology**.
+   - Click the manuscript word or lemma inside the tooltip to open full entries in **Lexicons** (`Morphology` or `MorphologyLXX`) or **Word Morphology** search.
 
 2. **Word & Lexeme Audio**:
-   - Play **BHS5** (Hebrew) and **OGNT** (Greek) pronunciation audio directly from the tooltip for both the inflected manuscript form and the dictionary lemma form.
+   - Play **BHS5** (Hebrew), **OGNT** (Greek NT), and **LXX / LXX-a** (Greek Septuagint) pronunciation audio directly from the tooltip for both the inflected manuscript form and the dictionary lemma form.
 
 3. **Mutual Highlighting**:
    - Hovering over a word in an original-language pane highlights:
      - The **clause** it belongs to,
-     - **Matching Strong's / lexical occurrences** across parallel panes, and
+     - **Matching Strong's / `L70...` lexical occurrences** across parallel panes (including `LXX`, `LXX-int`, and `ABT-LXX`), and
      - The **focal word** itself—making it effortless to spot repeated vocabulary and parallel structures across a chapter.

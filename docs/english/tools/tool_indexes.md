@@ -15,15 +15,17 @@ Instead of manually checking five separate dictionaries and maps for a passage, 
 
 ## The Three Scope Levels
 
-### 1. Book Indexes (`BookIndex`)
+### 1. Book Indexes (`BookIndex`, `collections_bookmark` icon)
 - Summarizes people, places, topics, and **Book Vocabulary** (both original-language Hebrew/Greek words and translation words) across an entire biblical book.
 - Includes frequency badges highlighting **`1x` (hapax legomena)** and **`2-3x` (rare words)**—an invaluable aid for word-study and authorship/style research.
+- Bottom **Book Tools** quick bar links directly to *Bible Timelines*, all 10 *Book Analysis* sections, *Book Study*, and *Book Note*.
 
-### 2. Chapter Indexes (`ChapterIndex`)
+### 2. Chapter Indexes (`ChapterIndex`, `list_alt` icon)
 - Displays people, locations, topics, and cross-tool links for the active chapter.
 - Includes an interactive **Chapter Map** showing geographic locations mentioned in the chapter and a **People Relationship Graph** for characters present.
 - Lists **Chapter Vocabulary** (original and translation) with `1x` and `2-3x` rarity badges.
+- Bottom **Chapter Tools** quick bar links directly to *Bible Audio*, *Bible Podcast*, *Chapter Comparison*, *Chapter Summary*, *Chapter Map*, *Chapter Journey*, *Chapter Study*, and *Chapter Note*.
 
-### 3. Verse Indexes (`Indexes`)
-- Shows all study links tied to a single verse: characters, locations, topics, promises, parallels, and direct jumps to Commentary, Cross-References, Treasury, and Morphology.
+### 3. Verse Indexes (`Indexes`, `format_list_numbered` icon)
+- Shows all study links tied to a single verse: characters, locations, topics, promises, parallels, and direct jumps via the bottom **Verse Tools** bar (*Bible Audio*, *Cross-references*, *Treasury*, *Commentary*, *Journey*, *Morphology*, *Verse Comparison*, *Verse Deep Dive*, and *Verse Note*).
 - Clicking any person, place, topic, or word opens the corresponding Reference Search tool directly.

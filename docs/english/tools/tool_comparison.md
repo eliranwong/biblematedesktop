@@ -19,6 +19,7 @@ Compare an entire chapter across multiple Bible translations simultaneously:
   - **Verse-by-Verse**: Groups all selected translations under each verse number with optional **Word-Diff Highlighting** against the primary translation.
   - **Side-by-Side**: Displays translations in parallel columns with **sticky headers** so column names stay visible as you scroll.
 - **Custom Translation Set**: Choose which translations to include (saved in `chapter_comparison_bibles` in Settings).
+- **Area Placement**: Opens in the **Tool Area** by default, or in the **Bible Area** when **Bible Compare** (`compare_chapter_in_bible_area`) is enabled in Settings.
 - **Exports**: Export the comparison table as **`.txt`**, **`.docx`**, or **`.xlsx`**.
 
 ---
