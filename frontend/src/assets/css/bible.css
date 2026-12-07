@@ -401,12 +401,19 @@ sup {
   line-height: 0;
 }
 
-ref {
+ref,
+.tooltip-content a,
+.bm-chapter a,
+.bm-study-html a {
   color: var(--bm-ref-color);
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
 }
-ref:hover {
+ref:hover,
+.tooltip-content a:hover,
+.bm-chapter a:hover,
+.bm-study-html a:hover {
   text-decoration: underline;
 }
 
