@@ -880,6 +880,32 @@ export namespace i18n {
 
 export namespace install {
 	
+	export class AudioEstimate {
+	    label: string;
+	    module: string;
+	    downloadBytes: number;
+	    requiredBytes: number;
+	    freeBytes: number;
+	    enoughSpace: boolean;
+	    installed: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AudioEstimate(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.label = source["label"];
+	        this.module = source["module"];
+	        this.downloadBytes = source["downloadBytes"];
+	        this.requiredBytes = source["requiredBytes"];
+	        this.freeBytes = source["freeBytes"];
+	        this.enoughSpace = source["enoughSpace"];
+	        this.installed = source["installed"];
+	        this.error = source["error"];
+	    }
+	}
 	export class Report {
 	    changed: number;
 	    seeded: number;

@@ -641,6 +641,21 @@ body.body--dark font[color="5"] { color: #9ca3af; }
   cursor: help;
   display: inline-block;
 }
+.bm-tip-download-btn {
+  display: inline-block;
+  margin-top: 6px;
+  margin-bottom: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--q-primary, #827e67);
+  background: transparent;
+  color: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.bm-tip-download-btn:hover {
+  background: rgba(130, 126, 103, 0.18);
+}
 
 .tooltip-content {
   position: fixed;

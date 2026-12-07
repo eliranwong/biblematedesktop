@@ -439,6 +439,7 @@ import { bindAudioPlayer, claimAudioPlayer, unbindAudioPlayer } from '../../comp
 import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
+import { useAudioDownload } from '../../composables/useAudioDownload'
 import { TabItem, useAppStore } from '../../stores/appStore'
 import { activeTranslation, bookListLabel, bookMatches, labeledBibleOptions, verseComparisonBibles } from '../../utils/bibleOptions'
 
@@ -452,6 +453,7 @@ interface AudioTrack {
 
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
+const { promptAudioDownload } = useAudioDownload()
 const toolTitles: Record<string, string> = {
   Chronology: 'Bible Chronology',
   Timelines: 'Bible Timelines',
@@ -797,6 +799,14 @@ function defaultAudioVersion() {
 const selectedAudio = ref(defaultAudioVersion())
 watch(() => props.tab.bible, () => {
   if (props.tab.title === 'Audio') selectedAudio.value = defaultAudioVersion()
+})
+watch(() => [store.resources.audio, store.resources.podcasts], () => {
+  if (props.tab.title === 'Audio') {
+    selectedAudio.value = defaultAudioVersion()
+    void load()
+  } else if (props.tab.title === 'Podcast') {
+    void load()
+  }
 })
 const tracks = ref<AudioTrack[]>([])
 const currentTrackIndex = ref(-1)
@@ -1284,6 +1294,12 @@ async function load() {
         audioPlayerEl.value?.pause()
         currentTrackIndex.value = -1
         isPlaying.value = false
+        const target = props.tab.bible || store.currentBible
+        const installed = store.resources.audio || []
+        const mapped = target === 'LXX-int' ? 'LXX' : target === 'LXX-int-a' ? 'LXX-a' : ['ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(target) ? 'OHGB' : target
+        if (!installed.includes(mapped)) {
+          void promptAudioDownload(target, true)
+        }
       }
       break
     }
@@ -1299,6 +1315,9 @@ async function load() {
         audioPlayerEl.value?.pause()
         currentTrackIndex.value = -1
         isPlaying.value = false
+        if (!(store.resources.podcasts || []).length) {
+          void promptAudioDownload('Podcast', true)
+        }
       }
       break
     }

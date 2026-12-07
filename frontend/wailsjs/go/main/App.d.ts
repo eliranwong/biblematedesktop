@@ -4,13 +4,13 @@ import {update} from '../models';
 import {main} from '../models';
 import {notes} from '../models';
 import {config} from '../models';
+import {install} from '../models';
 import {ai} from '../models';
 import {db} from '../models';
 import {parser} from '../models';
 import {staticdata} from '../models';
 import {mcp_tools} from '../models';
 import {i18n} from '../models';
-import {install} from '../models';
 import {deeplink} from '../models';
 
 export function AcceptDeepLink(arg1:string):Promise<void>;
@@ -38,6 +38,8 @@ export function DeleteTopicNote(arg1:string):Promise<void>;
 export function DeleteWorkspaceFile(arg1:string):Promise<void>;
 
 export function EncodeQR(arg1:string):Promise<string>;
+
+export function EstimateBibleAudio(arg1:string):Promise<install.AudioEstimate>;
 
 export function ExecuteAPIQuery(arg1:string):Promise<string>;
 
@@ -244,6 +246,8 @@ export function RenderMapPicture(arg1:Array<main.MapPlace>,arg2:string,arg3:stri
 export function RescanResources():Promise<Record<string, any>>;
 
 export function ResolveAgentLink(arg1:string,arg2:string):Promise<main.AgentLink>;
+
+export function ResolveBibleAudioLabel(arg1:string):Promise<string>;
 
 export function ResolveReference(arg1:string):Promise<Record<string, number>>;
 

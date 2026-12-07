@@ -415,7 +415,7 @@
           <div class="bm-settings-col">
             <div class="text-subtitle2">{{ store.t('Data') }}</div>
             <div class="bm-inline">
-              <q-btn outline no-caps color="primary" :label="store.t('More Bible audio')" @click="openAudio" />
+              <q-btn outline no-caps color="primary" :label="store.t('More Audio')" @click="openAudio" />
             </div>
             <q-input v-model="store.settings.data_dir_override" outlined dense :label="store.t('Custom Data Folder (leave blank for ~/biblemate/data)')" />
           </div>
@@ -477,12 +477,12 @@
 
   <q-dialog v-model="audioOpen">
     <q-card style="width: min(94vw, 520px); max-width: 94vw">
-      <q-card-section class="text-h6">{{ store.t('More Bible audio') }}</q-card-section>
+      <q-card-section class="text-h6">{{ store.t('More Audio') }}</q-card-section>
       <q-card-section class="q-pt-none text-body2">
-        {{ store.t('NET, OHGB, BHS5, and OGNT are installed automatically. Choosing another recording replaces the audio already installed for that Bible.') }}
+        {{ store.t('Download Bible audio, word-level pronunciation, or Bible Podcast on demand. Choosing another edition replaces the audio already installed for that module.') }}
       </q-card-section>
       <q-card-section>
-        <q-select v-model="audioLabel" :options="audioOptions" emit-value map-options outlined dense :label="store.t('Bible Audio')" />
+        <q-select v-model="audioLabel" :options="audioOptions" emit-value map-options outlined dense :label="store.t('Audio')" />
       </q-card-section>
       <q-card-actions align="right">
         <q-btn flat no-caps :label="store.t('Cancel')" v-close-popup />
@@ -496,6 +496,7 @@
 import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
+import { useAudioDownload } from '../../composables/useAudioDownload'
 import { useAppStore } from '../../stores/appStore'
 import {
   SHORTCUT_ITEMS,
@@ -506,6 +507,7 @@ import {
   shortcutKeyFor,
 } from '../../utils/shortcuts'
 const store = useAppStore()
+const { promptAudioDownload } = useAudioDownload()
 const $q = useQuasar()
 const mac = computed(() => isMacPlatform())
 
@@ -603,7 +605,7 @@ async function openAudio() {
 function downloadAudio() {
   const label = audioLabel.value
   audioOpen.value = false
-  if (label) store.askAudio(label)
+  if (label) void promptAudioDownload(label, false)
 }
 let snapshot: Record<string, any> | null = null
 let saving = false

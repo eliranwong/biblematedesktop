@@ -54,6 +54,10 @@ export function EncodeQR(arg1) {
   return window['go']['main']['App']['EncodeQR'](arg1);
 }
 
+export function EstimateBibleAudio(arg1) {
+  return window['go']['main']['App']['EstimateBibleAudio'](arg1);
+}
+
 export function ExecuteAPIQuery(arg1) {
   return window['go']['main']['App']['ExecuteAPIQuery'](arg1);
 }
@@ -464,6 +468,10 @@ export function RescanResources() {
 
 export function ResolveAgentLink(arg1, arg2) {
   return window['go']['main']['App']['ResolveAgentLink'](arg1, arg2);
+}
+
+export function ResolveBibleAudioLabel(arg1) {
+  return window['go']['main']['App']['ResolveBibleAudioLabel'](arg1);
 }
 
 export function ResolveReference(arg1) {
