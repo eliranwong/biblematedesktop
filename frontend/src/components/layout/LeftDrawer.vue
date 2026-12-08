@@ -38,7 +38,7 @@
 
         <q-separator class="q-my-sm" />
         <q-item-label header class="text-weight-bold text-primary">{{ store.t('BibleMate Agents') }}</q-item-label>
-        <q-item clickable @click="store.focusAgents(); store.leftDrawerOpen = false">
+        <q-item clickable @click="store.focusAgents()">
           <q-item-section avatar><q-icon name="smart_toy" size="xs" color="secondary" /></q-item-section>
           <q-item-section>{{ store.t('BibleMate Agents') }}</q-item-section>
         </q-item>
@@ -87,7 +87,7 @@
           <q-item-section avatar><q-icon name="menu_book" size="xs" /></q-item-section>
           <q-item-section>{{ store.t('Documentation') }}</q-item-section>
         </q-item>
-        <q-item clickable @click="store.shortcutsDialogOpen = true; store.leftDrawerOpen = false">
+        <q-item clickable @click="store.shortcutsDialogOpen = true">
           <q-item-section avatar><q-icon name="keyboard" size="xs" /></q-item-section>
           <q-item-section>{{ store.t('Keyboard Shortcuts') }}</q-item-section>
         </q-item>
@@ -215,12 +215,10 @@ function openTool(id: string) {
 }
 
 function openShareQR() {
-  store.leftDrawerOpen = false
   window.dispatchEvent(new CustomEvent('bm-open-share'))
 }
 
 function printFromDrawer(scope: PrintScope) {
-  store.leftDrawerOpen = false
   window.setTimeout(() => {
     printActiveArea(scope, {
       bible: store.activeTab1 ? store.tabCaption(store.activeTab1) : store.t('Bible'),
