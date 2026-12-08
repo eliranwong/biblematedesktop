@@ -54,14 +54,14 @@
             </q-input>
           </div>
           <div class="bm-span-4">
-            <q-input :model-value="colorValue('secondary_color', '#c7c279')" :label="store.t('Secondary')" dense outlined @update:model-value="store.settings.secondary_color = String($event || '')">
+            <q-input :model-value="colorValue('secondary_color', '#b8b158')" :label="store.t('Secondary')" dense outlined @update:model-value="store.settings.secondary_color = String($event || '')">
               <template #prepend>
-                <div class="bm-swatch" :style="{ background: colorValue('secondary_color', '#c7c279') }" />
+                <div class="bm-swatch" :style="{ background: colorValue('secondary_color', '#b8b158') }" />
               </template>
               <template #append>
                 <q-icon name="colorize" class="cursor-pointer">
                   <q-popup-proxy cover>
-                    <q-color :model-value="colorValue('secondary_color', '#c7c279')" @update:model-value="store.settings.secondary_color = $event" />
+                    <q-color :model-value="colorValue('secondary_color', '#b8b158')" @update:model-value="store.settings.secondary_color = $event" />
                   </q-popup-proxy>
                 </q-icon>
               </template>

@@ -91,6 +91,12 @@
           <q-item-section avatar><q-icon name="keyboard" size="xs" /></q-item-section>
           <q-item-section>{{ store.t('Keyboard Shortcuts') }}</q-item-section>
         </q-item>
+
+        <q-separator class="q-my-sm" />
+        <div class="q-px-md q-pt-xs q-pb-md text-center text-caption text-grey-6">
+          <div class="text-weight-bold text-primary">BibleMate</div>
+          <div>&copy; 2026 Eliran Wong</div>
+        </div>
       </q-list>
     </q-scroll-area>
   </q-drawer>

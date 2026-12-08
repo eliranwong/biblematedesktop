@@ -6,7 +6,7 @@
           <q-tooltip>{{ shortcutHint('Left Menu Drawer', 'drawer') }}</q-tooltip>
         </q-btn>
         <q-toolbar-title class="bm-brand text-subtitle1 text-weight-bold cursor-pointer" :title="store.t('Share')" @click="openShare">
-          BibleMate AI
+          BibleMate
         </q-toolbar-title>
         <q-btn flat dense round icon="arrow_back" :disable="!store.navBack.length" @click="store.goBack()">
           <q-tooltip>{{ `${store.t('Back')} (Alt+Left)` }}</q-tooltip>

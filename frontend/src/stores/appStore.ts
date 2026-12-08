@@ -437,7 +437,7 @@ export const useAppStore = defineStore('app', {
     applyTheme() {
       Dark.set(!!this.settings.dark_mode)
       setCssVar('primary', this.settings.primary_color || '#827e67')
-      setCssVar('secondary', this.settings.secondary_color || '#c7c279')
+      setCssVar('secondary', this.settings.secondary_color || '#b8b158')
       setCssVar('negative', this.settings.negative_color || '#ff384f')
       const size = Math.min(200, Math.max(50, Number(this.settings.font_size) || 100))
       document.documentElement.style.fontSize = `${size}%`
