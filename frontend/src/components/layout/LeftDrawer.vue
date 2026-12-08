@@ -166,7 +166,11 @@ const searchTools = [
 
 function openBibleMode(mode: string) {
   const bcv = store.currentBCV
-  const bible = mode === 'Bible' ? (bibleTargetArea.value === 2 ? store.settings.secondary_bible || 'KJV' : store.settings.primary_bible || 'NET') : mode
+  const primary = store.settings.primary_bible || 'NET'
+  const secondary = store.settings.secondary_bible || 'KJV'
+  const oppositeTab = bibleTargetArea.value === 2 ? store.activeTab1 : store.activeTab2
+  const primaryInOpposite = oppositeTab?.title === 'Bible' && oppositeTab.bible === primary
+  const bible = mode === 'Bible' ? (primaryInOpposite ? secondary : primary) : mode
   if (bibleTargetArea.value === 2) {
     const title = ['ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(bible) ? bible : 'Bible'
     store.openInArea2(title, {
