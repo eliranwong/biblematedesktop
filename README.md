@@ -61,15 +61,15 @@
 
 ## Download & Install
 
-Prebuilt binaries are available in [`build/bin/`](build/bin/README.md):
+Prebuilt binaries are available on [GitHub Releases](https://github.com/eliranwong/biblematedesktop/releases) (latest: [`v2026.12.09`](https://github.com/eliranwong/biblematedesktop/releases/tag/v2026.12.09)) and in [`build/bin/`](build/bin/README.md):
 
 | Platform | Architecture | Download / Install |
 | :--- | :--- | :--- |
-| **Windows** | `x86-64` (64-bit) | Download and unzip [`BibleMateAI.exe.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Windows/BibleMateAI.exe.zip) |
-| **Windows (ARM64)** | `arm64` | Download and unzip [`BibleMateAI.exe.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Windows-arm/BibleMateAI.exe.zip) |
-| **macOS** | Universal (`x86_64` Intel + `arm64` Apple Silicon) | Download and unzip [`BibleMateAI.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/macOS/BibleMateAI.zip) |
-| **Linux** | `x86-64` (64-bit) | Run the `x86-64` installer below, or download [`BibleMateAI.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux/BibleMateAI.zip) |
-| **Linux (ARM64)** | `arm64` / `aarch64` | Run the ARM64 installer below, or download [`BibleMateAI.zip`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux-arm/BibleMateAI.zip) |
+| **Windows** | `x86-64` (64-bit) | Download and unzip [`BibleMateAI-Windows-amd64.exe.zip`](https://github.com/eliranwong/biblematedesktop/releases/latest/download/BibleMateAI-Windows-amd64.exe.zip) ([`build/bin`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Windows/BibleMateAI.exe.zip)) |
+| **Windows (ARM64)** | `arm64` | Download and unzip [`BibleMateAI-Windows-arm64.exe.zip`](https://github.com/eliranwong/biblematedesktop/releases/latest/download/BibleMateAI-Windows-arm64.exe.zip) ([`build/bin`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Windows-arm/BibleMateAI.exe.zip)) |
+| **macOS** | Universal (`x86_64` Intel + `arm64` Apple Silicon) | Download and unzip [`BibleMateAI-macOS.zip`](https://github.com/eliranwong/biblematedesktop/releases/latest/download/BibleMateAI-macOS.zip) ([`build/bin`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/macOS/BibleMateAI.zip)) |
+| **Linux** | `x86-64` (64-bit) | Run the `x86-64` installer below, or download [`BibleMateAI-Linux-amd64.zip`](https://github.com/eliranwong/biblematedesktop/releases/latest/download/BibleMateAI-Linux-amd64.zip) ([`build/bin`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux/BibleMateAI.zip)) |
+| **Linux (ARM64)** | `arm64` / `aarch64` | Run the ARM64 installer below, or download [`BibleMateAI-Linux-arm64.zip`](https://github.com/eliranwong/biblematedesktop/releases/latest/download/BibleMateAI-Linux-arm64.zip) ([`build/bin`](https://github.com/eliranwong/biblematedesktop/blob/main/build/bin/Linux-arm/BibleMateAI.zip)) |
 
 ### Linux One-Line Installer (Ubuntu / Desktop)
 **`x86-64`:**
