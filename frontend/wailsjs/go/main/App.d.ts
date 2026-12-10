@@ -67,6 +67,8 @@ export function GetAgentCatalog(arg1:string):Promise<ai.AgentCatalog>;
 
 export function GetAudioFiles(arg1:string,arg2:number,arg3:number):Promise<Array<main.AudioTrack>>;
 
+export function GetBibleAudioSize(arg1:string):Promise<number>;
+
 export function GetBibleBookList(arg1:string):Promise<Array<number>>;
 
 export function GetBibleChapterHTML(arg1:string,arg2:number,arg3:number):Promise<string>;

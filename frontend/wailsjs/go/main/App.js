@@ -110,6 +110,10 @@ export function GetAudioFiles(arg1, arg2, arg3) {
   return window['go']['main']['App']['GetAudioFiles'](arg1, arg2, arg3);
 }
 
+export function GetBibleAudioSize(arg1) {
+  return window['go']['main']['App']['GetBibleAudioSize'](arg1);
+}
+
 export function GetBibleBookList(arg1) {
   return window['go']['main']['App']['GetBibleBookList'](arg1);
 }
