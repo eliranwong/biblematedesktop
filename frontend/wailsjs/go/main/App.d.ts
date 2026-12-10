@@ -302,3 +302,5 @@ export function StreamWorkspacePrompt(arg1:string,arg2:string,arg3:string,arg4:s
 export function SyncNotesNow():Promise<notes.SyncReport>;
 
 export function TakePendingDeepLink():Promise<deeplink.Link>;
+
+export function VerifyDeveloperDataToken(arg1:string):Promise<install.CustomAccessResult>;

@@ -141,3 +141,10 @@ export function scheduleTooltipHide() {
     tooltipState.value.visible = false
   }, 260)
 }
+
+export function hideTooltip() {
+  pinned = false
+  clearTimeout(showTimer)
+  clearTimeout(hideTimer)
+  tooltipState.value.visible = false
+}

@@ -581,3 +581,7 @@ export function SyncNotesNow() {
 export function TakePendingDeepLink() {
   return window['go']['main']['App']['TakePendingDeepLink']();
 }
+
+export function VerifyDeveloperDataToken(arg1) {
+  return window['go']['main']['App']['VerifyDeveloperDataToken'](arg1);
+}

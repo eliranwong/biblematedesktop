@@ -170,6 +170,7 @@ export namespace config {
 	    temperature: number;
 	    layout: number;
 	    data_dir_override: string;
+	    developer_data_token: string;
 	    enable_local_http_api: boolean;
 	    http_port: number;
 	    verses_limit: number;
@@ -262,6 +263,7 @@ export namespace config {
 	        this.temperature = source["temperature"];
 	        this.layout = source["layout"];
 	        this.data_dir_override = source["data_dir_override"];
+	        this.developer_data_token = source["developer_data_token"];
 	        this.enable_local_http_api = source["enable_local_http_api"];
 	        this.http_port = source["http_port"];
 	        this.verses_limit = source["verses_limit"];
@@ -903,6 +905,20 @@ export namespace install {
 	        this.freeBytes = source["freeBytes"];
 	        this.enoughSpace = source["enoughSpace"];
 	        this.installed = source["installed"];
+	        this.error = source["error"];
+	    }
+	}
+	export class CustomAccessResult {
+	    ok: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CustomAccessResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
 	        this.error = source["error"];
 	    }
 	}
