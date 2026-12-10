@@ -33,6 +33,8 @@ export function ConnectGoogleDrive():Promise<notes.SyncStatus>;
 
 export function DefaultSettings():Promise<config.UserSettings>;
 
+export function DeleteBibleAudio(arg1:string):Promise<Record<string, any>>;
+
 export function DeleteTopicNote(arg1:string):Promise<void>;
 
 export function DeleteWorkspaceFile(arg1:string):Promise<void>;

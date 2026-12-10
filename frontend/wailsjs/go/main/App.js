@@ -42,6 +42,10 @@ export function DefaultSettings() {
   return window['go']['main']['App']['DefaultSettings']();
 }
 
+export function DeleteBibleAudio(arg1) {
+  return window['go']['main']['App']['DeleteBibleAudio'](arg1);
+}
+
 export function DeleteTopicNote(arg1) {
   return window['go']['main']['App']['DeleteTopicNote'](arg1);
 }

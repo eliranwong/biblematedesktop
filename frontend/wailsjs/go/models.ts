@@ -171,6 +171,7 @@ export namespace config {
 	    layout: number;
 	    data_dir_override: string;
 	    developer_data_token: string;
+	    replace_audio: boolean;
 	    enable_local_http_api: boolean;
 	    http_port: number;
 	    verses_limit: number;
@@ -264,6 +265,7 @@ export namespace config {
 	        this.layout = source["layout"];
 	        this.data_dir_override = source["data_dir_override"];
 	        this.developer_data_token = source["developer_data_token"];
+	        this.replace_audio = source["replace_audio"];
 	        this.enable_local_http_api = source["enable_local_http_api"];
 	        this.http_port = source["http_port"];
 	        this.verses_limit = source["verses_limit"];

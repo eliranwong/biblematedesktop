@@ -61,7 +61,7 @@
 
 ## Download & Install
 
-Prebuilt binaries are available on [GitHub Releases](https://github.com/eliranwong/biblematedesktop/releases) (latest: [`v2026.12.09`](https://github.com/eliranwong/biblematedesktop/releases/tag/v2026.12.09)) and in [`build/bin/`](build/bin/README.md):
+Prebuilt binaries are available on [GitHub Releases](https://github.com/eliranwong/biblematedesktop/releases) ([latest release](https://github.com/eliranwong/biblematedesktop/releases/latest)) and in [`build/bin/`](build/bin/README.md):
 
 | Platform | Architecture | Download / Install |
 | :--- | :--- | :--- |
