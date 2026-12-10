@@ -111,6 +111,7 @@ export namespace config {
 	    secondary_bible: string;
 	    favorite_commentary: string;
 	    favorite_commentaries: string[];
+	    favorite_tool: string;
 	    favorite_encyclopedia: string;
 	    favorite_book: string;
 	    favorite_lexicon: string;
@@ -205,6 +206,7 @@ export namespace config {
 	        this.secondary_bible = source["secondary_bible"];
 	        this.favorite_commentary = source["favorite_commentary"];
 	        this.favorite_commentaries = source["favorite_commentaries"];
+	        this.favorite_tool = source["favorite_tool"];
 	        this.favorite_encyclopedia = source["favorite_encyclopedia"];
 	        this.favorite_book = source["favorite_book"];
 	        this.favorite_lexicon = source["favorite_lexicon"];

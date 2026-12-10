@@ -42,8 +42,8 @@
         >
           <q-tooltip>{{ store.t('Notes') }}</q-tooltip>
         </q-btn>
-        <q-btn flat dense round icon="smart_toy" class="q-mr-xs" @click.stop="store.focusAgents()">
-          <q-tooltip>{{ shortcutHint('BibleMate Agents', 'agents') }}</q-tooltip>
+        <q-btn flat dense round :icon="toolIcon[favoriteTool] || 'link'" class="q-mr-xs" @click.stop="openFavoriteTool">
+          <q-tooltip>{{ favoriteTool === 'Agents' ? shortcutHint('BibleMate Agents', 'agents') : store.t(toolLabel[favoriteTool] || favoriteTool) }}</q-tooltip>
         </q-btn>
         <q-btn
           flat
@@ -366,7 +366,7 @@ import ParousiaView from './components/teachings/ParousiaView.vue'
 import CollectionTool from './components/tools/CollectionTool.vue'
 import NamesTool from './components/tools/NamesTool.vue'
 import AiChatView from './components/ai/AiChatView.vue'
-import { isNoteToolId, isSearchTool, noteTabPayload, searchToolIds, studyToolIds, toolLabel, toolOptions } from './utils/toolMenu'
+import { isNoteToolId, isSearchTool, noteTabPayload, openQuickTool, searchToolIds, studyToolIds, toolIcon, toolLabel, toolOptions } from './utils/toolMenu'
 import { groupedBibleOptions, verseComparisonBibles } from './utils/bibleOptions'
 import { type PrintScope, printActiveArea } from './utils/print'
 import {
@@ -396,6 +396,10 @@ function choosePrint(scope: PrintScope) {
 }
 
 const store = useAppStore()
+const favoriteTool = computed(() => store.settings.favorite_tool || 'Xrefs')
+function openFavoriteTool() {
+  openQuickTool(store, favoriteTool.value)
+}
 const keepMedia = computed(() => store.settings.keep_audio_playing === true)
 const keptMediaTabs = computed(() => store.area2Tabs.filter((t) => t.title === 'Audio' || t.title === 'Podcast' || t.title === 'MultiTool'))
 const $q = useQuasar()
@@ -797,12 +801,40 @@ watch(() => store.appUpdateNonce, (n) => {
   if (n) void reviewAppUpdate(true)
 })
 
+function dismissOrphanQuasarTooltips() {
+  document.querySelectorAll<HTMLElement>('.q-tooltip[id]').forEach((tip) => {
+    const anchor = document.querySelector(`[aria-describedby~="${CSS.escape(tip.id)}"]`)
+    if (!anchor || anchor.getClientRects().length === 0) {
+      anchor?.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
+    }
+  })
+}
+
+function onDocClickDismissTooltips(evt: MouseEvent) {
+  const target = evt.target as Element | null
+  if (target) {
+    target.closest('button, .q-btn, .q-item, [role="button"]')?.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
+    document.querySelectorAll<HTMLElement>('.q-tooltip[id]').forEach((tip) => {
+      const anchor = document.querySelector(`[aria-describedby~="${CSS.escape(tip.id)}"]`)
+      if (anchor && (anchor === target || anchor.contains(target))) {
+        anchor.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
+      }
+    })
+  }
+  window.setTimeout(dismissOrphanQuasarTooltips, 60)
+}
+
+watch(() => [store.activeArea1Tab, store.activeArea2Tab, layout.value], () => {
+  window.setTimeout(dismissOrphanQuasarTooltips, 60)
+})
+
 onMounted(async () => {
   window.addEventListener('resize', () => {
     isPortrait.value = window.innerWidth < window.innerHeight
   })
   window.addEventListener('keydown', onNavKey, true)
   window.addEventListener('bm-open-share', openShare)
+  document.addEventListener('click', onDocClickDismissTooltips, true)
   setupGlobalBibleEvents((b, c, v, bible, root) => {
     verseCtxMenu.value?.show(b, c, v, bible, root)
   })
@@ -830,6 +862,7 @@ onUnmounted(() => {
   offLibrary?.()
   window.removeEventListener('keydown', onNavKey, true)
   window.removeEventListener('bm-open-share', openShare)
+  document.removeEventListener('click', onDocClickDismissTooltips, true)
 })
 </script>
 
