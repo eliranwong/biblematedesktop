@@ -15,7 +15,7 @@
 |---|---|
 | 安装、配置数据库并学习基础操作 | [基础教程](basics/README.md) |
 | 了解双窗格、标签页与多工具工作区 | [界面与工作区](layout/README.md) |
-| 阅读圣经译本与原文模式（`ORB`–`OLB`） | [圣经与原文](bibles/README.md) |
+| 阅读圣经译本与原文模式（`AHGB`–`AHGB-Lin`） | [圣经与原文](bibles/README.md) |
 | 使用注释、经文串珠、形态学、语音或笔记 | [研经工具](tools/README.md) |
 | 搜索经文（字面／正则／语义）、词典、地图或家族图谱 | [搜索与参考](search/README.md) |
 | 在 BibleMate 中使用本地 AI CLI（`agy`、`claude`、`grok`、`codex`） | [BibleMate 代理](agents/README.md) |
@@ -38,7 +38,7 @@
 
 ### [圣经与原文](bibles/README.md)
 - [圣经译本与阅读器功能](bibles/bible_translations.md) — 连贯段落、标题、诗体缩进、红字标注、脚注、次经／新约书卷列表、经文高亮标记、右键菜单与导出
-- [原文圣经模式（`ORB`、`OIB`、`OPB`、`ODB`、`OLB`）](bibles/original_language_bibles.md) — 原文阅读、逐字直译、原文平行、语篇分析与语言学模式，悬停提示、发音音频与双向联动高亮
+- [原文圣经模式（`AHGB`、`AHGB-Int`、`AHGB-Par`、`AHGB-Dis`、`AHGB-Lin`）](bibles/original_language_bibles.md) — 原文阅读、逐字直译、原文平行、语篇分析与语言学模式，悬停提示、发音音频与双向联动高亮
 
 ### [研经工具](tools/README.md)
 - [圣经注释](tools/tool_commentary.md) — 30+ 经典注释书、AI 注释、常用栏、直接语法、可点击经文与脚注

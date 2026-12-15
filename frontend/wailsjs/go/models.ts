@@ -100,6 +100,20 @@ export namespace ai {
 
 export namespace config {
 	
+	export class ScreenPos {
+	    x: number;
+	    y: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ScreenPos(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.x = source["x"];
+	        this.y = source["y"];
+	    }
+	}
 	export class UserSettings {
 	    font_size: number;
 	    primary_color: string;
@@ -145,6 +159,10 @@ export namespace config {
 	    ui_language: string;
 	    dark_mode: boolean;
 	    hover_tooltip: boolean;
+	    lxx_pair_min_conf: number;
+	    lxx_show_mapped_words: boolean;
+	    reverse_interlinear: boolean;
+	    bigger_interlinear: boolean;
 	    notes: boolean;
 	    search_case_sensitivity: boolean;
 	    search_mode: number;
@@ -153,7 +171,9 @@ export namespace config {
 	    default_number_of_tabs1: number;
 	    default_number_of_tabs2: number;
 	    layout_swap_button: boolean;
+	    layout_swap_button_pos?: ScreenPos;
 	    bible_select_button: boolean;
+	    bible_select_button_pos?: ScreenPos;
 	    show_tabs: boolean;
 	    show_focus_button: boolean;
 	    check_library_on_launch: boolean;
@@ -240,6 +260,10 @@ export namespace config {
 	        this.ui_language = source["ui_language"];
 	        this.dark_mode = source["dark_mode"];
 	        this.hover_tooltip = source["hover_tooltip"];
+	        this.lxx_pair_min_conf = source["lxx_pair_min_conf"];
+	        this.lxx_show_mapped_words = source["lxx_show_mapped_words"];
+	        this.reverse_interlinear = source["reverse_interlinear"];
+	        this.bigger_interlinear = source["bigger_interlinear"];
 	        this.notes = source["notes"];
 	        this.search_case_sensitivity = source["search_case_sensitivity"];
 	        this.search_mode = source["search_mode"];
@@ -248,7 +272,9 @@ export namespace config {
 	        this.default_number_of_tabs1 = source["default_number_of_tabs1"];
 	        this.default_number_of_tabs2 = source["default_number_of_tabs2"];
 	        this.layout_swap_button = source["layout_swap_button"];
+	        this.layout_swap_button_pos = this.convertValues(source["layout_swap_button_pos"], ScreenPos);
 	        this.bible_select_button = source["bible_select_button"];
+	        this.bible_select_button_pos = this.convertValues(source["bible_select_button_pos"], ScreenPos);
 	        this.show_tabs = source["show_tabs"];
 	        this.show_focus_button = source["show_focus_button"];
 	        this.check_library_on_launch = source["check_library_on_launch"];
@@ -285,6 +311,24 @@ export namespace config {
 	        this.shortcuts = source["shortcuts"];
 	        this.tabs_state = source["tabs_state"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
@@ -299,6 +343,7 @@ export namespace db {
 	    c: number;
 	    v: number;
 	    source?: boolean;
+	    hits?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new SearchVerseResult(source);
@@ -313,12 +358,15 @@ export namespace db {
 	        this.c = source["c"];
 	        this.v = source["v"];
 	        this.source = source["source"];
+	        this.hits = source["hits"];
 	    }
 	}
 	export class BibleSearchResponse {
 	    results: SearchVerseResult[];
 	    book_counts: Record<number, number>;
 	    chapter_counts: Record<string, number>;
+	    hit_counts: Record<number, number>;
+	    hit_chapter_counts: Record<string, number>;
 	    limit_reached: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -330,6 +378,8 @@ export namespace db {
 	        this.results = this.convertValues(source["results"], SearchVerseResult);
 	        this.book_counts = source["book_counts"];
 	        this.chapter_counts = source["chapter_counts"];
+	        this.hit_counts = source["hit_counts"];
+	        this.hit_chapter_counts = source["hit_chapter_counts"];
 	        this.limit_reached = source["limit_reached"];
 	    }
 	
@@ -482,6 +532,62 @@ export namespace db {
 		}
 	}
 	
+	export class LXXAlignRow {
+	    kind: string;
+	    hebrewId: number;
+	    hebrew: string;
+	    hebrewGloss: string;
+	    greekIds: number[];
+	    greek: string[];
+	    greekGloss: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new LXXAlignRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.hebrewId = source["hebrewId"];
+	        this.hebrew = source["hebrew"];
+	        this.hebrewGloss = source["hebrewGloss"];
+	        this.greekIds = source["greekIds"];
+	        this.greek = source["greek"];
+	        this.greekGloss = source["greekGloss"];
+	    }
+	}
+	export class LXXMappedVerse {
+	    chapter: number;
+	    verse: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new LXXMappedVerse(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.chapter = source["chapter"];
+	        this.verse = source["verse"];
+	    }
+	}
+	export class LXXPair {
+	    hebrew: number;
+	    greek: number;
+	    hebrewWord: string;
+	    greekWord: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LXXPair(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.hebrew = source["hebrew"];
+	        this.greek = source["greek"];
+	        this.hebrewWord = source["hebrewWord"];
+	        this.greekWord = source["greekWord"];
+	    }
+	}
 	export class LexiconHit {
 	    topic: string;
 	    label: string;
@@ -588,6 +694,20 @@ export namespace db {
 	        this.related_person_id = source["related_person_id"];
 	        this.relationship = source["relationship"];
 	        this.relationship_order = source["relationship_order"];
+	    }
+	}
+	export class RevGloss {
+	    id: string;
+	    word: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RevGloss(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.word = source["word"];
 	    }
 	}
 	export class ScopeEdge {
@@ -1186,6 +1306,8 @@ export namespace main {
 	    bible: string;
 	    text: string;
 	    html: string;
+	    chapter: number;
+	    verse: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new VerseCompareRow(source);
@@ -1196,6 +1318,8 @@ export namespace main {
 	        this.bible = source["bible"];
 	        this.text = source["text"];
 	        this.html = source["html"];
+	        this.chapter = source["chapter"];
+	        this.verse = source["verse"];
 	    }
 	}
 	export class WorkspaceDoc {

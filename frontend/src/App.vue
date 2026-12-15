@@ -236,7 +236,7 @@
                       </q-item>
                     </q-list>
                   </div>
-                  <BibleReaderView v-else-if="['Bible', 'ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(t.title)" :tab="t" :area="2" />
+                  <BibleReaderView v-else-if="['Bible', 'AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin'].includes(t.title)" :tab="t" :area="2" />
                   <CommentaryTool v-else-if="t.title === 'Commentary'" :tab="t" />
                   <MorphologyTool v-else-if="t.title === 'Morphology'" :tab="t" />
                   <CrossReferencesTool v-else-if="t.title === 'Xrefs' || t.title === 'Treasury'" :tab="t" />
@@ -274,6 +274,16 @@
             </div>
           </template>
         </q-splitter>
+        <q-page-sticky v-if="store.settings.bible_select_button !== false" position="bottom-right" :offset="bibleFabPos">
+          <q-btn fab-mini color="primary" icon="menu_book" style="cursor: grab; touch-action: none" @pointerdown="startFabDrag($event, 'bible')" @click="onBibleFab">
+            <q-tooltip>{{ store.t('Select Bible Verse') }}</q-tooltip>
+          </q-btn>
+        </q-page-sticky>
+        <q-page-sticky v-if="store.settings.layout_swap_button !== false" position="bottom-right" :offset="swapFabPos">
+          <q-btn fab-mini color="primary" icon="swap_horiz" style="cursor: grab; touch-action: none" @pointerdown="startFabDrag($event, 'swap')" @click="onSwapFab">
+            <q-tooltip>{{ store.t('Swap Layout') }}</q-tooltip>
+          </q-btn>
+        </q-page-sticky>
       </q-page>
     </q-page-container>
 
@@ -436,11 +446,11 @@ function passageLink() {
   const tool = store.activeTab2
   const names: Record<string, string> = {
     Bible: 'bible',
-    ORB: 'orb',
-    OIB: 'oib',
-    OPB: 'opb',
-    ODB: 'odb',
-    OLB: 'olb',
+    AHGB: 'ahgb',
+    'AHGB-Int': 'ahgb-int',
+    'AHGB-Par': 'ahgb-par',
+    'AHGB-Dis': 'ahgb-dis',
+    'AHGB-Lin': 'ahgb-lin',
     Commentary: 'commentary',
     Morphology: 'morphology',
     Xrefs: 'xrefs',
@@ -531,6 +541,82 @@ watch(() => [store.activeArea1Tab, store.activeArea2Tab, store.activeTab1?.bible
   setupSyncScrollForActiveTabs()
 })
 
+type FabId = 'swap' | 'bible'
+const swapFabPos = ref<[number, number]>([18, 18])
+const bibleFabPos = ref<[number, number]>([72, 18])
+const fabDrag = { id: '' as FabId | '', moved: 0, pointer: -1 }
+let suppressFabClick: FabId | '' = ''
+
+function clampFab(x: number, y: number): [number, number] {
+  const maxX = Math.max(18, window.innerWidth - 56)
+  const maxY = Math.max(18, window.innerHeight - 120)
+  return [Math.min(maxX, Math.max(8, x)), Math.min(maxY, Math.max(8, y))]
+}
+
+function readFabPos(key: string, fallback: [number, number]): [number, number] {
+  const raw = store.settings[key]
+  const x = Number(raw?.x)
+  const y = Number(raw?.y)
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return fallback
+  return clampFab(x, y)
+}
+
+function applySavedFabPositions() {
+  swapFabPos.value = readFabPos('layout_swap_button_pos', [18, 18])
+  bibleFabPos.value = readFabPos('bible_select_button_pos', [72, 18])
+}
+
+function fabPosRef(id: FabId) {
+  return id === 'swap' ? swapFabPos : bibleFabPos
+}
+
+function onFabMove(ev: PointerEvent) {
+  if (ev.pointerId !== fabDrag.pointer || !fabDrag.id) return
+  fabDrag.moved += Math.abs(ev.movementX) + Math.abs(ev.movementY)
+  const pos = fabPosRef(fabDrag.id)
+  pos.value = clampFab(pos.value[0] - ev.movementX, pos.value[1] - ev.movementY)
+}
+
+function onFabUp(ev: PointerEvent) {
+  if (ev.pointerId !== fabDrag.pointer) return
+  window.removeEventListener('pointermove', onFabMove)
+  window.removeEventListener('pointerup', onFabUp)
+  const id = fabDrag.id
+  suppressFabClick = fabDrag.moved > 6 ? id : ''
+  if (id && fabDrag.moved > 6) {
+    const pos = fabPosRef(id).value
+    store.settings[id === 'swap' ? 'layout_swap_button_pos' : 'bible_select_button_pos'] = { x: pos[0], y: pos[1] }
+    store.saveSettings()
+  }
+  fabDrag.id = ''
+  fabDrag.pointer = -1
+}
+
+function startFabDrag(ev: PointerEvent, id: FabId) {
+  if (ev.button !== 0) return
+  fabDrag.id = id
+  fabDrag.moved = 0
+  fabDrag.pointer = ev.pointerId
+  window.addEventListener('pointermove', onFabMove)
+  window.addEventListener('pointerup', onFabUp)
+}
+
+function onBibleFab() {
+  if (suppressFabClick === 'bible') {
+    suppressFabClick = ''
+    return
+  }
+  openBiblePicker(1)
+}
+
+function onSwapFab() {
+  if (suppressFabClick === 'swap') {
+    suppressFabClick = ''
+    return
+  }
+  store.swapLayout()
+}
+
 function openBiblePicker(area: 1 | 2) {
   store.bibleSelectTargetArea = area
   store.bibleSelectDialogOpen = true
@@ -547,7 +633,7 @@ function addArea1Tab(bible: string) {
 function addArea2Bible(bible: string) {
   if (!bible) return
   const bcv = store.currentBCV
-  const readers = ['ORB', 'OIB', 'OPB', 'ODB', 'OLB']
+  const readers = ['AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin']
   const title = readers.includes(bible) ? bible : 'Bible'
   store.openInArea2(title, {
     bible,
@@ -847,6 +933,7 @@ onMounted(async () => {
     callGo('GetTranslations'),
   ])
   store.settings = settings
+  applySavedFabPositions()
   store.translations = translations
   store.applyTheme()
   if (store.settings.check_library_on_launch === false) await finishBoot()
@@ -858,6 +945,8 @@ watch(() => store.libraryNonce, (n) => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('pointermove', onFabMove)
+  window.removeEventListener('pointerup', onFabUp)
   offDeepLink?.()
   offLibrary?.()
   window.removeEventListener('keydown', onNavKey, true)

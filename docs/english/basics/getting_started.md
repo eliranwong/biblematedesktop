@@ -10,7 +10,7 @@ On every launch (when **Check for library updates on launch** is enabled in Sett
 
 1. **Automatic Check**: BibleMate AI Desktop inspects `~/biblemate/data/` (or your custom data folder if configured in Settings) and compares installed files against the GitHub release manifest.
 2. **Download & Unpack**:
-   - Missing Bible databases, commentary modules, lexicons, podcast playlists, default Bible audio (`NET`, `OHGB`, `BHS5`, `OGNT`), and the agent workspace are downloaded and unpacked automatically.
+   - Missing Bible databases, commentary modules, lexicons, podcast playlists, default Bible audio (`NET`, `AHGB`, `BHS5`, `OGNT`), and the agent workspace are downloaded and unpacked automatically.
    - New archives are unpacked safely before old files are replaced.
    - Your personal **notes** (`~/biblemate/notes/`), **settings** (`~/biblemate/biblematedesktop.json`), and custom **`data_custom/`** folder are preserved when the agent workspace updates.
 3. **Zero Re-Download for Existing Users**: If you already have `~/biblemate/data/` from an earlier BibleMate installation (e.g. `biblemateweb` or `UniqueBible`) without a `.installed_manifest.json`, BibleMate AI Desktop recognizes and records your existing files instead of downloading them again.
@@ -40,7 +40,7 @@ By default, BibleMate AI Desktop stores all data, notes, and configuration under
 
 1. **Open a Passage**: Click the **Book / Chapter / Verse** selector in the top toolbar (or type `John 3:16` in the **Quick Search** box and press `Enter`).
 2. **Open a Parallel Translation or Study Tool**: Use the **Tool Pane** on the right (switch tabs or click `+` / the Left Drawer) to open **Commentary**, **Cross-references**, **Word Morphology**, or a second Bible translation.
-3. **Hover Over Original Words**: Switch a Bible pane to `OIB`, `ORB`, `OPB`, `ODB`, or `OLB` (or click **Morphology**) and hover over any Hebrew or Greek word to see its parsing, Strong's number, gloss, and pronunciation audio.
+3. **Hover Over Original Words**: Switch a Bible pane to `AHGB-Int`, `AHGB`, `AHGB-Par`, `AHGB-Dis`, or `AHGB-Lin` (or click **Morphology**) and hover over any Hebrew or Greek word to see its parsing, Strong's number, gloss, and pronunciation audio.
 4. **Take Local-First Notes**: Open **Notes** in the Tool Pane to write verse, chapter, or book notes in Markdown with live clickable Bible references.
 
 ---

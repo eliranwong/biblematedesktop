@@ -89,7 +89,7 @@ This downloads `BibleMateAI`, installs it to `~/.local/bin/`, and sets up the ap
 
 ### 1. First Launch & Automatic Library Setup
 When you launch **BibleMate AI Desktop**, it automatically checks `~/biblemate/data/`:
-- If libraries are missing or updated on GitHub, the built-in **Library Setup** downloads and unpacks the Bible databases, podcast playlists, default audio (`NET`, `OHGB`, `BHS5`, `OGNT`), and agent workspace into `~/biblemate/`.
+- If libraries are missing or updated on GitHub, the built-in **Library Setup** downloads and unpacks the Bible databases, podcast playlists, default audio (`NET`, `AHGB`, `BHS5`, `OGNT`), and agent workspace into `~/biblemate/`.
 - Existing libraries are recognized automatically without re-downloading.
 - If you are offline and libraries are already present, the app launches immediately using your local files.
 

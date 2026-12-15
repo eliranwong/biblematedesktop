@@ -15,7 +15,7 @@ See the [main README](../../README.md) for download links and quick-start build 
 |---|---|
 | Install, set up libraries, and learn the basics | [Basics](basics/README.md) |
 | Understand panes, tabs, and the Multi-Tool Workspace | [Layout & Workspace](layout/README.md) |
-| Read Bible translations and original-language modes (`ORB`–`OLB`) | [Bibles & Original Languages](bibles/README.md) |
+| Read Bible translations and original-language modes (`AHGB`–`AHGB-Lin`) | [Bibles & Original Languages](bibles/README.md) |
 | Use commentaries, cross-references, morphology, audio, or notes | [Study Tools](tools/README.md) |
 | Search verses (Literal/Regex/Semantic), lexicons, maps, or family graphs | [Search & Reference](search/README.md) |
 | Use local AI CLIs (`agy`, `claude`, `grok`, `codex`) in BibleMate | [BibleMate Agents](agents/README.md) |
@@ -38,7 +38,7 @@ See the [main README](../../README.md) for download links and quick-start build 
 
 ### [Bibles & Original Languages](bibles/README.md)
 - [Bible Translations & Reader Features](bibles/bible_translations.md) — Prose paragraphs, headings, poetry, red-letter text, footnotes, Apocrypha/NT book lists, verse highlighting, context menus, and exports
-- [Original-Language Modes (`ORB`, `OIB`, `OPB`, `ODB`, `OLB`)](bibles/original_language_bibles.md) — Reader, Interlinear, Parallel, Discourse, and Linguistic modes, hover tooltips, audio, and mutual highlighting
+- [Original-Language Modes (`AHGB`, `AHGB-Int`, `AHGB-Par`, `AHGB-Dis`, `AHGB-Lin`)](bibles/original_language_bibles.md) — Reader, Interlinear, Parallel, Discourse, and Linguistic modes, hover tooltips, audio, and mutual highlighting
 
 ### [Study Tools](tools/README.md)
 - [Bible Commentary](tools/tool_commentary.md) — 30+ classic commentaries, AI Commentaries, favorites bar, direct syntax, clickable citations & footnotes

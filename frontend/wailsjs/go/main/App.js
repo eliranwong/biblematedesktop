@@ -226,6 +226,18 @@ export function GetIndexes(arg1, arg2, arg3) {
   return window['go']['main']['App']['GetIndexes'](arg1, arg2, arg3);
 }
 
+export function GetLXXHebrewPairs(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GetLXXHebrewPairs'](arg1, arg2, arg3);
+}
+
+export function GetLXXMappedVerse(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['GetLXXMappedVerse'](arg1, arg2, arg3, arg4, arg5, arg6);
+}
+
+export function GetLXXVerseAlign(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['GetLXXVerseAlign'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function GetLexiconEntry(arg1, arg2) {
   return window['go']['main']['App']['GetLexiconEntry'](arg1, arg2);
 }
@@ -250,12 +262,12 @@ export function GetMediaBaseURL() {
   return window['go']['main']['App']['GetMediaBaseURL']();
 }
 
-export function GetMorphology(arg1, arg2, arg3) {
-  return window['go']['main']['App']['GetMorphology'](arg1, arg2, arg3);
+export function GetMorphology(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['GetMorphology'](arg1, arg2, arg3, arg4);
 }
 
-export function GetMorphologyBreakdown(arg1, arg2, arg3) {
-  return window['go']['main']['App']['GetMorphologyBreakdown'](arg1, arg2, arg3);
+export function GetMorphologyBreakdown(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['GetMorphologyBreakdown'](arg1, arg2, arg3, arg4);
 }
 
 export function GetNote(arg1, arg2, arg3) {
@@ -292,6 +304,10 @@ export function GetReadingPlan() {
 
 export function GetResources() {
   return window['go']['main']['App']['GetResources']();
+}
+
+export function GetReverseInterlinear(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GetReverseInterlinear'](arg1, arg2, arg3);
 }
 
 export function GetScopeIndex(arg1, arg2) {

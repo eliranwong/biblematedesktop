@@ -125,6 +125,12 @@ export function GetIndexSection(arg1:number,arg2:number,arg3:number,arg4:string)
 
 export function GetIndexes(arg1:number,arg2:number,arg3:number):Promise<Record<string, string>>;
 
+export function GetLXXHebrewPairs(arg1:number,arg2:number,arg3:number):Promise<Array<db.LXXPair>>;
+
+export function GetLXXMappedVerse(arg1:number,arg2:number,arg3:number,arg4:boolean,arg5:boolean,arg6:number):Promise<db.LXXMappedVerse>;
+
+export function GetLXXVerseAlign(arg1:number,arg2:number,arg3:number,arg4:boolean,arg5:boolean):Promise<Array<db.LXXAlignRow>>;
+
 export function GetLexiconEntry(arg1:string,arg2:string):Promise<string>;
 
 export function GetLocationArticle(arg1:string):Promise<main.LocationArticle>;
@@ -137,9 +143,9 @@ export function GetMCPTools():Promise<mcp_tools.Data>;
 
 export function GetMediaBaseURL():Promise<string>;
 
-export function GetMorphology(arg1:number,arg2:number,arg3:number):Promise<Array<db.MorphWord>>;
+export function GetMorphology(arg1:number,arg2:number,arg3:number,arg4:string):Promise<Array<db.MorphWord>>;
 
-export function GetMorphologyBreakdown(arg1:string,arg2:Array<number>,arg3:number):Promise<Array<db.MorphCount>>;
+export function GetMorphologyBreakdown(arg1:string,arg2:Array<number>,arg3:number,arg4:string):Promise<Array<db.MorphCount>>;
 
 export function GetNote(arg1:number,arg2:number,arg3:number):Promise<string>;
 
@@ -158,6 +164,8 @@ export function GetReadingDay(arg1:number):Promise<Array<parser.ReadingPassage>>
 export function GetReadingPlan():Promise<Record<string, Array<string>>>;
 
 export function GetResources():Promise<Record<string, any>>;
+
+export function GetReverseInterlinear(arg1:string,arg2:number,arg3:number):Promise<Array<db.RevGloss>>;
 
 export function GetScopeIndex(arg1:number,arg2:number):Promise<Record<string, Array<db.StudyChip>>>;
 
