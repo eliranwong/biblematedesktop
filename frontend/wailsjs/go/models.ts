@@ -137,6 +137,10 @@ export namespace config {
 	    opb_nt_trans2: string;
 	    odb_ot_trans: string;
 	    odb_nt_trans: string;
+	    arlxx_par_trans1: string;
+	    arlxx_par_trans2: string;
+	    arlxx_par_a_trans1: string;
+	    arlxx_par_a_trans2: string;
 	    verse_comparison_mode: string;
 	    verse_comparison_bibles: string[];
 	    chapter_comparison_mode: string;
@@ -163,6 +167,9 @@ export namespace config {
 	    lxx_show_mapped_words: boolean;
 	    reverse_interlinear: boolean;
 	    bigger_interlinear: boolean;
+	    show_ahgb_bibles: boolean;
+	    show_arlxx_bibles: boolean;
+	    show_arlxx_a_bibles: boolean;
 	    notes: boolean;
 	    search_case_sensitivity: boolean;
 	    search_mode: number;
@@ -238,6 +245,10 @@ export namespace config {
 	        this.opb_nt_trans2 = source["opb_nt_trans2"];
 	        this.odb_ot_trans = source["odb_ot_trans"];
 	        this.odb_nt_trans = source["odb_nt_trans"];
+	        this.arlxx_par_trans1 = source["arlxx_par_trans1"];
+	        this.arlxx_par_trans2 = source["arlxx_par_trans2"];
+	        this.arlxx_par_a_trans1 = source["arlxx_par_a_trans1"];
+	        this.arlxx_par_a_trans2 = source["arlxx_par_a_trans2"];
 	        this.verse_comparison_mode = source["verse_comparison_mode"];
 	        this.verse_comparison_bibles = source["verse_comparison_bibles"];
 	        this.chapter_comparison_mode = source["chapter_comparison_mode"];
@@ -264,6 +275,9 @@ export namespace config {
 	        this.lxx_show_mapped_words = source["lxx_show_mapped_words"];
 	        this.reverse_interlinear = source["reverse_interlinear"];
 	        this.bigger_interlinear = source["bigger_interlinear"];
+	        this.show_ahgb_bibles = source["show_ahgb_bibles"];
+	        this.show_arlxx_bibles = source["show_arlxx_bibles"];
+	        this.show_arlxx_a_bibles = source["show_arlxx_a_bibles"];
 	        this.notes = source["notes"];
 	        this.search_case_sensitivity = source["search_case_sensitivity"];
 	        this.search_mode = source["search_mode"];
