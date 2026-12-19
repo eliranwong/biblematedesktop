@@ -171,6 +171,7 @@ export namespace config {
 	    show_arlxx_bibles: boolean;
 	    show_arlxx_a_bibles: boolean;
 	    notes: boolean;
+	    sync: boolean;
 	    search_case_sensitivity: boolean;
 	    search_mode: number;
 	    top_similar_entries: number;
@@ -279,6 +280,7 @@ export namespace config {
 	        this.show_arlxx_bibles = source["show_arlxx_bibles"];
 	        this.show_arlxx_a_bibles = source["show_arlxx_a_bibles"];
 	        this.notes = source["notes"];
+	        this.sync = source["sync"];
 	        this.search_case_sensitivity = source["search_case_sensitivity"];
 	        this.search_mode = source["search_mode"];
 	        this.top_similar_entries = source["top_similar_entries"];

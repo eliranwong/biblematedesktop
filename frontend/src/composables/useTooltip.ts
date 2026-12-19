@@ -63,6 +63,28 @@ export function tooltipBibleNow() {
   return tooltipBible
 }
 
+export async function showAnchoredTooltip(anchor: Element | null, html: string) {
+  const el = anchor as HTMLElement | null
+  if (!el || !html.trim()) return
+  clearTimeout(hideTimer)
+  clearTimeout(showTimer)
+  anchorEl = el
+  pinned = true
+  const guess = placeTooltip(el.getBoundingClientRect(), { width: 340, height: 220 }, {
+    width: window.innerWidth,
+    height: window.innerHeight,
+  })
+  tooltipState.value = {
+    visible: true,
+    html,
+    top: guess.top,
+    left: guess.left,
+    placed: false,
+  }
+  await nextTick()
+  requestAnimationFrame(() => fitOpenTooltip())
+}
+
 export function initTooltipListeners() {
   const store = useAppStore()
 

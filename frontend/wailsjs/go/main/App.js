@@ -138,6 +138,10 @@ export function GetBibleVerseList(arg1, arg2, arg3) {
   return window['go']['main']['App']['GetBibleVerseList'](arg1, arg2, arg3);
 }
 
+export function GetBibleWordNote(arg1, arg2) {
+  return window['go']['main']['App']['GetBibleWordNote'](arg1, arg2);
+}
+
 export function GetBookAnalysis(arg1) {
   return window['go']['main']['App']['GetBookAnalysis'](arg1);
 }
@@ -284,6 +288,10 @@ export function GetOutlineChapter(arg1, arg2) {
 
 export function GetOutlineChapters(arg1) {
   return window['go']['main']['App']['GetOutlineChapters'](arg1);
+}
+
+export function GetParsingDescription(arg1, arg2) {
+  return window['go']['main']['App']['GetParsingDescription'](arg1, arg2);
 }
 
 export function GetPeopleRelationships(arg1) {

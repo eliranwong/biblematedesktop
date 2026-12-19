@@ -81,6 +81,8 @@ export function GetBibleNames(arg1:string):Promise<Record<string, string>>;
 
 export function GetBibleVerseList(arg1:string,arg2:number,arg3:number):Promise<Array<number>>;
 
+export function GetBibleWordNote(arg1:string,arg2:string):Promise<string>;
+
 export function GetBookAnalysis(arg1:number):Promise<Array<string>>;
 
 export function GetBookChapters(arg1:string):Promise<Array<db.BookChapter>>;
@@ -154,6 +156,8 @@ export function GetNotepad():Promise<string>;
 export function GetOutlineChapter(arg1:string,arg2:number):Promise<string>;
 
 export function GetOutlineChapters(arg1:string):Promise<Array<db.BookChapter>>;
+
+export function GetParsingDescription(arg1:string,arg2:string):Promise<string>;
 
 export function GetPeopleRelationships(arg1:string):Promise<Array<db.PeopleRelation>>;
 

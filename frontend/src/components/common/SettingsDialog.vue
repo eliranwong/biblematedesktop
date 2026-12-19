@@ -104,6 +104,54 @@
             </div>
           </template>
         </q-input>
+        <div class="bm-grid">
+          <q-input
+            :model-value="tabCount(store.settings.default_number_of_tabs1)"
+            type="number"
+            outlined
+            dense
+            class="bm-span-6 bm-verse-limit"
+            :min="1"
+            :max="10"
+            :label="store.t('Bible Tabs')"
+            :hint="store.t('How many Bible tabs open when fewer than this are already open.')"
+            @update:model-value="store.settings.default_number_of_tabs1 = clampTabCount($event)"
+          >
+            <template #append>
+              <div class="bm-limit-step column">
+                <button type="button" class="bm-limit-btn" @click="stepTabCount('default_number_of_tabs1', 1)">
+                  <q-icon name="arrow_drop_up" />
+                </button>
+                <button type="button" class="bm-limit-btn" @click="stepTabCount('default_number_of_tabs1', -1)">
+                  <q-icon name="arrow_drop_down" />
+                </button>
+              </div>
+            </template>
+          </q-input>
+          <q-input
+            :model-value="tabCount(store.settings.default_number_of_tabs2)"
+            type="number"
+            outlined
+            dense
+            class="bm-span-6 bm-verse-limit"
+            :min="1"
+            :max="10"
+            :label="store.t('Tool Tabs')"
+            :hint="store.t('How many tool tabs open when fewer than this are already open.')"
+            @update:model-value="store.settings.default_number_of_tabs2 = clampTabCount($event)"
+          >
+            <template #append>
+              <div class="bm-limit-step column">
+                <button type="button" class="bm-limit-btn" @click="stepTabCount('default_number_of_tabs2', 1)">
+                  <q-icon name="arrow_drop_up" />
+                </button>
+                <button type="button" class="bm-limit-btn" @click="stepTabCount('default_number_of_tabs2', -1)">
+                  <q-icon name="arrow_drop_down" />
+                </button>
+              </div>
+            </template>
+          </q-input>
+        </div>
 
         <q-separator />
         <div class="text-subtitle2">{{ store.t('Toggle Features') }}</div>
@@ -125,16 +173,20 @@
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show a short note when the pointer rests on a word.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
-            <q-toggle v-model="store.settings.show_tabs" :label="store.t('Show Tabs')" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Toggle Display of Tab Names') }}</q-tooltip>
+            <q-toggle v-model="store.settings.show_focus_button" :label="store.t('Focus Button')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show the floating Focus Mode button.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.layout_swap_button" :label="store.t('Swap Layout')" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Toggle Display of Swap Layout Button') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
-            <q-toggle v-model="store.settings.bible_select_button" :label="store.t('Select Bible Verse')" />
+            <q-toggle v-model="store.settings.bible_select_button" :label="store.t('Bible Menu')" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Toggle Display of Bible Selection Button') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle v-model="store.settings.show_tabs" :label="store.t('Tabs')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Toggle Display of Tab Names') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.cache_bible_search" :label="store.t('In-Memory Search')">
@@ -160,10 +212,6 @@
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.notes" :label="store.t('Note Markers')" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Place a mark beside a verse that has a saved note.') }}</q-tooltip>
-          </div>
-          <div class="bm-span-4">
-            <q-toggle v-model="store.settings.show_focus_button" :label="store.t('Focus Button')" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show the floating Focus Mode button.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.reverse_interlinear" :label="store.t('Reverse Interlinear')" />
@@ -643,6 +691,7 @@ import { formatBytes, useAudioDownload } from '../../composables/useAudioDownloa
 import { clearTooltipCache } from '../../composables/useTooltip'
 import { paneToolOptions, toolIcon, toolLabel } from '../../utils/toolMenu'
 import { useAppStore } from '../../stores/appStore'
+import { isSeptuagintReader } from '../../utils/bibleOptions'
 import {
   SHORTCUT_ITEMS,
   type ShortcutAction,
@@ -885,7 +934,7 @@ let snapshot: Record<string, any> | null = null
 let saving = false
 
 const originalModes = new Set(['AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin'])
-const translationBibles = computed(() => (store.resources.bibles || []).filter((name) => !originalModes.has(name)))
+const translationBibles = computed(() => (store.resources.bibles || []).filter((name) => !originalModes.has(name) && !isSeptuagintReader(name)))
 const favoriteToolOptions = computed(() => paneToolOptions.map((id) => ({
   label: store.t(toolLabel[id] || id),
   value: id,
@@ -917,6 +966,18 @@ function stepVerseLimit(delta: number) {
   store.settings.verses_limit = clampVerseLimit(verseLimit.value + delta)
 }
 const verseLimit = computed(() => clampVerseLimit(store.settings.verses_limit))
+
+function clampTabCount(raw: unknown) {
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 1) return 3
+  return Math.min(10, Math.max(1, Math.round(n)))
+}
+function tabCount(raw: unknown) {
+  return clampTabCount(raw)
+}
+function stepTabCount(key: 'default_number_of_tabs1' | 'default_number_of_tabs2', delta: number) {
+  store.settings[key] = clampTabCount(Number(store.settings[key] || 3) + delta)
+}
 
 function clampPort(raw: unknown) {
   const n = Number(raw)
@@ -995,6 +1056,8 @@ async function saveAndClose() {
     store.settings.google_client_id = String(store.settings.google_client_id || '').trim()
     store.settings.google_client_secret = String(store.settings.google_client_secret || '').trim()
     store.settings.lxx_pair_min_conf = clampLxxConf(store.settings.lxx_pair_min_conf)
+    store.settings.default_number_of_tabs1 = clampTabCount(store.settings.default_number_of_tabs1)
+    store.settings.default_number_of_tabs2 = clampTabCount(store.settings.default_number_of_tabs2)
     store.ensureDefaultTabs()
     await store.saveSettings()
     snapshot = JSON.parse(JSON.stringify(store.settings))

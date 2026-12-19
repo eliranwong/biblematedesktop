@@ -71,6 +71,14 @@ func TestSearchMapLocationsChapter(t *testing.T) {
 	}
 }
 
+func TestChapterExportFillsARLXXPar(t *testing.T) {
+	app := englishApp(t)
+	out := app.GetChapterExport("ARLXX-Par", 1, 1)
+	if !strings.Contains(out.Markdown, "In the beginning") {
+		t.Fatalf("ARLXX-Par export left the clause translation out: %.240s", out.Markdown)
+	}
+}
+
 func TestMatchNamedPlacesComma(t *testing.T) {
 	locs := map[string]staticdata.LocationTuple{
 		"BL1": {"Jerusalem", 31.7, 35.2},
