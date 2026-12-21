@@ -123,7 +123,10 @@ const docsURL = computed(() => {
 function openLink(url: string) {
   void callGo('OpenExternalURL', url)
 }
-const bibleTargetArea = ref<1 | 2>(1)
+const bibleTargetArea = computed<1 | 2>({
+  get: () => store.bibleSelectTargetArea,
+  set: (val) => store.setBibleTargetArea(val),
+})
 
 type DrawerBibleMode = { id: string; label: string; icon: string; literal?: boolean; tip?: string; tipLiteral?: boolean }
 

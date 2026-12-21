@@ -184,6 +184,7 @@ type UserSettings struct {
 	ShowArlxxABibles           bool              `json:"show_arlxx_a_bibles"`
 	Notes                      bool              `json:"notes"`
 	Sync                       bool              `json:"sync"`
+	BibleTargetArea            int               `json:"bible_target_area"`
 	SearchCaseSensitivity      bool              `json:"search_case_sensitivity"`
 	SearchMode                 int               `json:"search_mode"`
 	TopSimilarEntries          int               `json:"top_similar_entries"`

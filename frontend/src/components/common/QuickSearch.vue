@@ -220,6 +220,25 @@ function onKey(e: KeyboardEvent) {
     void nextTick(scrollActive)
     return
   }
+  if (e.key === 'Tab') {
+    const item = menu.value && suggestIndex.value >= 0 ? suggestions.value[suggestIndex.value] : ''
+    if (!item) return
+    e.preventDefault()
+    const filled = item.endsWith(' ') ? item : `${item} `
+    suppressMenu = true
+    text.value = filled
+    menu.value = false
+    suggestIndex.value = -1
+    void nextTick(() => {
+      suppressMenu = false
+      const input = field.value?.$el?.querySelector('input')
+      if (input instanceof HTMLInputElement) {
+        input.focus()
+        input.setSelectionRange(filled.length, filled.length)
+      }
+    })
+    return
+  }
   if (e.key !== 'Enter') return
   e.preventDefault()
   const item = menu.value ? suggestions.value[suggestIndex.value] : ''

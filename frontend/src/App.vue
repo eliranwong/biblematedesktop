@@ -19,11 +19,8 @@
           <q-tooltip>{{ store.t('Bookmarks & History') }}</q-tooltip>
         </q-btn>
 
-        <q-btn flat dense round icon="menu_book" @click="openBiblePicker(1)" class="q-mr-xs">
-          <q-tooltip>{{ store.t('Bible') }}</q-tooltip>
-        </q-btn>
-        <q-btn flat dense round icon="vertical_split" @click="openBiblePicker(2)" class="q-mr-xs">
-          <q-tooltip>{{ store.t('Parallel Bible') }}</q-tooltip>
+        <q-btn flat dense round icon="menu_book" @click="openBiblePicker()" class="q-mr-xs">
+          <q-tooltip>{{ shortcutHint('Bible Menu', 'bibleMenu') }}</q-tooltip>
         </q-btn>
         <q-btn flat dense round icon="compare" @click="store.openInArea2('CompareChapter', {}, false)" class="q-mr-xs">
           <q-tooltip>{{ store.t('Chapter Comparison') }}</q-tooltip>
@@ -95,7 +92,7 @@
           <template #before>
             <div v-show="layout !== 3" data-bm-area="1" class="column full-height no-wrap">
               <div class="row items-center bm-tabbar bm-minimal-hide">
-                <q-tabs v-show="store.settings.show_tabs !== false" v-model="store.activeArea1Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
+                <q-tabs v-model="store.activeArea1Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area1Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area1Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(1, t.id)" />
                   </q-tab>
@@ -116,12 +113,6 @@
                   <q-tooltip>{{ store.t('Bibles') }}</q-tooltip>
                   <q-menu>
                     <q-list dense style="min-width: 180px">
-                      <template v-if="store.settings.show_tabs === false">
-                        <q-item v-for="t in store.area1Tabs" :key="'show1-' + t.id" clickable v-close-popup :active="store.activeArea1Tab === t.id" @click="store.activeArea1Tab = t.id">
-                          <q-item-section>{{ store.tabCaption(t) }}</q-item-section>
-                        </q-item>
-                        <q-separator class="q-my-xs" />
-                      </template>
                       <q-item clickable v-close-popup :disable="store.area1Tabs.length < 2" @click="store.moveTab(1, -1)">
                         <q-item-section>{{ store.t('Move tab left') }}</q-item-section>
                       </q-item>
@@ -162,7 +153,7 @@
           <template #after>
             <div v-show="layout !== 1" data-bm-area="2" class="column full-height no-wrap">
               <div class="row items-center bm-tabbar bm-minimal-hide">
-                <q-tabs v-show="store.settings.show_tabs !== false" v-model="store.activeArea2Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
+                <q-tabs v-model="store.activeArea2Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area2Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area2Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(2, t.id)">
                       <q-tooltip>{{ store.t('Close') }}</q-tooltip>
@@ -214,12 +205,6 @@
                   <q-tooltip>{{ store.t('Tools') }}</q-tooltip>
                   <q-menu>
                     <q-list dense style="min-width: 180px">
-                      <template v-if="store.settings.show_tabs === false">
-                        <q-item v-for="t in store.area2Tabs" :key="'show2-' + t.id" clickable v-close-popup :active="store.activeArea2Tab === t.id" @click="store.activeArea2Tab = t.id">
-                          <q-item-section>{{ store.tabCaption(t) }}</q-item-section>
-                        </q-item>
-                        <q-separator class="q-my-xs" />
-                      </template>
                       <q-item clickable v-close-popup :disable="store.area2Tabs.length < 2" @click="store.moveTab(2, -1)">
                         <q-item-section>{{ store.t('Move tab left') }}</q-item-section>
                       </q-item>
@@ -624,7 +609,7 @@ function onBibleFab() {
     suppressFabClick = ''
     return
   }
-  openBiblePicker(1)
+  openBiblePicker()
 }
 
 function onSwapFab() {
@@ -635,8 +620,8 @@ function onSwapFab() {
   store.swapLayout()
 }
 
-function openBiblePicker(area: 1 | 2) {
-  store.bibleSelectTargetArea = area
+function openBiblePicker(area?: 1 | 2) {
+  if (area === 1 || area === 2) store.setBibleTargetArea(area)
   store.bibleSelectDialogOpen = true
 }
 
@@ -832,6 +817,11 @@ function onNavKey(e: KeyboardEvent) {
     if (key === keyFor('drawer')) {
       e.preventDefault()
       store.leftDrawerOpen = !store.leftDrawerOpen
+      return
+    }
+    if (key === keyFor('bibleMenu')) {
+      e.preventDefault()
+      openBiblePicker()
       return
     }
     if (key === keyFor('multiTool')) {
