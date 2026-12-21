@@ -25,6 +25,7 @@ import (
 	"BibleMateDesktop/internal/notes"
 	"BibleMateDesktop/internal/parser"
 	"BibleMateDesktop/internal/staticdata"
+	"BibleMateDesktop/internal/tts"
 
 	"github.com/skip2/go-qrcode"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -504,6 +505,71 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 		content = parser.MarkChapterNotesHTML(content, b, c, a.notes.GetChapterNotesVerses(b, c))
 	}
 	return content
+}
+
+// LookupEnglishWord resolves an English word or short phrase (including inflected and archaic forms)
+// against ~/biblemate/data/lookup/wordnet.sqlite.
+func (a *App) LookupEnglishWord(word string) db.WordNetLookupResult {
+	dbPath := filepath.Join(a.cfg.DataDir, "lookup", "wordnet.sqlite")
+	if a.cfg.IsCustomAuthorized() {
+		customPath := filepath.Join(a.cfg.CustomDir, "lookup", "wordnet.sqlite")
+		if _, err := os.Stat(customPath); err == nil {
+			dbPath = customPath
+		}
+	}
+	res, err := db.LookupEnglishWord(dbPath, word)
+	if err != nil {
+		return db.WordNetLookupResult{Query: strings.TrimSpace(word), Entries: []db.WordNetEntry{}}
+	}
+	return res
+}
+
+// SpeakEnglish pronounces an English word or phrase offline using Piper (when installed),
+// macOS `say`, Linux fallbacks, or instructs the frontend to use WebView speechSynthesis.
+func (a *App) SpeakEnglish(text, accent string) tts.SpeakResult {
+	if strings.TrimSpace(accent) == "" {
+		accent = a.cfg.GetSettings().EnglishAccent
+	}
+	dirs := []string{}
+	if a.cfg.IsCustomAuthorized() && a.cfg.CustomDir != "" {
+		dirs = append(dirs, filepath.Join(a.cfg.CustomDir, "tts"))
+	}
+	if a.cfg.DataDir != "" {
+		dirs = append(dirs, filepath.Join(a.cfg.DataDir, "tts"))
+	}
+	return tts.SpeakEnglish(text, accent, dirs)
+}
+
+// LookupChineseWord resolves a Traditional or Simplified Chinese word/character
+// against ~/biblemate/data/lookup/chinese.sqlite (MOEDict + CC-CEDICT).
+func (a *App) LookupChineseWord(word string) db.ChineseLookupResult {
+	dbPath := filepath.Join(a.cfg.DataDir, "lookup", "chinese.sqlite")
+	if a.cfg.IsCustomAuthorized() {
+		customPath := filepath.Join(a.cfg.CustomDir, "lookup", "chinese.sqlite")
+		if _, err := os.Stat(customPath); err == nil {
+			dbPath = customPath
+		}
+	}
+	res, err := db.LookupChineseWord(dbPath, word)
+	if err != nil {
+		return db.ChineseLookupResult{Query: strings.TrimSpace(word), Moedict: []db.ChineseMoedictEntry{}, Cedict: []db.ChineseCedictEntry{}}
+	}
+	return res
+}
+
+// SpeakChinese pronounces a Chinese word or phrase offline in Mandarin or Cantonese.
+func (a *App) SpeakChinese(text, accent string) tts.SpeakResult {
+	if strings.TrimSpace(accent) == "" {
+		accent = a.cfg.GetSettings().ChineseAccent
+	}
+	dirs := []string{}
+	if a.cfg.IsCustomAuthorized() && a.cfg.CustomDir != "" {
+		dirs = append(dirs, filepath.Join(a.cfg.CustomDir, "tts"))
+	}
+	if a.cfg.DataDir != "" {
+		dirs = append(dirs, filepath.Join(a.cfg.DataDir, "tts"))
+	}
+	return tts.SpeakChinese(text, accent, dirs)
 }
 
 // GetBibleWordNote returns the word card for an LXX or SBL Greek word.

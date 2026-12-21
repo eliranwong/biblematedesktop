@@ -271,6 +271,20 @@
             </div>
           </template>
         </q-splitter>
+        <q-page-sticky v-if="store.settings.word_lookup_button === true" position="bottom-right" :offset="lookupFabPos">
+          <q-btn
+            fab-mini
+            :color="hasWordSelection ? 'secondary' : 'primary'"
+            icon="abc"
+            class="bm-lookup-fab"
+            style="cursor: grab; touch-action: none"
+            @mousedown.prevent
+            @pointerdown="startFabDrag($event, 'lookup')"
+            @click="onLookupFab($event)"
+          >
+            <q-tooltip>{{ shortcutHint('Word Lookup', 'wordLookup') }}</q-tooltip>
+          </q-btn>
+        </q-page-sticky>
         <q-page-sticky v-if="store.settings.bible_select_button === true" position="bottom-right" :offset="bibleFabPos">
           <q-btn fab-mini color="primary" icon="menu_book" style="cursor: grab; touch-action: none" @pointerdown="startFabDrag($event, 'bible')" @click="onBibleFab">
             <q-tooltip>{{ store.t('Bible Menu') }}</q-tooltip>
@@ -307,6 +321,7 @@
     </q-dialog>
     <VerseContextMenu ref="verseCtxMenu" @highlighted="() => {}" />
     <TooltipPopup />
+    <EnglishLookupPopup />
     <FloatingMinimalButton v-if="store.settings.show_focus_button === true" />
     <LibrarySetup
       v-if="library.visible"
@@ -339,7 +354,8 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useAppStore } from './stores/appStore'
 import { callGo, onGoEvent } from './bridge/wails'
-import { selectionForSearch, setupGlobalBibleEvents } from './composables/useBibleEvents'
+import { hasWordSelection, selectionForSearch, setupGlobalBibleEvents } from './composables/useBibleEvents'
+import { triggerEnglishLookup } from './composables/useEnglishLookup'
 import { clearTooltipCache, initTooltipListeners } from './composables/useTooltip'
 import { initOriginalHighlightListeners } from './composables/useOriginalHighlight'
 import { setupSyncScrollForActiveTabs } from './composables/useSyncScroll'
@@ -353,6 +369,7 @@ import SettingsDialog from './components/common/SettingsDialog.vue'
 import ShortcutsDialog from './components/common/ShortcutsDialog.vue'
 import VerseContextMenu from './components/common/VerseContextMenu.vue'
 import TooltipPopup from './components/common/TooltipPopup.vue'
+import EnglishLookupPopup from './components/common/EnglishLookupPopup.vue'
 import FloatingMinimalButton from './components/common/FloatingMinimalButton.vue'
 import BibleReaderView from './components/bibles/BibleReaderView.vue'
 import CommentaryTool from './components/tools/CommentaryTool.vue'
@@ -544,9 +561,10 @@ watch(() => [store.activeArea1Tab, store.activeArea2Tab], () => {
   void store.saveSettings()
 })
 
-type FabId = 'swap' | 'bible'
+type FabId = 'swap' | 'bible' | 'lookup'
 const swapFabPos = ref<[number, number]>([18, 18])
 const bibleFabPos = ref<[number, number]>([72, 18])
+const lookupFabPos = ref<[number, number]>([126, 18])
 const fabDrag = { id: '' as FabId | '', moved: 0, pointer: -1 }
 let suppressFabClick: FabId | '' = ''
 
@@ -567,10 +585,19 @@ function readFabPos(key: string, fallback: [number, number]): [number, number] {
 function applySavedFabPositions() {
   swapFabPos.value = readFabPos('layout_swap_button_pos', [18, 18])
   bibleFabPos.value = readFabPos('bible_select_button_pos', [72, 18])
+  lookupFabPos.value = readFabPos('word_lookup_button_pos', [126, 18])
 }
 
 function fabPosRef(id: FabId) {
-  return id === 'swap' ? swapFabPos : bibleFabPos
+  if (id === 'swap') return swapFabPos
+  if (id === 'lookup') return lookupFabPos
+  return bibleFabPos
+}
+
+function fabPosKey(id: FabId) {
+  if (id === 'swap') return 'layout_swap_button_pos'
+  if (id === 'lookup') return 'word_lookup_button_pos'
+  return 'bible_select_button_pos'
 }
 
 function onFabMove(ev: PointerEvent) {
@@ -588,7 +615,7 @@ function onFabUp(ev: PointerEvent) {
   suppressFabClick = fabDrag.moved > 6 ? id : ''
   if (id && fabDrag.moved > 6) {
     const pos = fabPosRef(id).value
-    store.settings[id === 'swap' ? 'layout_swap_button_pos' : 'bible_select_button_pos'] = { x: pos[0], y: pos[1] }
+    store.settings[fabPosKey(id)] = { x: pos[0], y: pos[1] }
     store.saveSettings()
   }
   fabDrag.id = ''
@@ -602,6 +629,14 @@ function startFabDrag(ev: PointerEvent, id: FabId) {
   fabDrag.pointer = ev.pointerId
   window.addEventListener('pointermove', onFabMove)
   window.addEventListener('pointerup', onFabUp)
+}
+
+function onLookupFab(ev: Event) {
+  if (suppressFabClick === 'lookup') {
+    suppressFabClick = ''
+    return
+  }
+  triggerEnglishLookup(ev.currentTarget as Element | null)
 }
 
 function onBibleFab() {
@@ -822,6 +857,11 @@ function onNavKey(e: KeyboardEvent) {
     if (key === keyFor('bibleMenu')) {
       e.preventDefault()
       openBiblePicker()
+      return
+    }
+    if (key === keyFor('wordLookup')) {
+      e.preventDefault()
+      triggerEnglishLookup()
       return
     }
     if (key === keyFor('multiTool')) {

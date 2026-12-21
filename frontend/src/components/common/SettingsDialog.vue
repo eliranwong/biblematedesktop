@@ -16,7 +16,7 @@
         <div class="bm-settings-col">
         <div class="text-subtitle2">{{ store.t('Appearance') }}</div>
         <div class="bm-grid">
-          <div class="bm-span-6">
+          <div class="bm-span-4">
             <q-select
               v-model="store.settings.ui_language"
               :options="[
@@ -31,7 +31,37 @@
               :label="store.t('Language')"
             />
           </div>
-          <div class="bm-span-6">
+          <div class="bm-span-4">
+            <q-select
+              :model-value="store.settings.english_accent === 'british' ? 'british' : 'american'"
+              :options="[
+                { label: store.t('American'), value: 'american' },
+                { label: store.t('British'), value: 'british' },
+              ]"
+              emit-value
+              map-options
+              outlined
+              dense
+              :label="store.t('English Accent')"
+              @update:model-value="store.settings.english_accent = $event"
+            />
+          </div>
+          <div class="bm-span-4">
+            <q-select
+              :model-value="store.settings.chinese_accent === 'cantonese' ? 'cantonese' : 'mandarin'"
+              :options="[
+                { label: store.t('Mandarin'), value: 'mandarin' },
+                { label: store.t('Cantonese'), value: 'cantonese' },
+              ]"
+              emit-value
+              map-options
+              outlined
+              dense
+              :label="store.t('Chinese Accent')"
+              @update:model-value="store.settings.chinese_accent = $event"
+            />
+          </div>
+          <div class="bm-span-12">
             <div class="row items-center">
               <div class="text-caption">{{ store.t('Font Size (%)') }}</div>
               <q-space />
@@ -130,6 +160,10 @@
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.bible_select_button" :label="store.t('Bible Menu')" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Toggle Display of Bible Selection Button') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle v-model="store.settings.word_lookup_button" :label="store.t('Word Lookup')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show the floating English & Chinese dictionary lookup button.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.hover_tooltip" :label="store.t('Hover Tooltip')" />

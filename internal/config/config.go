@@ -195,6 +195,10 @@ type UserSettings struct {
 	LayoutSwapButtonPos        *ScreenPos        `json:"layout_swap_button_pos,omitempty"`
 	BibleSelectButton          bool              `json:"bible_select_button"`
 	BibleSelectButtonPos       *ScreenPos        `json:"bible_select_button_pos,omitempty"`
+	WordLookupButton           bool              `json:"word_lookup_button"`
+	WordLookupButtonPos        *ScreenPos        `json:"word_lookup_button_pos,omitempty"`
+	EnglishAccent              string            `json:"english_accent"`
+	ChineseAccent              string            `json:"chinese_accent"`
 	ShowTabs                   bool              `json:"show_tabs"`
 	ShowFocusButton            bool              `json:"show_focus_button"`
 	CheckLibraryOnLaunch       bool              `json:"check_library_on_launch"`

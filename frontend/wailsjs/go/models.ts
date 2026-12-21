@@ -183,6 +183,10 @@ export namespace config {
 	    layout_swap_button_pos?: ScreenPos;
 	    bible_select_button: boolean;
 	    bible_select_button_pos?: ScreenPos;
+	    word_lookup_button: boolean;
+	    word_lookup_button_pos?: ScreenPos;
+	    english_accent: string;
+	    chinese_accent: string;
 	    show_tabs: boolean;
 	    show_focus_button: boolean;
 	    check_library_on_launch: boolean;
@@ -293,6 +297,10 @@ export namespace config {
 	        this.layout_swap_button_pos = this.convertValues(source["layout_swap_button_pos"], ScreenPos);
 	        this.bible_select_button = source["bible_select_button"];
 	        this.bible_select_button_pos = this.convertValues(source["bible_select_button_pos"], ScreenPos);
+	        this.word_lookup_button = source["word_lookup_button"];
+	        this.word_lookup_button_pos = this.convertValues(source["word_lookup_button_pos"], ScreenPos);
+	        this.english_accent = source["english_accent"];
+	        this.chinese_accent = source["chinese_accent"];
 	        this.show_tabs = source["show_tabs"];
 	        this.show_focus_button = source["show_focus_button"];
 	        this.check_library_on_launch = source["check_library_on_launch"];
@@ -449,6 +457,122 @@ export namespace db {
 	        this.snippet = source["snippet"];
 	    }
 	}
+	export class ChineseCedictEntry {
+	    trad: string;
+	    simp: string;
+	    pinyin?: string;
+	    defs: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ChineseCedictEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.trad = source["trad"];
+	        this.simp = source["simp"];
+	        this.pinyin = source["pinyin"];
+	        this.defs = source["defs"];
+	    }
+	}
+	export class ChineseMoedictDef {
+	    pos?: string;
+	    def: string;
+	    examples?: string[];
+	    synonyms?: string[];
+	    antonyms?: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ChineseMoedictDef(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pos = source["pos"];
+	        this.def = source["def"];
+	        this.examples = source["examples"];
+	        this.synonyms = source["synonyms"];
+	        this.antonyms = source["antonyms"];
+	    }
+	}
+	export class ChineseMoedictEntry {
+	    trad: string;
+	    simp: string;
+	    pinyin?: string;
+	    bopomofo?: string;
+	    defs: ChineseMoedictDef[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ChineseMoedictEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.trad = source["trad"];
+	        this.simp = source["simp"];
+	        this.pinyin = source["pinyin"];
+	        this.bopomofo = source["bopomofo"];
+	        this.defs = this.convertValues(source["defs"], ChineseMoedictDef);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ChineseLookupResult {
+	    query: string;
+	    cleaned: string;
+	    moedict: ChineseMoedictEntry[];
+	    cedict: ChineseCedictEntry[];
+	    missing?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ChineseLookupResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.query = source["query"];
+	        this.cleaned = source["cleaned"];
+	        this.moedict = this.convertValues(source["moedict"], ChineseMoedictEntry);
+	        this.cedict = this.convertValues(source["cedict"], ChineseCedictEntry);
+	        this.missing = source["missing"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
 	export class CollectionEntry {
 	    tool: number;
 	    number: number;
@@ -938,6 +1062,95 @@ export namespace db {
 	        this.v = source["v"];
 	        this.text = source["text"];
 	    }
+	}
+	
+	export class WordNetSense {
+	    definition: string;
+	    examples?: string[];
+	    synonyms?: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new WordNetSense(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.definition = source["definition"];
+	        this.examples = source["examples"];
+	        this.synonyms = source["synonyms"];
+	    }
+	}
+	export class WordNetEntry {
+	    lemma: string;
+	    pos: string;
+	    pron?: string;
+	    senses: WordNetSense[];
+	
+	    static createFrom(source: any = {}) {
+	        return new WordNetEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.lemma = source["lemma"];
+	        this.pos = source["pos"];
+	        this.pron = source["pron"];
+	        this.senses = this.convertValues(source["senses"], WordNetSense);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class WordNetLookupResult {
+	    query: string;
+	    cleaned: string;
+	    entries: WordNetEntry[];
+	    missing?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new WordNetLookupResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.query = source["query"];
+	        this.cleaned = source["cleaned"];
+	        this.entries = this.convertValues(source["entries"], WordNetEntry);
+	        this.missing = source["missing"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
@@ -1568,6 +1781,33 @@ export namespace staticdata {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
 	        this.meaning = source["meaning"];
+	    }
+	}
+
+}
+
+export namespace tts {
+	
+	export class SpeakResult {
+	    mode: string;
+	    audioBase64?: string;
+	    lang?: string;
+	    engine?: string;
+	    voice?: string;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SpeakResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.audioBase64 = source["audioBase64"];
+	        this.lang = source["lang"];
+	        this.engine = source["engine"];
+	        this.voice = source["voice"];
+	        this.error = source["error"];
 	    }
 	}
 

@@ -458,6 +458,14 @@ export function ListWorkspaceFiles() {
   return window['go']['main']['App']['ListWorkspaceFiles']();
 }
 
+export function LookupChineseWord(arg1) {
+  return window['go']['main']['App']['LookupChineseWord'](arg1);
+}
+
+export function LookupEnglishWord(arg1) {
+  return window['go']['main']['App']['LookupEnglishWord'](arg1);
+}
+
 export function NotesSyncStatus() {
   return window['go']['main']['App']['NotesSyncStatus']();
 }
@@ -596,6 +604,14 @@ export function SearchNotes(arg1) {
 
 export function SetFullscreen(arg1) {
   return window['go']['main']['App']['SetFullscreen'](arg1);
+}
+
+export function SpeakChinese(arg1, arg2) {
+  return window['go']['main']['App']['SpeakChinese'](arg1, arg2);
+}
+
+export function SpeakEnglish(arg1, arg2) {
+  return window['go']['main']['App']['SpeakEnglish'](arg1, arg2);
 }
 
 export function StreamAIChat(arg1, arg2) {

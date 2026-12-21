@@ -1,0 +1,332 @@
+<template>
+  <div
+    v-if="englishLookupState.visible"
+    class="tooltip-content bm-english-lookup"
+    :style="{ top: englishLookupState.top + 'px', left: englishLookupState.left + 'px', visibility: englishLookupState.placed ? 'visible' : 'hidden' }"
+    @pointerdown.stop
+    @click.stop
+  >
+    <div class="bm-el-head row items-center no-wrap q-gutter-xs">
+      <q-btn
+        v-if="englishLookupState.history.length > 0"
+        flat
+        dense
+        round
+        size="xs"
+        icon="arrow_back"
+        @click="lookupEnglishBack"
+      >
+        <q-tooltip>{{ store.t('Back') }}</q-tooltip>
+      </q-btn>
+      <input
+        ref="inputEl"
+        v-model="draft"
+        type="text"
+        class="bm-el-input col"
+        :placeholder="store.t('Enter English or Chinese word...')"
+        @keydown.enter.prevent="submit"
+        @keydown.escape.prevent="hideEnglishLookup"
+      />
+      <q-btn flat dense round size="xs" icon="search" @click="submit">
+        <q-tooltip>{{ store.t('Search') }}</q-tooltip>
+      </q-btn>
+      <q-btn v-if="draft.trim()" flat dense round size="xs" icon="volume_up" @click="speak(draft)">
+        <q-tooltip>{{ store.t('Pronounce') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round size="xs" icon="close" @click="hideEnglishLookup">
+        <q-tooltip>{{ store.t('Close') }}</q-tooltip>
+      </q-btn>
+    </div>
+
+    <div class="bm-el-body">
+      <div v-if="englishLookupState.loading" class="text-caption text-grey q-py-xs">
+        {{ store.t('Loading...') }}
+      </div>
+      <div v-else-if="!englishLookupState.query" class="text-caption text-grey q-py-xs">
+        {{ store.t('Highlight a word or type one above.') }}
+      </div>
+      <template v-else-if="englishLookupState.mode === 'zh'">
+        <div v-if="englishLookupState.zhResult?.missing" class="text-caption text-warning q-py-xs">
+          {{ store.t('Chinese dictionary database (lookup/chinese.sqlite) is not installed.') }}
+        </div>
+        <div
+          v-else-if="!englishLookupState.zhResult?.moedict?.length && !englishLookupState.zhResult?.cedict?.length"
+          class="text-caption text-grey q-py-xs"
+        >
+          {{ store.t('No definition found for') }} “{{ englishLookupState.zhResult?.cleaned || englishLookupState.query }}”.
+        </div>
+        <template v-else>
+          <div
+            v-for="(entry, ei) in (englishLookupState.zhResult?.moedict || [])"
+            :key="'moe:' + entry.trad + ':' + ei"
+            class="bm-el-entry"
+          >
+            <div class="bm-el-entry-head row items-baseline q-gutter-xs">
+              <span class="bm-el-lemma">{{ entry.trad }}</span>
+              <span v-if="entry.simp && entry.simp !== entry.trad" class="bm-el-pron">({{ entry.simp }})</span>
+              <q-btn flat dense round size="xs" icon="volume_up" class="bm-el-speak" @click="speak(entry.trad)">
+                <q-tooltip>{{ store.t('Pronounce') }}</q-tooltip>
+              </q-btn>
+              <span v-if="entry.pinyin" class="bm-el-pron">{{ entry.pinyin }}</span>
+              <span v-if="entry.bopomofo" class="bm-el-pron">{{ entry.bopomofo }}</span>
+            </div>
+            <ol class="bm-el-senses">
+              <li v-for="(d, di) in entry.defs" :key="di" class="bm-el-sense">
+                <div class="bm-el-def">
+                  <span v-if="d.pos" class="bm-el-pos q-mr-xs">{{ d.pos }}</span>{{ d.def }}
+                </div>
+                <div v-for="(ex, xi) in (d.examples || [])" :key="xi" class="bm-el-ex">{{ ex }}</div>
+                <div v-if="d.synonyms?.length" class="bm-el-syns">
+                  <button
+                    v-for="syn in d.synonyms"
+                    :key="syn"
+                    type="button"
+                    class="bm-el-syn"
+                    @click="pickSynonym(syn)"
+                  >
+                    {{ syn }}
+                  </button>
+                </div>
+              </li>
+            </ol>
+          </div>
+          <div
+            v-for="(entry, ci) in (englishLookupState.zhResult?.cedict || [])"
+            :key="'ce:' + entry.trad + ':' + ci"
+            class="bm-el-entry"
+          >
+            <div class="bm-el-entry-head row items-baseline q-gutter-xs">
+              <span class="bm-el-lemma">{{ entry.trad }}</span>
+              <span v-if="entry.simp && entry.simp !== entry.trad" class="bm-el-pron">({{ entry.simp }})</span>
+              <q-btn flat dense round size="xs" icon="volume_up" class="bm-el-speak" @click="speak(entry.trad)">
+                <q-tooltip>{{ store.t('Pronounce') }}</q-tooltip>
+              </q-btn>
+              <span v-if="entry.pinyin" class="bm-el-pron">{{ entry.pinyin }}</span>
+              <span class="bm-el-pos">EN</span>
+            </div>
+            <ol class="bm-el-senses">
+              <li v-for="(gloss, gi) in entry.defs" :key="gi" class="bm-el-sense">
+                <div class="bm-el-def">{{ gloss }}</div>
+              </li>
+            </ol>
+          </div>
+        </template>
+      </template>
+      <div v-else-if="englishLookupState.result?.missing" class="text-caption text-warning q-py-xs">
+        {{ store.t('English dictionary database (lookup/wordnet.sqlite) is not installed.') }}
+      </div>
+      <div v-else-if="!englishLookupState.result?.entries?.length" class="text-caption text-grey q-py-xs">
+        {{ store.t('No definition found for') }} “{{ englishLookupState.result?.cleaned || englishLookupState.query }}”.
+      </div>
+      <template v-else>
+        <div
+          v-for="(entry, ei) in englishLookupState.result.entries"
+          :key="entry.lemma + ':' + entry.pos + ':' + ei"
+          class="bm-el-entry"
+        >
+          <div class="bm-el-entry-head row items-baseline q-gutter-xs">
+            <span class="bm-el-lemma">{{ entry.lemma }}</span>
+            <q-btn flat dense round size="xs" icon="volume_up" class="bm-el-speak" @click="speak(entry.lemma)">
+              <q-tooltip>{{ store.t('Pronounce') }}</q-tooltip>
+            </q-btn>
+            <span v-if="entry.pron" class="bm-el-pron">/{{ entry.pron }}/</span>
+            <span class="bm-el-pos">{{ posLabel(entry.pos) }}</span>
+            <span
+              v-if="englishLookupState.result.cleaned && entry.lemma.toLowerCase() !== englishLookupState.result.cleaned.toLowerCase()"
+              class="bm-el-from"
+            >
+              ← {{ englishLookupState.result.cleaned }}
+            </span>
+          </div>
+          <ol class="bm-el-senses">
+            <li v-for="(sense, si) in entry.senses" :key="si" class="bm-el-sense">
+              <div class="bm-el-def">{{ sense.definition }}</div>
+              <div v-for="(ex, xi) in (sense.examples || [])" :key="xi" class="bm-el-ex">“{{ ex }}”</div>
+              <div v-if="sense.synonyms?.length" class="bm-el-syns">
+                <button
+                  v-for="syn in sense.synonyms"
+                  :key="syn"
+                  type="button"
+                  class="bm-el-syn"
+                  @click="pickSynonym(syn)"
+                >
+                  {{ syn }}
+                </button>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import {
+  englishLookupState,
+  hideEnglishLookup,
+  lookupEnglishBack,
+  lookupEnglishWord,
+} from '../../composables/useEnglishLookup'
+import { useAppStore } from '../../stores/appStore'
+import { speakText } from '../../utils/tts'
+
+const store = useAppStore()
+const draft = ref('')
+const inputEl = ref<HTMLInputElement | null>(null)
+
+function speak(word: string) {
+  void speakText(word, store.settings.english_accent, store.settings.chinese_accent)
+}
+
+function posLabel(pos: string) {
+  switch (pos) {
+    case 'n': return 'noun'
+    case 'v': return 'verb'
+    case 'a': return 'adj'
+    case 'r': return 'adv'
+    default: return pos
+  }
+}
+
+function submit() {
+  const q = draft.value.trim()
+  if (!q) return
+  void lookupEnglishWord(q, { pushHistory: true })
+}
+
+function pickSynonym(word: string) {
+  void lookupEnglishWord(word, { pushHistory: true })
+}
+
+watch(
+  () => [englishLookupState.value.visible, englishLookupState.value.query] as const,
+  async ([visible, query]) => {
+    draft.value = query
+    if (visible && !query) {
+      await nextTick()
+      inputEl.value?.focus()
+    }
+  },
+)
+
+function onOutsidePointerDown(ev: PointerEvent) {
+  if (!englishLookupState.value.visible) return
+  const target = ev.target as Element | null
+  if (target?.closest('.bm-english-lookup, .bm-lookup-fab')) return
+  hideEnglishLookup()
+}
+
+function onEscape(ev: KeyboardEvent) {
+  if (ev.key === 'Escape' && englishLookupState.value.visible) {
+    hideEnglishLookup()
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onOutsidePointerDown, true)
+  window.addEventListener('keydown', onEscape, true)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', onOutsidePointerDown, true)
+  window.removeEventListener('keydown', onEscape, true)
+})
+</script>
+
+<style scoped>
+.bm-english-lookup {
+  position: fixed;
+  z-index: 9500;
+  width: min(92vw, 420px);
+  max-height: min(62vh, 460px);
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  font-size: calc(var(--bm-font-size, 1rem) * 0.88);
+  line-height: 1.45;
+}
+.bm-el-head {
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+  flex-shrink: 0;
+}
+.bm-el-input {
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 0.95em;
+  outline: none;
+  min-width: 0;
+}
+.bm-el-input:focus {
+  border-color: var(--q-primary);
+}
+.bm-el-body {
+  overflow-y: auto;
+  padding-top: 6px;
+  flex: 1 1 auto;
+}
+.bm-el-entry + .bm-el-entry {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(128, 128, 128, 0.18);
+}
+.bm-el-lemma {
+  font-weight: 700;
+  font-size: 1.08em;
+}
+.bm-el-pron {
+  opacity: 0.72;
+  font-size: 0.9em;
+}
+.bm-el-pos {
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(128, 128, 128, 0.2);
+}
+.bm-el-from {
+  font-size: 0.85em;
+  opacity: 0.7;
+  font-style: italic;
+}
+.bm-el-senses {
+  margin: 4px 0 0 0;
+  padding-left: 18px;
+}
+.bm-el-sense + .bm-el-sense {
+  margin-top: 5px;
+}
+.bm-el-ex {
+  font-style: italic;
+  opacity: 0.78;
+  font-size: 0.92em;
+  margin-top: 2px;
+}
+.bm-el-syns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.bm-el-syn {
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: transparent;
+  color: inherit;
+  border-radius: 10px;
+  padding: 0 7px;
+  font-size: 0.84em;
+  cursor: pointer;
+  line-height: 1.5;
+}
+.bm-el-syn:hover {
+  border-color: var(--q-primary);
+  color: var(--q-primary);
+}
+</style>

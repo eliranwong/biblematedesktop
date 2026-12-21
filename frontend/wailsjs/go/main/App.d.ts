@@ -11,6 +11,7 @@ import {parser} from '../models';
 import {staticdata} from '../models';
 import {mcp_tools} from '../models';
 import {i18n} from '../models';
+import {tts} from '../models';
 import {deeplink} from '../models';
 
 export function AcceptDeepLink(arg1:string):Promise<void>;
@@ -241,6 +242,10 @@ export function ListTopicNotes():Promise<Array<notes.TopicNote>>;
 
 export function ListWorkspaceFiles():Promise<Array<main.WorkspaceNode>>;
 
+export function LookupChineseWord(arg1:string):Promise<db.ChineseLookupResult>;
+
+export function LookupEnglishWord(arg1:string):Promise<db.WordNetLookupResult>;
+
 export function NotesSyncStatus():Promise<notes.SyncStatus>;
 
 export function OpenExternalURL(arg1:string):Promise<void>;
@@ -310,6 +315,10 @@ export function SearchMapLocations(arg1:string):Promise<Array<main.MapPlace>>;
 export function SearchNotes(arg1:string):Promise<Array<notes.NoteHit>>;
 
 export function SetFullscreen(arg1:boolean):Promise<void>;
+
+export function SpeakChinese(arg1:string,arg2:string):Promise<tts.SpeakResult>;
+
+export function SpeakEnglish(arg1:string,arg2:string):Promise<tts.SpeakResult>;
 
 export function StreamAIChat(arg1:string,arg2:Array<ai.Message>):Promise<string>;
 

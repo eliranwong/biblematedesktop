@@ -6,6 +6,7 @@ export type ShortcutAction =
   | 'fullscreen'
   | 'drawer'
   | 'bibleMenu'
+  | 'wordLookup'
   | 'multiTool'
   | 'agents'
   | 'print'
@@ -25,6 +26,7 @@ export const SHORTCUT_ITEMS: ShortcutMeta[] = [
   { action: 'fullscreen', label: 'Fullscreen', defaultKey: 'w' },
   { action: 'drawer', label: 'Left Menu Drawer', defaultKey: 'd' },
   { action: 'bibleMenu', label: 'Bible Menu', defaultKey: 'o' },
+  { action: 'wordLookup', label: 'Word Lookup', defaultKey: 'e' },
   { action: 'multiTool', label: 'Multi-Tool Workspace', defaultKey: 'm' },
   { action: 'agents', label: 'BibleMate Agents', defaultKey: 'g' },
   { action: 'print', label: 'Print', defaultKey: 'p' },

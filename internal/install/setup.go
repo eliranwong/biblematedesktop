@@ -321,13 +321,14 @@ func corePresent(dataDir string) bool {
 }
 
 func ensureFolders(req Request) {
-	for _, name := range []string{"lexicons", "commentaries", "audio", "bibles", "books", "clauses"} {
+	for _, name := range []string{"lexicons", "commentaries", "audio", "bibles", "books", "clauses", "lookup", "tts"} {
 		_ = os.MkdirAll(filepath.Join(req.CustomDir, name), 0o755)
 	}
 	for _, name := range []string{"notes", "images", "export", "bibles"} {
 		_ = os.MkdirAll(filepath.Join(req.UserDir, name), 0o755)
 	}
-	_ = os.MkdirAll(req.DataDir, 0o755)
+	_ = os.MkdirAll(filepath.Join(req.DataDir, "lookup"), 0o755)
+	_ = os.MkdirAll(filepath.Join(req.DataDir, "tts"), 0o755)
 }
 
 func syncData(ctx context.Context, req Request, report *Report, emit func(Progress)) error {

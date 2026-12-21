@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { callGo } from '../bridge/wails'
 import { useAppStore } from '../stores/appStore'
 import { clearTooltipCache, hideTooltip, showAnchoredTooltip, tooltipBibleNow } from './useTooltip'
@@ -136,6 +137,12 @@ function currentPick(): { area: 'bible' | 'tool' | ''; text: string } {
   return { area: areaOf(el), text }
 }
 
+export const hasWordSelection = ref(false)
+
+function updateSelectionFlag() {
+  hasWordSelection.value = !!(usableSearchText(biblePick) || usableSearchText(toolPick))
+}
+
 function rememberSelection() {
   const live = currentPick()
   if (live.text) {
@@ -143,6 +150,7 @@ function rememberSelection() {
     else if (live.area === 'tool') toolPick = live.text
     if (live.area) lastLiveArea = live.area
     lastSelection = live.text
+    updateSelectionFlag()
     return
   }
   // The click that opens a menu collapses the highlight. Keep the text
@@ -150,13 +158,40 @@ function rememberSelection() {
   if (pointerDown) {
     if (downArea === 'bible') biblePick = ''
     else if (downArea === 'tool') toolPick = ''
+    updateSelectionFlag()
     return
   }
-  // Focusing the header search box collapses the highlight. Keep both panes.
-  if (document.activeElement?.closest('.bm-quick-search, .q-header')) return
+  // Focusing the header search box or lookup controls collapses the highlight. Keep both panes.
+  if (document.activeElement?.closest('.bm-quick-search, .q-header, .bm-lookup-fab, .bm-english-lookup')) return
   if (lastLiveArea === 'bible') biblePick = ''
   else if (lastLiveArea === 'tool') toolPick = ''
   lastLiveArea = ''
+  updateSelectionFlag()
+}
+
+function liveSelectionRect(area: 'bible' | 'tool'): DOMRect | null {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || !sel.toString().trim()) return null
+  const node = sel.anchorNode
+  const el = node instanceof Element ? node : node?.parentElement || null
+  if (areaOf(el) !== area) return null
+  const rect = sel.getRangeAt(0).getBoundingClientRect()
+  if (!rect || (rect.width === 0 && rect.height === 0)) return null
+  return rect
+}
+
+// Bible text wins when both panes have a selection.
+export function selectionForLookup(): { text: string; rect: DOMRect | null } {
+  const live = currentPick()
+  const bible = live.area === 'bible' && live.text ? live.text : biblePick
+  const tool = live.area === 'tool' && live.text ? live.text : toolPick
+  if (usableSearchText(bible)) {
+    return { text: bible, rect: liveSelectionRect('bible') }
+  }
+  if (usableSearchText(tool)) {
+    return { text: tool, rect: liveSelectionRect('tool') }
+  }
+  return { text: '', rect: null }
 }
 
 // Bible text wins when both panes have a selection. A single English letter
