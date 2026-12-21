@@ -342,23 +342,19 @@ func SpeakEnglish(text, accent string, ttsDirs []string) SpeakResult {
 		}
 	}
 
-	// 3. Linux offline fallback (`espeak-ng` -> WAV, or `spd-say`)
+	// 3. Linux offline fallback (`espeak-ng` / `espeak` -> WAV, or `spd-say`)
 	if runtime.GOOS == "linux" {
-		if bin, err := exec.LookPath("espeak-ng"); err == nil {
-			v := "en-us"
-			if accent == "british" {
-				v = "en-gb"
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-			defer cancel()
-			if wav, runErr := exec.CommandContext(ctx, bin, "-v", v, "--stdout", text).Output(); runErr == nil && len(wav) > 44 {
-				return SpeakResult{
-					Mode:        "wav",
-					AudioBase64: base64.StdEncoding.EncodeToString(wav),
-					Lang:        lang,
-					Engine:      "espeak-ng",
-					Voice:       v,
-				}
+		voices := []string{"en-us", "en"}
+		if accent == "british" {
+			voices = []string{"en-gb", "en"}
+		}
+		if wav, eng, v := synthEspeak(voices, text); len(wav) > 44 {
+			return SpeakResult{
+				Mode:        "wav",
+				AudioBase64: base64.StdEncoding.EncodeToString(wav),
+				Lang:        lang,
+				Engine:      eng,
+				Voice:       v,
 			}
 		}
 		if bin, err := exec.LookPath("spd-say"); err == nil {
@@ -497,6 +493,131 @@ func pickMacChineseVoice(accent string) string {
 	return ""
 }
 
+func findSherpaBinary(dirs []string) string {
+	names := []string{"sherpa-onnx-offline-tts"}
+	if runtime.GOOS == "windows" {
+		names = []string{"sherpa-onnx-offline-tts.exe", "sherpa-onnx-offline-tts"}
+	}
+	for _, dir := range dirs {
+		if dir == "" {
+			continue
+		}
+		for _, name := range names {
+			for _, sub := range []string{name, filepath.Join("sherpa-onnx", name), filepath.Join("bin", name)} {
+				p := filepath.Join(dir, sub)
+				if info, err := os.Stat(p); err == nil && !info.IsDir() {
+					return p
+				}
+			}
+		}
+	}
+	for _, name := range names {
+		if p, err := exec.LookPath(name); err == nil {
+			return p
+		}
+	}
+	return ""
+}
+
+// FindBestSherpaCantoneseModel finds a sherpa-onnx VITS Cantonese model directory
+// containing a *cantonese*.onnx (or yue*.onnx) file and tokens.txt.
+func FindBestSherpaCantoneseModel(dirs []string) (dirPath, modelFile string) {
+	seen := map[string]bool{}
+	for _, root := range dirs {
+		if root == "" {
+			continue
+		}
+		info, err := os.Stat(root)
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		_ = filepath.WalkDir(root, func(p string, d os.DirEntry, walkErr error) error {
+			if walkErr != nil || dirPath != "" {
+				return nil
+			}
+			if d.IsDir() {
+				rel, _ := filepath.Rel(root, p)
+				if rel != "." && strings.Count(rel, string(filepath.Separator)) >= 2 {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			low := strings.ToLower(d.Name())
+			if !strings.HasSuffix(low, ".onnx") || seen[p] {
+				return nil
+			}
+			seen[p] = true
+			parent := filepath.Dir(p)
+			parentLow := strings.ToLower(filepath.Base(parent))
+			if strings.Contains(low, "cantonese") || strings.Contains(low, "yue") || strings.Contains(parentLow, "cantonese") {
+				if _, err := os.Stat(filepath.Join(parent, "tokens.txt")); err == nil {
+					dirPath = parent
+					modelFile = p
+				}
+			}
+			return nil
+		})
+		if dirPath != "" {
+			return dirPath, modelFile
+		}
+	}
+	return "", ""
+}
+
+func synthSherpaVits(sherpaBin, modelDir, modelFile, text string) ([]byte, error) {
+	tmp, err := os.CreateTemp("", "bm-sherpa-*.wav")
+	if err != nil {
+		return nil, err
+	}
+	outPath := tmp.Name()
+	_ = tmp.Close()
+	defer os.Remove(outPath)
+
+	args := []string{
+		"--vits-model=" + modelFile,
+		"--vits-tokens=" + filepath.Join(modelDir, "tokens.txt"),
+		"--output-filename=" + outPath,
+	}
+	if lex := filepath.Join(modelDir, "lexicon.txt"); fileExists(lex) {
+		args = append(args, "--vits-lexicon="+lex)
+	}
+	if fst := filepath.Join(modelDir, "rule.fst"); fileExists(fst) {
+		args = append(args, "--tts-rule-fsts="+fst)
+	}
+	args = append(args, text)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, sherpaBin, args...)
+	if err := cmd.Run(); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(outPath)
+}
+
+func fileExists(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && !info.IsDir()
+}
+
+func synthEspeak(voices []string, text string) ([]byte, string, string) {
+	for _, binName := range []string{"espeak-ng", "espeak"} {
+		bin, err := exec.LookPath(binName)
+		if err != nil {
+			continue
+		}
+		for _, v := range voices {
+			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+			wav, runErr := exec.CommandContext(ctx, bin, "-v", v, "--stdout", text).Output()
+			cancel()
+			if runErr == nil && len(wav) > 44 {
+				return wav, binName, v
+			}
+		}
+	}
+	return nil, "", ""
+}
+
 // SpeakChinese pronounces a Chinese word/phrase offline in Mandarin (zh-CN) or Cantonese (zh-HK).
 func SpeakChinese(text, accent string, ttsDirs []string) SpeakResult {
 	text = strings.TrimSpace(text)
@@ -510,12 +631,31 @@ func SpeakChinese(text, accent string, ttsDirs []string) SpeakResult {
 		searchDirs = append(searchDirs,
 			filepath.Join(home, ".local", "share", "piper"),
 			filepath.Join(home, ".local", "share", "piper-voices"),
+			filepath.Join(home, ".local", "share", "sherpa-onnx"),
 		)
 	}
 	if runtime.GOOS == "linux" {
-		searchDirs = append(searchDirs, "/usr/share/piper-voices", "/usr/local/share/piper-voices")
+		searchDirs = append(searchDirs, "/usr/share/piper-voices", "/usr/local/share/piper-voices", "/usr/share/sherpa-onnx")
 	}
 
+	// 1. Sherpa-ONNX (primary neural Cantonese engine on Linux/desktop when installed)
+	if accent == "cantonese" {
+		if sherpaBin := findSherpaBinary(searchDirs); sherpaBin != "" {
+			if modelDir, modelFile := FindBestSherpaCantoneseModel(searchDirs); modelDir != "" {
+				if wav, err := synthSherpaVits(sherpaBin, modelDir, modelFile, text); err == nil && len(wav) > 44 {
+					return SpeakResult{
+						Mode:        "wav",
+						AudioBase64: base64.StdEncoding.EncodeToString(wav),
+						Lang:        lang,
+						Engine:      "sherpa-onnx",
+						Voice:       filepath.Base(modelDir),
+					}
+				}
+			}
+		}
+	}
+
+	// 2. Piper (primary neural Mandarin engine, or Cantonese if a community Piper model exists)
 	if piperBin := findPiperBinary(searchDirs); piperBin != "" {
 		if modelPath := FindBestPiperChineseModel(searchDirs, accent); modelPath != "" {
 			if wav, err := synthPiper(piperBin, modelPath, text); err == nil && len(wav) > 44 {
@@ -530,6 +670,7 @@ func SpeakChinese(text, accent string, ttsDirs []string) SpeakResult {
 		}
 	}
 
+	// 3. macOS built-in `say`
 	if runtime.GOOS == "darwin" {
 		voice := pickMacChineseVoice(accent)
 		args := []string{}
@@ -547,31 +688,32 @@ func SpeakChinese(text, accent string, ttsDirs []string) SpeakResult {
 		}
 	}
 
+	// 4. Linux offline fallback (`espeak-ng` / `espeak` with Cantonese yue/zh-yue or Mandarin cmn/zh, then `spd-say`)
 	if runtime.GOOS == "linux" {
-		if bin, err := exec.LookPath("espeak-ng"); err == nil {
-			v := "cmn"
-			if accent == "cantonese" {
-				v = "yue"
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-			defer cancel()
-			if wav, runErr := exec.CommandContext(ctx, bin, "-v", v, "--stdout", text).Output(); runErr == nil && len(wav) > 44 {
-				return SpeakResult{
-					Mode:        "wav",
-					AudioBase64: base64.StdEncoding.EncodeToString(wav),
-					Lang:        lang,
-					Engine:      "espeak-ng",
-					Voice:       v,
-				}
+		voices := []string{"cmn", "zh", "zh-cmn"}
+		if accent == "cantonese" {
+			voices = []string{"yue", "zh-yue"}
+		}
+		if wav, eng, v := synthEspeak(voices, text); len(wav) > 44 {
+			return SpeakResult{
+				Mode:        "wav",
+				AudioBase64: base64.StdEncoding.EncodeToString(wav),
+				Lang:        lang,
+				Engine:      eng,
+				Voice:       v,
 			}
 		}
 		if bin, err := exec.LookPath("spd-say"); err == nil {
-			if err := startNative(exec.Command(bin, "-l", lang, text)); err == nil {
+			spdLang := lang
+			if accent == "cantonese" {
+				spdLang = "yue"
+			}
+			if err := startNative(exec.Command(bin, "-l", spdLang, text)); err == nil {
 				return SpeakResult{
 					Mode:   "native",
 					Lang:   lang,
 					Engine: "spd-say",
-					Voice:  lang,
+					Voice:  spdLang,
 				}
 			}
 		}

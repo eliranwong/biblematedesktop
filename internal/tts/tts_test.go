@@ -32,3 +32,20 @@ func TestFindBestPiperModel(t *testing.T) {
 		t.Fatalf("expected en_GB-cori-high.onnx, got %s", gb)
 	}
 }
+
+func TestFindBestSherpaCantoneseModel(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "vits-cantonese-hf-xiaomaiiwn")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"vits-cantonese-hf-xiaomaiiwn.onnx", "tokens.txt", "lexicon.txt"} {
+		if err := os.WriteFile(filepath.Join(sub, f), []byte("stub"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gotDir, gotModel := FindBestSherpaCantoneseModel([]string{dir})
+	if gotDir != sub || filepath.Base(gotModel) != "vits-cantonese-hf-xiaomaiiwn.onnx" {
+		t.Fatalf("unexpected sherpa model: dir=%q model=%q", gotDir, gotModel)
+	}
+}
