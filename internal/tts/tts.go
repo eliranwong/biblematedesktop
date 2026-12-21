@@ -1,9 +1,9 @@
 package tts
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -66,26 +66,74 @@ func startNative(cmd *exec.Cmd) error {
 	return nil
 }
 
-func findPiperBinary(dirs []string) string {
-	names := []string{"piper"}
-	if runtime.GOOS == "windows" {
-		names = []string{"piper.exe", "piper"}
+func withBinDirEnv(cmd *exec.Cmd, binPath string) {
+	dir := filepath.Dir(binPath)
+	cmd.Dir = dir
+	if runtime.GOOS == "linux" {
+		env := os.Environ()
+		ld := os.Getenv("LD_LIBRARY_PATH")
+		if ld != "" {
+			ld = dir + ":" + ld
+		} else {
+			ld = dir
+		}
+		env = append(env, "LD_LIBRARY_PATH="+ld)
+		cmd.Env = env
 	}
+}
+
+func isPiperTTSBinary(path string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, "--help")
+	withBinDirEnv(cmd, path)
+	out, err := cmd.CombinedOutput()
+	if err != nil && len(out) == 0 {
+		return false
+	}
+	return strings.Contains(string(out), "--model")
+}
+
+func findPiperBinary(dirs []string) string {
+	names := []string{"piper", "piper-tts"}
+	if runtime.GOOS == "windows" {
+		names = []string{"piper.exe", "piper-tts.exe", "piper"}
+	}
+	candidates := []string{}
+	seen := map[string]bool{}
+	add := func(p string) {
+		if p == "" || seen[p] {
+			return
+		}
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			seen[p] = true
+			candidates = append(candidates, p)
+		}
+	}
+
 	for _, dir := range dirs {
 		if dir == "" {
 			continue
 		}
 		for _, name := range names {
-			for _, sub := range []string{name, filepath.Join("piper", name), filepath.Join("bin", name)} {
-				p := filepath.Join(dir, sub)
-				if info, err := os.Stat(p); err == nil && !info.IsDir() {
-					return p
-				}
-			}
+			add(filepath.Join(dir, name))
+			add(filepath.Join(dir, "piper", name))
+			add(filepath.Join(dir, "bin", name))
+		}
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		for _, name := range names {
+			add(filepath.Join(home, ".local", "bin", name))
 		}
 	}
 	for _, name := range names {
 		if p, err := exec.LookPath(name); err == nil {
+			add(p)
+		}
+	}
+
+	for _, p := range candidates {
+		if isPiperTTSBinary(p) {
 			return p
 		}
 	}
@@ -216,18 +264,24 @@ func FindBestPiperModel(dirs []string, accent string) string {
 }
 
 func synthPiper(piperBin, modelPath, text string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, piperBin, "--model", modelPath, "--output_file", "-")
-	cmd.Stdin = strings.NewReader(text + "\n")
-	var out bytes.Buffer
-	var stderr bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	tmp, err := os.CreateTemp("", "bm-piper-*.wav")
+	if err != nil {
 		return nil, err
 	}
-	return out.Bytes(), nil
+	outPath := tmp.Name()
+	_ = tmp.Close()
+	defer os.Remove(outPath)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, piperBin, "--model", modelPath, "--output_file", outPath)
+	withBinDirEnv(cmd, piperBin)
+	cmd.Stdin = strings.NewReader(text + "\n")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "[TTS] piper failed (%s): %v %s\n", piperBin, err, strings.TrimSpace(string(out)))
+		return nil, err
+	}
+	return os.ReadFile(outPath)
 }
 
 func loadMacVoices() map[string]string {
@@ -511,6 +565,14 @@ func findSherpaBinary(dirs []string) string {
 			}
 		}
 	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		for _, name := range names {
+			p := filepath.Join(home, ".local", "bin", name)
+			if info, err := os.Stat(p); err == nil && !info.IsDir() {
+				return p
+			}
+		}
+	}
 	for _, name := range names {
 		if p, err := exec.LookPath(name); err == nil {
 			return p
@@ -589,7 +651,9 @@ func synthSherpaVits(sherpaBin, modelDir, modelFile, text string) ([]byte, error
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, sherpaBin, args...)
-	if err := cmd.Run(); err != nil {
+	withBinDirEnv(cmd, sherpaBin)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "[TTS] sherpa-onnx failed (%s): %v %s\n", sherpaBin, err, strings.TrimSpace(string(out)))
 		return nil, err
 	}
 	return os.ReadFile(outPath)
