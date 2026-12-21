@@ -39,7 +39,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { callGo } from '../../bridge/wails'
-import { selectionForSearch } from '../../composables/useBibleEvents'
+import { selectionForSearchWithArea } from '../../composables/useBibleEvents'
 import { useAppStore } from '../../stores/appStore'
 import { verseComparisonBibles } from '../../utils/bibleOptions'
 import { printActiveArea } from '../../utils/print'
@@ -300,7 +300,12 @@ function canonicalBible(token: string) {
 
 async function run() {
   let raw = text.value.trim().replace(/\uFF1A/g, ':')
-  if (!raw) raw = selectionForSearch()
+  let fromArea: 'bible' | 'tool' | '' = ''
+  if (!raw) {
+    const picked = selectionForSearchWithArea()
+    raw = picked.text
+    fromArea = picked.area
+  }
   if (!raw) return
   suppressMenu = true
   menu.value = false
@@ -375,7 +380,13 @@ async function run() {
     if (refs.length === 1) {
       store.openInArea1(store.bibleForPassage(store.currentBible, refs[0].b), refs[0].b, refs[0].c, refs[0].v)
     } else {
-      store.openInArea2('Verses', { query: raw, label: `${store.t('Search')}: ${raw.slice(0, 32)}` }, true)
+      const toolTab = fromArea === 'tool' ? store.activeTab2 : undefined
+      const isToolBible = !!(toolTab?.bible && ['Bible', 'AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin'].includes(toolTab.title))
+      store.openInArea2('Verses', {
+        query: raw,
+        label: `${store.t('Search')}: ${raw.slice(0, 32)}`,
+        ...(isToolBible ? { bible: toolTab!.bible } : {}),
+      }, true)
     }
     text.value = ''
   } finally {

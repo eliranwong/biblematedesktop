@@ -196,13 +196,17 @@ export function selectionForLookup(): { text: string; rect: DOMRect | null } {
 
 // Bible text wins when both panes have a selection. A single English letter
 // is ignored, so a stray verse number does not become the search.
-export function selectionForSearch() {
+export function selectionForSearchWithArea(): { text: string; area: 'bible' | 'tool' | '' } {
   const live = currentPick()
   const bible = live.area === 'bible' && live.text ? live.text : biblePick
   const tool = live.area === 'tool' && live.text ? live.text : toolPick
-  if (usableSearchText(bible)) return bible
-  if (usableSearchText(tool)) return tool
-  return ''
+  if (usableSearchText(bible)) return { text: bible, area: 'bible' }
+  if (usableSearchText(tool)) return { text: tool, area: 'tool' }
+  return { text: '', area: '' }
+}
+
+export function selectionForSearch() {
+  return selectionForSearchWithArea().text
 }
 
 export function selectedText() {
