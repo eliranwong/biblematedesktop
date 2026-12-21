@@ -507,16 +507,21 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 	return content
 }
 
-// LookupEnglishWord resolves an English word or short phrase (including inflected and archaic forms)
-// against ~/biblemate/data/lookup/wordnet.sqlite.
-func (a *App) LookupEnglishWord(word string) db.WordNetLookupResult {
-	dbPath := filepath.Join(a.cfg.DataDir, "lookup", "wordnet.sqlite")
+func (a *App) lookupDBPath(filename string) string {
+	dbPath := filepath.Join(a.cfg.DataDir, "lookup", filename)
 	if a.cfg.IsCustomAuthorized() {
-		customPath := filepath.Join(a.cfg.CustomDir, "lookup", "wordnet.sqlite")
+		customPath := filepath.Join(a.cfg.CustomDir, "lookup", filename)
 		if _, err := os.Stat(customPath); err == nil {
 			dbPath = customPath
 		}
 	}
+	return dbPath
+}
+
+// LookupEnglishWord resolves an English word, biblical name, or short phrase
+// against ~/biblemate/data/lookup/english.sqlite.
+func (a *App) LookupEnglishWord(word string) db.WordNetLookupResult {
+	dbPath := a.lookupDBPath("english.sqlite")
 	res, err := db.LookupEnglishWord(dbPath, word)
 	if err != nil {
 		return db.WordNetLookupResult{Query: strings.TrimSpace(word), Entries: []db.WordNetEntry{}}
@@ -552,18 +557,18 @@ func (a *App) SpeakEnglish(text, accent string) tts.SpeakResult {
 }
 
 // LookupChineseWord resolves a Traditional or Simplified Chinese word/character
-// against ~/biblemate/data/lookup/chinese.sqlite (MOEDict + CC-CEDICT).
+// against ~/biblemate/data/lookup/chinese.sqlite (MOEDict + CC-CEDICT) and
+// biblical names in ~/biblemate/data/lookup/english.sqlite.
 func (a *App) LookupChineseWord(word string) db.ChineseLookupResult {
-	dbPath := filepath.Join(a.cfg.DataDir, "lookup", "chinese.sqlite")
-	if a.cfg.IsCustomAuthorized() {
-		customPath := filepath.Join(a.cfg.CustomDir, "lookup", "chinese.sqlite")
-		if _, err := os.Stat(customPath); err == nil {
-			dbPath = customPath
-		}
-	}
+	dbPath := a.lookupDBPath("chinese.sqlite")
 	res, err := db.LookupChineseWord(dbPath, word)
 	if err != nil {
-		return db.ChineseLookupResult{Query: strings.TrimSpace(word), Moedict: []db.ChineseMoedictEntry{}, Cedict: []db.ChineseCedictEntry{}}
+		res = db.ChineseLookupResult{Query: strings.TrimSpace(word), Moedict: []db.ChineseMoedictEntry{}, Cedict: []db.ChineseCedictEntry{}}
+	}
+	enPath := a.lookupDBPath("english.sqlite")
+	if names := db.LookupBibleNamesByChinese(enPath, word); len(names) > 0 {
+		res.BibleNames = names
+		res.Missing = false
 	}
 	return res
 }

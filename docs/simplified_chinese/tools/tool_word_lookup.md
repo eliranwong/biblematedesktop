@@ -8,7 +8,7 @@ BibleMate 内置完全离线的**英文与中文词汇查询**弹窗，并集成
 
 | 语言 | 词典数据来源 | 数据库文件 | 功能特色 |
 |---|---|---|---|
-| **英文** | Open English WordNet (OEWN) Plus | `~/biblemate/data/lookup/wordnet.sqlite` | 按词性分类释义、例句、可点击跳转同义词、词形还原（如 `took`／`taken` → `take`），并包含专有名词 |
+| **英文与圣经专名** | Open English WordNet (OEWN) Plus ＋ 圣经人名地名 | `~/biblemate/data/lookup/english.sqlite` | WordNet 释义、例句、同义词、词形还原（`took`／`taken` → `take`），**并集成 3,079 条圣经专名**（英文、繁体／简体中文、希伯来文／希腊文原词、音译、词源含义、出现次数、可点击首次出现经文、词典／人物／地点链接与别名参照） |
 | **中文** | 萌典（MOEDict）＋ CC-CEDICT | `~/biblemate/data/lookup/chinese.sqlite` | 支持简体与繁体中文、汉语拼音与注音读音、释义、例句及相关词汇跳转 |
 
 > [!TIP]
@@ -86,15 +86,28 @@ Linux 版本支持高质量离线神经网络语音：**Piper**（美式英文�
 
 *(您也可手动放入 `~/biblemate/data/tts/`、`~/.local/share/piper`、`~/.local/share/piper-voices`、`~/.local/share/sherpa-onnx` 或 `/usr/share/piper-voices`。)*
 
-#### 2. 安装 `piper` 可执行文件（英文与普通话）
+#### 2. 安装 `piper`（英文与普通话）
 
 > [!WARNING]
 > 请**不要**在 Ubuntu／Debian 执行 `sudo apt install piper`——该软件包是 `libratbag` 游戏鼠标配置工具（`/usr/bin/piper`），并非 Piper TTS！
 
-请从 [rhasspy/piper](https://github.com/rhasspy/piper/releases) 下载预编译的 Linux 可执行文件（或通过 `pip install piper-tts` 安装），并将 `piper` 放置或软链接至以下任一路径：
-- `~/.local/bin/piper`
-- `~/biblemate/data/tts/piper/piper`（请将同目录的 `.so` 动态库与 `espeak-ng-data/` 一并保留）
-- 系统 `PATH` 中的任意目录
+**方式 A — 预编译 Linux 可执行文件（推荐，无需 Python）：**
+```bash
+mkdir -p ~/biblemate/data/tts ~/.local/bin
+# x86_64（Intel/AMD）；若为 ARM64 请改用 piper_linux_aarch64.tar.gz
+curl -L https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz \
+  | tar -xz -C ~/biblemate/data/tts/
+ln -sf ~/biblemate/data/tts/piper/piper ~/.local/bin/piper
+```
+*（请保留 `~/biblemate/data/tts/piper/` 内的 `.so` 动态库与 `espeak-ng-data/` 文件夹。）*
+
+**方式 B — 使用 Python `pip`：**
+```bash
+pip install --user piper-tts
+# 若安装在虚拟环境内，建议软链接至 ~/.local/bin 以便桌面图标启动时也能找到：
+# pip install piper-tts
+# mkdir -p ~/.local/bin && ln -sf "$(which piper)" ~/.local/bin/piper
+```
 
 验证是否为正确的 Piper TTS 可执行文件：
 ```bash
@@ -104,18 +117,24 @@ piper --help
 
 #### 3. 安装 `sherpa-onnx-offline-tts`（粤语）
 
-请从 [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases) 下载 Linux 预编译版本（或执行 `pip install sherpa-onnx-bin`），确保 **`sherpa-onnx-offline-tts`** 位于以下任一位置：
-- `~/.local/bin/sherpa-onnx-offline-tts`
-- `~/biblemate/data/tts/sherpa-onnx/sherpa-onnx-offline-tts`
-- `~/biblemate/data/tts/bin/sherpa-onnx-offline-tts`
-- 系统 `PATH` 中的任意目录
+**方式 A — 使用 Python `pip`（最简便）：**
+```bash
+pip install --user sherpa-onnx sherpa-onnx-bin
+```
+若安装在 Python 虚拟环境内（例如 `~/ai`），请将 `sherpa-onnx-offline-tts` 软链接至 `~/.local/bin/`，确保从桌面菜单启动 BibleMate 时也能找到：
+```bash
+pip install sherpa-onnx sherpa-onnx-bin
+mkdir -p ~/.local/bin
+ln -sf "$(which sherpa-onnx-offline-tts)" ~/.local/bin/sherpa-onnx-offline-tts
+```
 
-> [!NOTE]
-> 若 `sherpa-onnx-offline-tts` 安装在 Python 虚拟环境中（例如 `/home/you/ai/bin/sherpa-onnx-offline-tts`），从桌面图标启动 BibleMate 时可能未加载 `~/.bashrc` 的 `PATH`。建议软链接至 `~/.local/bin/`：
-> ```bash
-> mkdir -p ~/.local/bin
-> ln -sf /path/to/sherpa-onnx-offline-tts ~/.local/bin/sherpa-onnx-offline-tts
-> ```
+**方式 B — 预编译 Linux 可执行文件：**
+从 [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases) 下载最新 Linux 压缩包，解压至（例如）`~/biblemate/data/tts/sherpa-onnx/`，并将 `bin/sherpa-onnx-offline-tts` 软链接至 `~/.local/bin/sherpa-onnx-offline-tts`。
+
+验证是否已安装：
+```bash
+which sherpa-onnx-offline-tts
+```
 
 #### 4. 轻量备用引擎（`espeak-ng`）
 
@@ -188,7 +207,7 @@ sherpa-onnx-offline-tts \
 
 ### 2. 查询提示找不到词汇或没有结果
 
-- 确认 `~/biblemate/data/lookup/` 中存在 `wordnet.sqlite` 与 `chinese.sqlite`。
+- 确认 `~/biblemate/data/lookup/` 中存在 `english.sqlite` 与 `chinese.sqlite`。
 - 打开**设置 → 检查数据库更新**下载数据库，或手动放入后点击**重新扫描数据**。
 
 ### 3. macOS／Windows／手机口音不符或无声音

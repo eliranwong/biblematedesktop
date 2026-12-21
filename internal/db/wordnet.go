@@ -1,11 +1,44 @@
 package db
 
 import (
+	"database/sql"
 	"encoding/json"
 	"os"
 	"strings"
 	"unicode"
 )
+
+type BibleNameAlias struct {
+	NameEN string `json:"nameEn"`
+	NameTC string `json:"nameTc,omitempty"`
+	NameSC string `json:"nameSc,omitempty"`
+	Note   string `json:"note,omitempty"`
+}
+
+type BibleNameEntry struct {
+	LexicalEntry    string           `json:"lexicalEntry,omitempty"`
+	Testament       string           `json:"testament"`
+	Lexeme          string           `json:"lexeme"`
+	Script          string           `json:"script,omitempty"`
+	Transliteration string           `json:"transliteration,omitempty"`
+	NameEN          string           `json:"nameEn"`
+	NameTC          string           `json:"nameTc,omitempty"`
+	NameSC          string           `json:"nameSc,omitempty"`
+	Category        string           `json:"category,omitempty"`
+	MeaningEN       string           `json:"meaningEn,omitempty"`
+	MeaningTC       string           `json:"meaningTc,omitempty"`
+	MeaningSC       string           `json:"meaningSc,omitempty"`
+	Confidence      string           `json:"confidence,omitempty"`
+	FirstBookNo     int              `json:"firstBookNo,omitempty"`
+	FirstBook       string           `json:"firstBook,omitempty"`
+	FirstChapter    int              `json:"firstChapter,omitempty"`
+	FirstVerse      int              `json:"firstVerse,omitempty"`
+	FirstReference  string           `json:"firstReference,omitempty"`
+	OccCount        int              `json:"occCount,omitempty"`
+	ExlbpIDs        []string         `json:"exlbpIds,omitempty"`
+	ExlblIDs        []string         `json:"exlblIds,omitempty"`
+	Aliases         []BibleNameAlias `json:"aliases,omitempty"`
+}
 
 type WordNetSense struct {
 	Definition string   `json:"definition"`
@@ -21,10 +54,11 @@ type WordNetEntry struct {
 }
 
 type WordNetLookupResult struct {
-	Query   string         `json:"query"`
-	Cleaned string         `json:"cleaned"`
-	Entries []WordNetEntry `json:"entries"`
-	Missing bool           `json:"missing,omitempty"`
+	Query      string           `json:"query"`
+	Cleaned    string           `json:"cleaned"`
+	Entries    []WordNetEntry   `json:"entries"`
+	BibleNames []BibleNameEntry `json:"bibleNames,omitempty"`
+	Missing    bool             `json:"missing,omitempty"`
 }
 
 var archaicEnglishMap = map[string][]string{
@@ -190,8 +224,8 @@ func appendMorphyCandidates(word string, add func(string, string)) {
 	}
 }
 
-// LookupEnglishWord looks up an English word or short phrase in wordnet.sqlite,
-// resolving irregular, regular, possessive, and archaic KJV inflected forms.
+// LookupEnglishWord looks up an English word or short phrase in english.sqlite,
+// resolving biblical names as well as irregular, regular, possessive, and archaic KJV WordNet forms.
 func LookupEnglishWord(dbPath, rawQuery string) (WordNetLookupResult, error) {
 	cleaned := cleanEnglishQuery(rawQuery)
 	res := WordNetLookupResult{
@@ -360,9 +394,10 @@ func LookupEnglishWord(dbPath, rawQuery string) (WordNetLookupResult, error) {
 	}
 
 	fetchEntries(candidates)
+	res.BibleNames = queryBibleNamesByEnglish(conn, cleaned)
 
 	// If a multi-word selection found nothing as a phrase, fall back to the first word.
-	if len(res.Entries) == 0 && strings.Contains(cleaned, " ") {
+	if len(res.Entries) == 0 && len(res.BibleNames) == 0 && strings.Contains(cleaned, " ") {
 		parts := strings.Fields(cleaned)
 		if len(parts) > 0 {
 			first := cleanEnglishQuery(parts[0])
@@ -371,7 +406,8 @@ func LookupEnglishWord(dbPath, rawQuery string) (WordNetLookupResult, error) {
 				seenCand = map[string]bool{}
 				addForTerm(first)
 				fetchEntries(candidates)
-				if len(res.Entries) > 0 {
+				res.BibleNames = queryBibleNamesByEnglish(conn, first)
+				if len(res.Entries) > 0 || len(res.BibleNames) > 0 {
 					res.Cleaned = first
 				}
 			}
@@ -379,4 +415,138 @@ func LookupEnglishWord(dbPath, rawQuery string) (WordNetLookupResult, error) {
 	}
 
 	return res, nil
+}
+
+func splitSemicolonIDs(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	var out []string
+	for _, p := range strings.Split(raw, ";") {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func scanBibleNameRows(conn *sql.DB, rows *sql.Rows) []BibleNameEntry {
+	type item struct {
+		id    int64
+		entry BibleNameEntry
+	}
+	var items []item
+	for rows.Next() {
+		var id int64
+		var e BibleNameEntry
+		var bpRaw, blRaw string
+		if rows.Scan(
+			&id, &e.LexicalEntry, &e.Testament, &e.Lexeme, &e.Script, &e.Transliteration,
+			&e.NameEN, &e.NameTC, &e.NameSC, &e.Category,
+			&e.MeaningEN, &e.MeaningTC, &e.MeaningSC, &e.Confidence,
+			&e.FirstBookNo, &e.FirstBook, &e.FirstChapter, &e.FirstVerse, &e.FirstReference,
+			&e.OccCount, &bpRaw, &blRaw,
+		) == nil {
+			e.ExlbpIDs = splitSemicolonIDs(bpRaw)
+			e.ExlblIDs = splitSemicolonIDs(blRaw)
+			items = append(items, item{id: id, entry: e})
+		}
+	}
+	rows.Close()
+
+	if len(items) == 0 {
+		return nil
+	}
+
+	out := make([]BibleNameEntry, 0, len(items))
+	for _, it := range items {
+		aRows, err := conn.Query(`
+			SELECT b.abt_en, b.abt_tc, b.abt_sc, a1.note
+			FROM bible_name_aliases a1
+			JOIN bible_name_aliases a2 ON a2.alias_group = a1.alias_group AND a2.name_id != a1.name_id
+			JOIN bible_names b ON b.id = a2.name_id
+			WHERE a1.name_id = ?
+			ORDER BY b.occ_count DESC, b.id ASC
+		`, it.id)
+		if err == nil {
+			seen := map[string]bool{}
+			for aRows.Next() {
+				var al BibleNameAlias
+				if aRows.Scan(&al.NameEN, &al.NameTC, &al.NameSC, &al.Note) == nil {
+					k := strings.ToLower(al.NameEN) + "|" + al.NameTC
+					if !seen[k] {
+						seen[k] = true
+						it.entry.Aliases = append(it.entry.Aliases, al)
+					}
+				}
+			}
+			aRows.Close()
+		}
+		out = append(out, it.entry)
+	}
+	return out
+}
+
+const bibleNameSelectCols = `
+	SELECT id, lexical_entry, testament, lexeme, script, transliteration,
+	       abt_en, abt_tc, abt_sc, category,
+	       meaning_en, meaning_tc, meaning_sc, confidence,
+	       first_book_no, first_book, first_chapter, first_verse, first_reference,
+	       occ_count, exlbp_ids, exlbl_ids
+	FROM bible_names
+`
+
+func queryBibleNamesByEnglish(conn *sql.DB, cleaned string) []BibleNameEntry {
+	low := strings.ToLower(strings.TrimSpace(cleaned))
+	if low == "" {
+		return nil
+	}
+	terms := []string{low}
+	if strings.HasSuffix(low, "'s") && len(low) > 2 {
+		terms = append(terms, strings.TrimSuffix(low, "'s"))
+	} else if strings.HasSuffix(low, "s'") && len(low) > 2 {
+		terms = append(terms, strings.TrimSuffix(low, "'"))
+	}
+	for _, t := range terms {
+		rows, err := conn.Query(
+			bibleNameSelectCols+`WHERE abt_en_lower = ? OR lexeme = ? ORDER BY occ_count DESC, id ASC LIMIT 6`,
+			t, cleaned,
+		)
+		if err != nil {
+			return nil
+		}
+		if res := scanBibleNameRows(conn, rows); len(res) > 0 {
+			return res
+		}
+	}
+	return nil
+}
+
+// LookupBibleNamesByChinese queries the bible_names table inside english.sqlite
+// matching either Traditional Chinese (abt_tc) or Simplified Chinese (abt_sc).
+func LookupBibleNamesByChinese(englishDBPath, rawQuery string) []BibleNameEntry {
+	if englishDBPath == "" {
+		return nil
+	}
+	if _, err := os.Stat(englishDBPath); err != nil {
+		return nil
+	}
+	cleaned := cleanChineseQuery(rawQuery)
+	if cleaned == "" {
+		return nil
+	}
+	conn, err := OpenReadOnly(englishDBPath)
+	if err != nil {
+		return nil
+	}
+	rows, qErr := conn.Query(
+		bibleNameSelectCols+`WHERE abt_tc = ? OR abt_sc = ? ORDER BY occ_count DESC, id ASC LIMIT 6`,
+		cleaned, cleaned,
+	)
+	if qErr != nil {
+		return nil
+	}
+	return scanBibleNameRows(conn, rows)
 }

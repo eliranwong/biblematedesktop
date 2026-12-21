@@ -46,16 +46,96 @@
         {{ store.t('Highlight a word or type one above.') }}
       </div>
       <template v-else-if="englishLookupState.mode === 'zh'">
-        <div v-if="englishLookupState.zhResult?.missing" class="text-caption text-warning q-py-xs">
+        <div
+          v-if="englishLookupState.zhResult?.missing && !englishLookupState.zhResult?.bibleNames?.length"
+          class="text-caption text-warning q-py-xs"
+        >
           {{ store.t('Chinese dictionary database (lookup/chinese.sqlite) is not installed.') }}
         </div>
         <div
-          v-else-if="!englishLookupState.zhResult?.moedict?.length && !englishLookupState.zhResult?.cedict?.length"
+          v-else-if="!englishLookupState.zhResult?.bibleNames?.length && !englishLookupState.zhResult?.moedict?.length && !englishLookupState.zhResult?.cedict?.length"
           class="text-caption text-grey q-py-xs"
         >
           {{ store.t('No definition found for') }} “{{ englishLookupState.zhResult?.cleaned || englishLookupState.query }}”.
         </div>
         <template v-else>
+          <div
+            v-for="(bn, bi) in (englishLookupState.zhResult?.bibleNames || [])"
+            :key="'zh-bn:' + bn.testament + ':' + bn.lexeme + ':' + bi"
+            class="bm-el-entry bm-el-bname"
+          >
+            <div class="bm-el-entry-head row items-baseline q-gutter-xs">
+              <span class="bm-el-lemma">{{ chineseNameText(bn) }}</span>
+              <span v-if="bn.nameEn" class="bm-el-pron">{{ bn.nameEn }}</span>
+              <q-btn flat dense round size="xs" icon="volume_up" class="bm-el-speak" @click="speak(chineseNameText(bn))">
+                <q-tooltip>{{ store.t('Pronounce') }}</q-tooltip>
+              </q-btn>
+              <span class="bm-el-pos bm-el-badge-bn">{{ bn.testament }}</span>
+              <span v-if="bn.category" class="bm-el-pos">{{ bn.category }}</span>
+              <span v-if="bn.occCount" class="bm-el-pron">{{ bn.occCount }}×</span>
+            </div>
+            <div class="bm-el-bn-orig">
+              <span class="bm-el-bn-lexeme">{{ bn.lexeme }}</span>
+              <span v-if="bn.transliteration" class="bm-el-pron">({{ bn.transliteration }})</span>
+              <button
+                v-for="lid in splitLexicalIds(bn.lexicalEntry)"
+                :key="lid"
+                type="button"
+                class="bm-el-syn bm-el-link"
+                @click="openLexicon(lid)"
+              >
+                {{ lid }}
+              </button>
+            </div>
+            <div v-if="chineseMeaningText(bn) || bn.meaningEn" class="bm-el-bn-meaning">
+              <div v-if="chineseMeaningText(bn)">{{ chineseMeaningText(bn) }}</div>
+              <div v-if="bn.meaningEn" class="bm-el-pron">
+                {{ bn.meaningEn }}
+                <span v-if="bn.confidence && bn.confidence !== 'unknown'" class="bm-el-conf">({{ bn.confidence }})</span>
+              </div>
+            </div>
+            <div v-if="bn.firstReference || bn.exlbpIds?.length || bn.exlblIds?.length" class="bm-el-syns">
+              <button
+                v-if="bn.firstReference && bn.firstBookNo"
+                type="button"
+                class="bm-el-syn bm-el-link"
+                @click="jumpToFirstOccurrence(bn)"
+              >
+                {{ store.t('First') }}: {{ bn.firstReference }}
+              </button>
+              <button
+                v-for="pid in (bn.exlbpIds || [])"
+                :key="pid"
+                type="button"
+                class="bm-el-syn bm-el-link"
+                @click="openPerson(pid, chineseNameText(bn))"
+              >
+                {{ pid }}
+              </button>
+              <button
+                v-for="lid in (bn.exlblIds || [])"
+                :key="lid"
+                type="button"
+                class="bm-el-syn bm-el-link"
+                @click="openLocation(lid, chineseNameText(bn))"
+              >
+                {{ lid }}
+              </button>
+            </div>
+            <div v-if="bn.aliases?.length" class="bm-el-syns">
+              <span class="bm-el-pron">{{ store.t('Also') }}:</span>
+              <button
+                v-for="(al, ai) in bn.aliases"
+                :key="ai"
+                type="button"
+                class="bm-el-syn"
+                :title="al.note || ''"
+                @click="pickSynonym(chineseAliasText(al))"
+              >
+                {{ chineseAliasText(al) }}
+              </button>
+            </div>
+          </div>
           <div
             v-for="(entry, ei) in (englishLookupState.zhResult?.moedict || [])"
             :key="'moe:' + entry.trad + ':' + ei"
@@ -113,14 +193,94 @@
         </template>
       </template>
       <div v-else-if="englishLookupState.result?.missing" class="text-caption text-warning q-py-xs">
-        {{ store.t('English dictionary database (lookup/wordnet.sqlite) is not installed.') }}
+        {{ store.t('English dictionary database (lookup/english.sqlite) is not installed.') }}
       </div>
-      <div v-else-if="!englishLookupState.result?.entries?.length" class="text-caption text-grey q-py-xs">
+      <div
+        v-else-if="!englishLookupState.result?.bibleNames?.length && !englishLookupState.result?.entries?.length"
+        class="text-caption text-grey q-py-xs"
+      >
         {{ store.t('No definition found for') }} “{{ englishLookupState.result?.cleaned || englishLookupState.query }}”.
       </div>
       <template v-else>
         <div
-          v-for="(entry, ei) in englishLookupState.result.entries"
+          v-for="(bn, bi) in (englishLookupState.result?.bibleNames || [])"
+          :key="'en-bn:' + bn.testament + ':' + bn.lexeme + ':' + bi"
+          class="bm-el-entry bm-el-bname"
+        >
+          <div class="bm-el-entry-head row items-baseline q-gutter-xs">
+            <span class="bm-el-lemma">{{ bn.nameEn }}</span>
+            <span v-if="chineseNameText(bn)" class="bm-el-pron">{{ chineseNameText(bn) }}</span>
+            <q-btn flat dense round size="xs" icon="volume_up" class="bm-el-speak" @click="speak(bn.nameEn)">
+              <q-tooltip>{{ store.t('Pronounce') }}</q-tooltip>
+            </q-btn>
+            <span class="bm-el-pos bm-el-badge-bn">{{ bn.testament }}</span>
+            <span v-if="bn.category" class="bm-el-pos">{{ bn.category }}</span>
+            <span v-if="bn.occCount" class="bm-el-pron">{{ bn.occCount }}×</span>
+          </div>
+          <div class="bm-el-bn-orig">
+            <span class="bm-el-bn-lexeme">{{ bn.lexeme }}</span>
+            <span v-if="bn.transliteration" class="bm-el-pron">({{ bn.transliteration }})</span>
+            <button
+              v-for="lid in splitLexicalIds(bn.lexicalEntry)"
+              :key="lid"
+              type="button"
+              class="bm-el-syn bm-el-link"
+              @click="openLexicon(lid)"
+            >
+              {{ lid }}
+            </button>
+          </div>
+          <div v-if="bn.meaningEn || chineseMeaningText(bn)" class="bm-el-bn-meaning">
+            <div v-if="bn.meaningEn">
+              {{ bn.meaningEn }}
+              <span v-if="bn.confidence && bn.confidence !== 'unknown'" class="bm-el-conf">({{ bn.confidence }})</span>
+            </div>
+            <div v-if="chineseMeaningText(bn)" class="bm-el-pron">{{ chineseMeaningText(bn) }}</div>
+          </div>
+          <div v-if="bn.firstReference || bn.exlbpIds?.length || bn.exlblIds?.length" class="bm-el-syns">
+            <button
+              v-if="bn.firstReference && bn.firstBookNo"
+              type="button"
+              class="bm-el-syn bm-el-link"
+              @click="jumpToFirstOccurrence(bn)"
+            >
+              {{ store.t('First') }}: {{ bn.firstReference }}
+            </button>
+            <button
+              v-for="pid in (bn.exlbpIds || [])"
+              :key="pid"
+              type="button"
+              class="bm-el-syn bm-el-link"
+              @click="openPerson(pid, bn.nameEn)"
+            >
+              {{ pid }}
+            </button>
+            <button
+              v-for="lid in (bn.exlblIds || [])"
+              :key="lid"
+              type="button"
+              class="bm-el-syn bm-el-link"
+              @click="openLocation(lid, bn.nameEn)"
+            >
+              {{ lid }}
+            </button>
+          </div>
+          <div v-if="bn.aliases?.length" class="bm-el-syns">
+            <span class="bm-el-pron">{{ store.t('Also') }}:</span>
+            <button
+              v-for="(al, ai) in bn.aliases"
+              :key="ai"
+              type="button"
+              class="bm-el-syn"
+              :title="al.note || ''"
+              @click="pickSynonym(al.nameEn)"
+            >
+              {{ al.nameEn }}
+            </button>
+          </div>
+        </div>
+        <div
+          v-for="(entry, ei) in (englishLookupState.result?.entries || [])"
           :key="entry.lemma + ':' + entry.pos + ':' + ei"
           class="bm-el-entry"
         >
@@ -164,6 +324,8 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
+  type BibleNameAlias,
+  type BibleNameEntry,
   englishLookupState,
   hideEnglishLookup,
   lookupEnglishBack,
@@ -178,6 +340,51 @@ const inputEl = ref<HTMLInputElement | null>(null)
 
 function speak(word: string) {
   void speakText(word, store.settings.english_accent, store.settings.chinese_accent)
+}
+
+function isSC(): boolean {
+  return store.settings.ui_language === 'sc'
+}
+
+function chineseNameText(bn: BibleNameEntry): string {
+  if (isSC()) return bn.nameSc || bn.nameTc || ''
+  return bn.nameTc || bn.nameSc || ''
+}
+
+function chineseMeaningText(bn: BibleNameEntry): string {
+  if (isSC()) return bn.meaningSc || bn.meaningTc || ''
+  return bn.meaningTc || bn.meaningSc || ''
+}
+
+function chineseAliasText(al: BibleNameAlias): string {
+  if (isSC()) return al.nameSc || al.nameTc || al.nameEn
+  return al.nameTc || al.nameSc || al.nameEn
+}
+
+function splitLexicalIds(raw?: string): string[] {
+  if (!raw) return []
+  return raw.split(';').map((s) => s.trim()).filter(Boolean)
+}
+
+function openLexicon(id: string) {
+  store.openInArea2('Lexicons', { query: id, label: `${store.t('Lexicon')}: ${id}` }, true)
+  hideEnglishLookup()
+}
+
+function openPerson(id: string, label: string) {
+  store.openInArea2('Characters', { query: id, label: label || id }, true)
+  hideEnglishLookup()
+}
+
+function openLocation(id: string, label: string) {
+  store.openInArea2('Locations', { query: id, label: label || id }, true)
+  hideEnglishLookup()
+}
+
+function jumpToFirstOccurrence(bn: BibleNameEntry) {
+  if (!bn.firstBookNo) return
+  store.openInArea1(store.currentBible, bn.firstBookNo, bn.firstChapter || 1, bn.firstVerse || 1)
+  hideEnglishLookup()
 }
 
 function posLabel(pos: string) {
@@ -328,5 +535,35 @@ onUnmounted(() => {
 .bm-el-syn:hover {
   border-color: var(--q-primary);
   color: var(--q-primary);
+}
+.bm-el-bname {
+  background: rgba(184, 177, 88, 0.08);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.bm-el-badge-bn {
+  background: rgba(184, 177, 88, 0.28);
+}
+.bm-el-bn-orig {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+.bm-el-bn-lexeme {
+  font-size: 1.05em;
+  font-weight: 600;
+}
+.bm-el-bn-meaning {
+  margin-top: 3px;
+}
+.bm-el-conf {
+  font-size: 0.85em;
+  opacity: 0.68;
+  font-style: italic;
+}
+.bm-el-link {
+  border-color: rgba(184, 177, 88, 0.55);
 }
 </style>

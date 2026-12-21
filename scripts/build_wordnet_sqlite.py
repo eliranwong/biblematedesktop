@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Build ~/biblemate/data/lookup/wordnet.sqlite from Open English WordNet (OEWN) Plus
+Build ~/biblemate/data/lookup/english.sqlite from Open English WordNet (OEWN) Plus
 WN-LMF XML (.xml.gz) and optional WNDB (.zip) exception files.
 
 Usage:
   python3 scripts/build_wordnet_sqlite.py \
     --xml /path/to/oewn-2026-plus.xml.gz \
     --zip /path/to/oewn-2026-plus.zip \
-    --out ~/biblemate/data/lookup/wordnet.sqlite
+    --out ~/biblemate/data/lookup/english.sqlite
 """
 
 import argparse
@@ -237,7 +237,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--xml", required=True, help="Path to OEWN WN-LMF .xml or .xml.gz")
     p.add_argument("--zip", default=None, help="Optional path to OEWN WNDB .zip containing *.exc files")
-    p.add_argument("--out", default="~/biblemate/data/lookup/wordnet.sqlite", help="Output SQLite path")
+    p.add_argument("--out", default="~/biblemate/data/lookup/english.sqlite", help="Output SQLite path")
     args = p.parse_args()
     build_db(args.xml, args.zip, args.out)
 

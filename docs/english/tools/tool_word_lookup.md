@@ -8,7 +8,7 @@ BibleMate includes a built-in, completely offline **English & Chinese Word Looku
 
 | Language | Dataset | Database File | Features |
 |---|---|---|---|
-| **English** | Open English WordNet (OEWN) Plus | `~/biblemate/data/lookup/wordnet.sqlite` | Definitions by part of speech, usage examples, clickable synonyms, inflected-form lemmatization (e.g., `took` / `taken` → `take`), proper nouns & entities |
+| **English & Biblical Names** | Open English WordNet (OEWN) Plus + Biblical Names | `~/biblemate/data/lookup/english.sqlite` | WordNet definitions, examples, synonyms, inflected-form lemmatization (`took` / `taken` → `take`), **plus 3,079 Biblical Names** (English, Traditional & Simplified Chinese, Hebrew/Greek lexeme, transliteration, etymological meaning, occurrence count, clickable first occurrence, Lexicon/People/Locations links, and curated aliases) |
 | **Chinese** | MOEDict + CC-CEDICT | `~/biblemate/data/lookup/chinese.sqlite` | Traditional & Simplified Chinese support, Pinyin & Zhuyin readings, definitions, examples, and clickable related entries |
 
 > [!TIP]
@@ -86,15 +86,28 @@ You do **not** need to download the voice models manually. On Linux, whenever yo
 
 *(You can also pre-install models manually into `~/biblemate/data/tts/`, `~/.local/share/piper`, `~/.local/share/piper-voices`, `~/.local/share/sherpa-onnx`, or `/usr/share/piper-voices`.)*
 
-#### 2. Installing the `piper` Binary (English & Mandarin)
+#### 2. Installing `piper` (English & Mandarin)
 
 > [!WARNING]
 > Do **not** run `sudo apt install piper` on Ubuntu/Debian — that package is the `libratbag` gaming-mouse configurator (`/usr/bin/piper`), not Piper TTS!
 
-Install Piper TTS via a prebuilt release binary from [rhasspy/piper](https://github.com/rhasspy/piper/releases) (or `pip install piper-tts`) and place/symlink the `piper` executable in one of the paths BibleMate checks:
-- `~/.local/bin/piper`
-- `~/biblemate/data/tts/piper/piper` (keep the accompanying `.so` libraries and `espeak-ng-data/` folder in the same directory)
-- Anywhere on your system `PATH`
+**Option A — Prebuilt Linux binary (recommended, no Python needed):**
+```bash
+mkdir -p ~/biblemate/data/tts ~/.local/bin
+# For x86_64 (Intel/AMD); use piper_linux_aarch64.tar.gz for ARM64
+curl -L https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz \
+  | tar -xz -C ~/biblemate/data/tts/
+ln -sf ~/biblemate/data/tts/piper/piper ~/.local/bin/piper
+```
+*(Keep the accompanying `.so` libraries and `espeak-ng-data/` inside `~/biblemate/data/tts/piper/`.)*
+
+**Option B — Python `pip`:**
+```bash
+pip install --user piper-tts
+# Or inside a virtual environment, then symlink so GUI launches find it:
+# pip install piper-tts
+# mkdir -p ~/.local/bin && ln -sf "$(which piper)" ~/.local/bin/piper
+```
 
 Verify it is the real Piper TTS binary:
 ```bash
@@ -104,18 +117,24 @@ piper --help
 
 #### 3. Installing `sherpa-onnx-offline-tts` (Cantonese)
 
-Download a prebuilt Linux release from [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases) (or install via Python `pip install sherpa-onnx-bin`), and make sure **`sherpa-onnx-offline-tts`** is accessible in one of:
-- `~/.local/bin/sherpa-onnx-offline-tts`
-- `~/biblemate/data/tts/sherpa-onnx/sherpa-onnx-offline-tts`
-- `~/biblemate/data/tts/bin/sherpa-onnx-offline-tts`
-- Anywhere on your system `PATH`
+**Option A — Python `pip` (easiest):**
+```bash
+pip install --user sherpa-onnx sherpa-onnx-bin
+```
+If you install inside a Python virtual environment (for example `~/ai`), symlink `sherpa-onnx-offline-tts` into `~/.local/bin/` so desktop GUI launches (which do not source `~/.bashrc`) can find it:
+```bash
+pip install sherpa-onnx sherpa-onnx-bin
+mkdir -p ~/.local/bin
+ln -sf "$(which sherpa-onnx-offline-tts)" ~/.local/bin/sherpa-onnx-offline-tts
+```
 
-> [!NOTE]
-> If `sherpa-onnx-offline-tts` lives inside a Python virtual environment (for example `/home/you/ai/bin/sherpa-onnx-offline-tts`), launching BibleMate from a desktop GUI shortcut may not inherit your shell's `.bashrc` `PATH`. Symlink it into `~/.local/bin/` so it works from both terminals and desktop icons:
-> ```bash
-> mkdir -p ~/.local/bin
-> ln -sf /path/to/sherpa-onnx-offline-tts ~/.local/bin/sherpa-onnx-offline-tts
-> ```
+**Option B — Prebuilt Linux binary:**
+Download the latest Linux release tarball from [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases), extract it (e.g., to `~/biblemate/data/tts/sherpa-onnx/`), and symlink `bin/sherpa-onnx-offline-tts` into `~/.local/bin/sherpa-onnx-offline-tts`.
+
+Verify it is installed:
+```bash
+which sherpa-onnx-offline-tts
+```
 
 #### 4. Lightweight Fallback (`espeak-ng`)
 
@@ -188,7 +207,7 @@ sherpa-onnx-offline-tts \
 
 ### 2. "Word not found" or empty lookup results
 
-- Verify that `wordnet.sqlite` and `chinese.sqlite` are present in `~/biblemate/data/lookup/`.
+- Verify that `english.sqlite` and `chinese.sqlite` are present in `~/biblemate/data/lookup/`.
 - Open **Settings → Check for library updates** to download them, or click **Rescan Data** after placing them manually.
 
 ### 3. Wrong accent or no audio on macOS / Windows / Mobile

@@ -361,6 +361,96 @@ export namespace config {
 
 export namespace db {
 	
+	export class BibleNameAlias {
+	    nameEn: string;
+	    nameTc?: string;
+	    nameSc?: string;
+	    note?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new BibleNameAlias(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.nameEn = source["nameEn"];
+	        this.nameTc = source["nameTc"];
+	        this.nameSc = source["nameSc"];
+	        this.note = source["note"];
+	    }
+	}
+	export class BibleNameEntry {
+	    lexicalEntry?: string;
+	    testament: string;
+	    lexeme: string;
+	    script?: string;
+	    transliteration?: string;
+	    nameEn: string;
+	    nameTc?: string;
+	    nameSc?: string;
+	    category?: string;
+	    meaningEn?: string;
+	    meaningTc?: string;
+	    meaningSc?: string;
+	    confidence?: string;
+	    firstBookNo?: number;
+	    firstBook?: string;
+	    firstChapter?: number;
+	    firstVerse?: number;
+	    firstReference?: string;
+	    occCount?: number;
+	    exlbpIds?: string[];
+	    exlblIds?: string[];
+	    aliases?: BibleNameAlias[];
+	
+	    static createFrom(source: any = {}) {
+	        return new BibleNameEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.lexicalEntry = source["lexicalEntry"];
+	        this.testament = source["testament"];
+	        this.lexeme = source["lexeme"];
+	        this.script = source["script"];
+	        this.transliteration = source["transliteration"];
+	        this.nameEn = source["nameEn"];
+	        this.nameTc = source["nameTc"];
+	        this.nameSc = source["nameSc"];
+	        this.category = source["category"];
+	        this.meaningEn = source["meaningEn"];
+	        this.meaningTc = source["meaningTc"];
+	        this.meaningSc = source["meaningSc"];
+	        this.confidence = source["confidence"];
+	        this.firstBookNo = source["firstBookNo"];
+	        this.firstBook = source["firstBook"];
+	        this.firstChapter = source["firstChapter"];
+	        this.firstVerse = source["firstVerse"];
+	        this.firstReference = source["firstReference"];
+	        this.occCount = source["occCount"];
+	        this.exlbpIds = source["exlbpIds"];
+	        this.exlblIds = source["exlblIds"];
+	        this.aliases = this.convertValues(source["aliases"], BibleNameAlias);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class SearchVerseResult {
 	    ref: string;
 	    content: string;
@@ -538,6 +628,7 @@ export namespace db {
 	    cleaned: string;
 	    moedict: ChineseMoedictEntry[];
 	    cedict: ChineseCedictEntry[];
+	    bibleNames?: BibleNameEntry[];
 	    missing?: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -550,6 +641,7 @@ export namespace db {
 	        this.cleaned = source["cleaned"];
 	        this.moedict = this.convertValues(source["moedict"], ChineseMoedictEntry);
 	        this.cedict = this.convertValues(source["cedict"], ChineseCedictEntry);
+	        this.bibleNames = this.convertValues(source["bibleNames"], BibleNameEntry);
 	        this.missing = source["missing"];
 	    }
 	
@@ -1120,6 +1212,7 @@ export namespace db {
 	    query: string;
 	    cleaned: string;
 	    entries: WordNetEntry[];
+	    bibleNames?: BibleNameEntry[];
 	    missing?: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -1131,6 +1224,7 @@ export namespace db {
 	        this.query = source["query"];
 	        this.cleaned = source["cleaned"];
 	        this.entries = this.convertValues(source["entries"], WordNetEntry);
+	        this.bibleNames = this.convertValues(source["bibleNames"], BibleNameEntry);
 	        this.missing = source["missing"];
 	    }
 	

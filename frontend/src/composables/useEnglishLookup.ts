@@ -4,6 +4,38 @@ import { placeTooltip } from './useTooltip'
 import { selectionForLookup } from './useBibleEvents'
 import { isChineseText } from '../utils/tts'
 
+export interface BibleNameAlias {
+  nameEn: string
+  nameTc?: string
+  nameSc?: string
+  note?: string
+}
+
+export interface BibleNameEntry {
+  lexicalEntry?: string
+  testament: string
+  lexeme: string
+  script?: string
+  transliteration?: string
+  nameEn: string
+  nameTc?: string
+  nameSc?: string
+  category?: string
+  meaningEn?: string
+  meaningTc?: string
+  meaningSc?: string
+  confidence?: string
+  firstBookNo?: number
+  firstBook?: string
+  firstChapter?: number
+  firstVerse?: number
+  firstReference?: string
+  occCount?: number
+  exlbpIds?: string[]
+  exlblIds?: string[]
+  aliases?: BibleNameAlias[]
+}
+
 export interface WordNetSense {
   definition: string
   examples?: string[]
@@ -21,6 +53,7 @@ export interface WordNetLookupResult {
   query: string
   cleaned: string
   entries: WordNetEntry[]
+  bibleNames?: BibleNameEntry[]
   missing?: boolean
 }
 
@@ -52,6 +85,7 @@ export interface ChineseLookupResult {
   cleaned: string
   moedict: ChineseMoedictEntry[]
   cedict: ChineseCedictEntry[]
+  bibleNames?: BibleNameEntry[]
   missing?: boolean
 }
 

@@ -31,11 +31,12 @@ type ChineseCedictEntry struct {
 }
 
 type ChineseLookupResult struct {
-	Query   string                `json:"query"`
-	Cleaned string                `json:"cleaned"`
-	Moedict []ChineseMoedictEntry `json:"moedict"`
-	Cedict  []ChineseCedictEntry  `json:"cedict"`
-	Missing bool                  `json:"missing,omitempty"`
+	Query      string                `json:"query"`
+	Cleaned    string                `json:"cleaned"`
+	Moedict    []ChineseMoedictEntry `json:"moedict"`
+	Cedict     []ChineseCedictEntry  `json:"cedict"`
+	BibleNames []BibleNameEntry      `json:"bibleNames,omitempty"`
+	Missing    bool                  `json:"missing,omitempty"`
 }
 
 func cleanChineseQuery(raw string) string {
