@@ -526,6 +526,8 @@ func (a *App) LookupEnglishWord(word string) db.WordNetLookupResult {
 
 // SpeakEnglish pronounces an English word or phrase offline using Piper (when installed),
 // macOS `say`, Linux fallbacks, or instructs the frontend to use WebView speechSynthesis.
+// On Linux, if Piper is installed but the voice model for the selected accent is missing,
+// it downloads the model on demand into ~/biblemate/data/tts/.
 func (a *App) SpeakEnglish(text, accent string) tts.SpeakResult {
 	if strings.TrimSpace(accent) == "" {
 		accent = a.cfg.GetSettings().EnglishAccent
@@ -534,8 +536,17 @@ func (a *App) SpeakEnglish(text, accent string) tts.SpeakResult {
 	if a.cfg.IsCustomAuthorized() && a.cfg.CustomDir != "" {
 		dirs = append(dirs, filepath.Join(a.cfg.CustomDir, "tts"))
 	}
+	targetDir := ""
 	if a.cfg.DataDir != "" {
-		dirs = append(dirs, filepath.Join(a.cfg.DataDir, "tts"))
+		targetDir = filepath.Join(a.cfg.DataDir, "tts")
+		dirs = append(dirs, targetDir)
+	}
+	if targetDir != "" {
+		_ = tts.EnsureLinuxModel(a.ctx, accent, dirs, targetDir, func(p tts.ModelDownloadProgress) {
+			if a.ctx != nil {
+				runtime.EventsEmit(a.ctx, "tts-model-progress", p)
+			}
+		})
 	}
 	return tts.SpeakEnglish(text, accent, dirs)
 }
@@ -558,6 +569,8 @@ func (a *App) LookupChineseWord(word string) db.ChineseLookupResult {
 }
 
 // SpeakChinese pronounces a Chinese word or phrase offline in Mandarin or Cantonese.
+// On Linux, if Piper/Sherpa-ONNX is installed but the voice model for the selected accent
+// is missing, it downloads the model on demand into ~/biblemate/data/tts/.
 func (a *App) SpeakChinese(text, accent string) tts.SpeakResult {
 	if strings.TrimSpace(accent) == "" {
 		accent = a.cfg.GetSettings().ChineseAccent
@@ -566,8 +579,17 @@ func (a *App) SpeakChinese(text, accent string) tts.SpeakResult {
 	if a.cfg.IsCustomAuthorized() && a.cfg.CustomDir != "" {
 		dirs = append(dirs, filepath.Join(a.cfg.CustomDir, "tts"))
 	}
+	targetDir := ""
 	if a.cfg.DataDir != "" {
-		dirs = append(dirs, filepath.Join(a.cfg.DataDir, "tts"))
+		targetDir = filepath.Join(a.cfg.DataDir, "tts")
+		dirs = append(dirs, targetDir)
+	}
+	if targetDir != "" {
+		_ = tts.EnsureLinuxModel(a.ctx, accent, dirs, targetDir, func(p tts.ModelDownloadProgress) {
+			if a.ctx != nil {
+				runtime.EventsEmit(a.ctx, "tts-model-progress", p)
+			}
+		})
 	}
 	return tts.SpeakChinese(text, accent, dirs)
 }

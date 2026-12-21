@@ -52,6 +52,7 @@
 - [圣经语音与广播](tools/tool_audio_podcast.md) — 数字排序章节语音、BHS5/OGNT 逐词播放、倍速／循环与 `.m3u` 广播
 - [时间轴、时序、读经计划与参考书](tools/tool_timelines_chronology_reading.md) — 交互式 SVG 时间轴、BCE/CE 圣经时序、365 天读经计划与 `.book` 参考书库
 - [笔记、笔记本与同步](tools/tool_notes_notepad.md) — 本地优先 Markdown 笔记、全局笔记本、实时经文链接、Google Drive 双向同步与 `.zip` 备份
+- [词汇查询与离线发音（TTS）](tools/tool_word_lookup.md) — 离线英文（WordNet）与中文（萌典／CC-CEDICT）查词、口音设置、各平台 TTS 设置（macOS／Windows／Linux／手机）与故障排查
 
 ### [搜索与参考](search/README.md)
 - [圣经经文搜索](search/verse_search.md) — 字面、正则表达式与语义搜索（Ollama）、范围前缀、研经代码、分布图、词汇差异对比与导出

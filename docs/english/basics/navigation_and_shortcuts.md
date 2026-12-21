@@ -96,6 +96,7 @@ Press `Ctrl+/` / `Cmd+/` (or `?` outside text inputs), type `.shortcuts` / `.key
 | `Ctrl + D` / `Cmd + D` | Global | Toggle **Left Menu Drawer** open/close |
 | `Ctrl + M` / `Cmd + M` | Global | Open **Multi-Tool Workspace** |
 | `Ctrl + G` / `Cmd + G` | Global | Open **BibleMate Agents** |
+| `Ctrl + E` / `Cmd + E` | Global | Open **Word Lookup** (English / Chinese dictionary & offline TTS) for the highlighted word |
 | `Ctrl + P` / `Cmd + P` | Global | **Print** active Bible/Tool content |
 | `Ctrl + /` / `Cmd + /` or `?` | Global | Open **Keyboard Shortcuts** dialog (`?` outside inputs) |
 | `Ctrl + S` / `Cmd + S` | Notes / Notepad / Agents Edit Mode | Save current note |

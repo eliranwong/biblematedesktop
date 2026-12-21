@@ -17,3 +17,4 @@ BibleMate AI Desktop includes a rich suite of study tools that stay synchronized
 | **Bible Audio & Podcast** | Chapter audio, BHS5/OGNT word-by-word playback & `.m3u` podcasts | [Bible Audio & Podcast](tool_audio_podcast.md) |
 | **Timelines, Chronology, Plan & Books** | SVG Timelines, BCE/CE Chronology, 365-Day Reading Plan & `.book` library | [Timelines, Chronology, Plan & Books](tool_timelines_chronology_reading.md) |
 | **Notes, Notepad & Sync** | Local-first Markdown notes, Notepad, Google Drive sync & `.zip` archives | [Notes, Notepad & Sync](tool_notes_notepad.md) |
+| **Word Lookup & Offline TTS** | Offline English (WordNet) & Chinese (MOEDict/CC-CEDICT) lookup + cross-platform TTS | [Word Lookup & Offline TTS](tool_word_lookup.md) |

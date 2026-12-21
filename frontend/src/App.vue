@@ -962,6 +962,72 @@ watch(() => [store.activeArea1Tab, store.activeArea2Tab, layout.value], () => {
   window.setTimeout(dismissOrphanQuasarTooltips, 60)
 })
 
+let offTTSProgress: (() => void) | null = null
+let ttsNotifyHandle: ((props?: Record<string, any>) => void) | null = null
+
+function onTTSModelProgress(p: any) {
+  if (!p) return
+  const label = p.label || p.accent || 'Voice'
+  if (p.stage === 'downloading') {
+    const pct = typeof p.percent === 'number' && p.percent > 0 ? ` (${p.percent}%)` : ''
+    const msg = `Downloading ${label} voice model…${pct}`
+    if (!ttsNotifyHandle) {
+      ttsNotifyHandle = $q.notify({
+        group: false,
+        timeout: 0,
+        spinner: true,
+        type: 'info',
+        message: msg,
+      }) as any
+    } else {
+      ttsNotifyHandle({ message: msg, spinner: true })
+    }
+  } else if (p.stage === 'extracting') {
+    const msg = `Extracting ${label} voice model…`
+    if (!ttsNotifyHandle) {
+      ttsNotifyHandle = $q.notify({
+        group: false,
+        timeout: 0,
+        spinner: true,
+        type: 'info',
+        message: msg,
+      }) as any
+    } else {
+      ttsNotifyHandle({ message: msg, spinner: true })
+    }
+  } else if (p.stage === 'done') {
+    if (ttsNotifyHandle) {
+      ttsNotifyHandle({
+        type: 'positive',
+        icon: 'check_circle',
+        spinner: false,
+        message: `${label} voice model ready`,
+        timeout: 2500,
+      })
+      ttsNotifyHandle = null
+    }
+  } else if (p.stage === 'error') {
+    if (ttsNotifyHandle) {
+      ttsNotifyHandle({
+        type: 'warning',
+        icon: 'warning',
+        spinner: false,
+        message: `Could not download ${label} voice model`,
+        caption: p.error || '',
+        timeout: 5000,
+      })
+      ttsNotifyHandle = null
+    } else {
+      $q.notify({
+        type: 'warning',
+        message: `Could not download ${label} voice model`,
+        caption: p.error || '',
+        timeout: 5000,
+      })
+    }
+  }
+}
+
 onMounted(async () => {
   window.addEventListener('resize', () => {
     isPortrait.value = window.innerWidth < window.innerHeight
@@ -976,6 +1042,7 @@ onMounted(async () => {
   initOriginalHighlightListeners()
   offDeepLink = onGoEvent('deeplink', (link) => store.applyDeepLink(link))
   offLibrary = onGoEvent('library-progress', onLibraryProgress)
+  offTTSProgress = onGoEvent('tts-model-progress', onTTSModelProgress)
   const [settings, translations] = await Promise.all([
     callGo('GetSettings'),
     callGo('GetTranslations'),
@@ -997,6 +1064,7 @@ onUnmounted(() => {
   window.removeEventListener('pointerup', onFabUp)
   offDeepLink?.()
   offLibrary?.()
+  offTTSProgress?.()
   window.removeEventListener('keydown', onNavKey, true)
   window.removeEventListener('bm-open-share', openShare)
   document.removeEventListener('click', onDocClickDismissTooltips, true)

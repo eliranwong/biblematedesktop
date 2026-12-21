@@ -52,6 +52,7 @@
 - [聖經語音與廣播](tools/tool_audio_podcast.md) — 數字排序章節語音、BHS5/OGNT 逐詞播放、倍速／循環與 `.m3u` 廣播
 - [時間軸、時序、讀經計畫與參考書](tools/tool_timelines_chronology_reading.md) — 互動式 SVG 時間軸、BCE/CE 聖經時序、365 天讀經計畫與 `.book` 參考書庫
 - [筆記、筆記本與同步](tools/tool_notes_notepad.md) — 本地優先 Markdown 筆記、全局筆記本、即時經文連結、Google Drive 雙向同步與 `.zip` 備份
+- [詞彙查詢與離線發音（TTS）](tools/tool_word_lookup.md) — 離線英文（WordNet）與中文（萌典／CC-CEDICT）查詞、口音設定、各平台 TTS 設定（macOS／Windows／Linux／手機）與疑難排解
 
 ### [搜索與參考](search/README.md)
 - [聖經經文搜索](search/verse_search.md) — 字面、正則表達式與語義搜索（Ollama）、範圍前綴、研經代碼、分佈圖、詞彙差異對比與匯出

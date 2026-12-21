@@ -52,6 +52,7 @@ See the [main README](../../README.md) for download links and quick-start build 
 - [Bible Audio & Podcast](tools/tool_audio_podcast.md) — Numeric-sorted chapter audio, BHS5/OGNT word-by-word playback, speed/loop, `.m3u` podcasts
 - [Timelines, Chronology, Reading Plan & Books](tools/tool_timelines_chronology_reading.md) — Interactive SVG timelines, BCE/CE chronology, 365-day reading plan, and `.book` reference library
 - [Notes, Notepad & Sync](tools/tool_notes_notepad.md) — Local-first Markdown notes, global Notepad, live reference linking, Google Drive two-way sync, `.zip` archives
+- [Word Lookup & Offline Pronunciation (TTS)](tools/tool_word_lookup.md) — Offline English (WordNet) & Chinese (MOEDict/CC-CEDICT) lookup, accent settings, platform TTS setup (macOS/Windows/Linux/Mobile), and troubleshooting
 
 ### [Search & Reference](search/README.md)
 - [Bible Verse Search](search/verse_search.md) — Literal, Regex, Semantic (Ollama), scope prefixes, study IDs, distribution charts, word-diff comparison, exports

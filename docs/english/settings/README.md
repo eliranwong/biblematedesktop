@@ -29,6 +29,9 @@ Changes in the Settings dialog take effect after clicking **Save** (theme colors
 | **Note marks** | `notes` | `true` | Place a mark beside a verse that has a saved note. |
 | **Keep Audio** | `keep_audio_playing` | `false` | Keep **Bible Audio** and **Bible Podcast** (including inside **Multi-Tool Workspace**) playing when switching to other tabs in the Tool Area, until another recording starts. |
 | **Focus Button** | `show_focus_button` | `false` *(desktop)* / `true` *(mobile)* | Show or hide the draggable floating **Focus Mode** button (does not toggle Focus Mode itself). |
+| **Word Lookup** | `show_english_lookup_button` | `false` | Show or hide the draggable floating **`abc`** button for offline English/Chinese [Word Lookup & Offline TTS](../tools/tool_word_lookup.md) (also triggered via `Ctrl+E` / `Cmd+E`). |
+| **English Accent** | `english_accent` | `"american"` | Preferred English pronunciation accent (`American` / `British`) for offline TTS across macOS, Windows, Linux (Piper), and Mobile. |
+| **Chinese Accent** | `chinese_accent` | `"mandarin"` | Preferred Chinese pronunciation accent (`Mandarin` / `Cantonese`) for offline TTS across macOS, Windows, Linux (Piper / Sherpa-ONNX), and Mobile. |
 | **Fullscreen** | *(window state)* | `false` | Expand the window to fill the screen; toggle again to exit fullscreen. Also available directly from the **Fullscreen** button in the top toolbar. |
 
 **Septuagint** is its own heading in Settings, after these toggles. It uses the Hebrew–Septuagint map.

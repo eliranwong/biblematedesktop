@@ -66,20 +66,44 @@ func startNative(cmd *exec.Cmd) error {
 	return nil
 }
 
+func isHiddenOrMacOSMeta(name string) bool {
+	return name == "__MACOSX" || strings.HasPrefix(name, ".")
+}
+
 func withBinDirEnv(cmd *exec.Cmd, binPath string) {
+	if resolved, err := filepath.EvalSymlinks(binPath); err == nil && resolved != "" {
+		binPath = resolved
+	}
 	dir := filepath.Dir(binPath)
 	cmd.Dir = dir
 	if runtime.GOOS == "linux" {
-		env := os.Environ()
-		ld := os.Getenv("LD_LIBRARY_PATH")
-		if ld != "" {
-			ld = dir + ":" + ld
-		} else {
-			ld = dir
+		parts := []string{dir}
+		if siblingLib := filepath.Join(filepath.Dir(dir), "lib"); dirExists(siblingLib) {
+			parts = append(parts, siblingLib)
 		}
-		env = append(env, "LD_LIBRARY_PATH="+ld)
+		if cur := os.Getenv("LD_LIBRARY_PATH"); cur != "" {
+			parts = append(parts, cur)
+		}
+		newVal := "LD_LIBRARY_PATH=" + strings.Join(parts, ":")
+		env := os.Environ()
+		replaced := false
+		for i, kv := range env {
+			if strings.HasPrefix(kv, "LD_LIBRARY_PATH=") {
+				env[i] = newVal
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			env = append(env, newVal)
+		}
 		cmd.Env = env
 	}
+}
+
+func dirExists(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && info.IsDir()
 }
 
 func isPiperTTSBinary(path string) bool {
@@ -232,9 +256,12 @@ func FindBestPiperModel(dirs []string, accent string) string {
 			}
 			if d.IsDir() {
 				rel, _ := filepath.Rel(root, p)
-				if rel != "." && strings.Count(rel, string(filepath.Separator)) >= 2 {
+				if rel != "." && (isHiddenOrMacOSMeta(d.Name()) || strings.Count(rel, string(filepath.Separator)) >= 2) {
 					return filepath.SkipDir
 				}
+				return nil
+			}
+			if isHiddenOrMacOSMeta(d.Name()) {
 				return nil
 			}
 			if strings.HasSuffix(strings.ToLower(d.Name()), ".onnx") && !seen[p] {
@@ -261,6 +288,21 @@ func FindBestPiperModel(dirs []string, accent string) string {
 		return cands[i].path < cands[j].path
 	})
 	return cands[0].path
+}
+
+// HasExactPiperModel reports whether a Piper .onnx model matching the exact
+// requested English accent ("american" -> en_US, "british" -> en_GB) is present.
+func HasExactPiperModel(dirs []string, accent string) bool {
+	accent, _ = normalizeAccent(accent)
+	p := FindBestPiperModel(dirs, accent)
+	if p == "" {
+		return false
+	}
+	base := strings.ToLower(filepath.Base(p))
+	if accent == "british" {
+		return strings.Contains(base, "en_gb") || strings.Contains(base, "en-gb")
+	}
+	return strings.Contains(base, "en_us") || strings.Contains(base, "en-us")
 }
 
 func synthPiper(piperBin, modelPath, text string) ([]byte, error) {
@@ -490,9 +532,12 @@ func FindBestPiperChineseModel(dirs []string, accent string) string {
 			}
 			if d.IsDir() {
 				rel, _ := filepath.Rel(root, p)
-				if rel != "." && strings.Count(rel, string(filepath.Separator)) >= 2 {
+				if rel != "." && (isHiddenOrMacOSMeta(d.Name()) || strings.Count(rel, string(filepath.Separator)) >= 2) {
 					return filepath.SkipDir
 				}
+				return nil
+			}
+			if isHiddenOrMacOSMeta(d.Name()) {
 				return nil
 			}
 			if strings.HasSuffix(strings.ToLower(d.Name()), ".onnx") && !seen[p] {
@@ -599,9 +644,12 @@ func FindBestSherpaCantoneseModel(dirs []string) (dirPath, modelFile string) {
 			}
 			if d.IsDir() {
 				rel, _ := filepath.Rel(root, p)
-				if rel != "." && strings.Count(rel, string(filepath.Separator)) >= 2 {
+				if rel != "." && (isHiddenOrMacOSMeta(d.Name()) || strings.Count(rel, string(filepath.Separator)) >= 2) {
 					return filepath.SkipDir
 				}
+				return nil
+			}
+			if isHiddenOrMacOSMeta(d.Name()) {
 				return nil
 			}
 			low := strings.ToLower(d.Name())

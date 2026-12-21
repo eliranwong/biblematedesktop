@@ -1,0 +1,197 @@
+# Word Lookup & Offline Pronunciation (TTS)
+
+BibleMate includes a built-in, completely offline **English & Chinese Word Lookup** popup with integrated **offline Text-to-Speech (TTS)** pronunciation. Highlight any word or phrase in either the **Bible Area** or the **Tool Area** to view definitions, phonetic transcriptions, examples, synonyms, and hear it spoken in your preferred accent.
+
+---
+
+## Dictionaries Included
+
+| Language | Dataset | Database File | Features |
+|---|---|---|---|
+| **English** | Open English WordNet (OEWN) Plus | `~/biblemate/data/lookup/wordnet.sqlite` | Definitions by part of speech, usage examples, clickable synonyms, inflected-form lemmatization (e.g., `took` / `taken` → `take`), proper nouns & entities |
+| **Chinese** | MOEDict + CC-CEDICT | `~/biblemate/data/lookup/chinese.sqlite` | Traditional & Simplified Chinese support, Pinyin & Zhuyin readings, definitions, examples, and clickable related entries |
+
+> [!TIP]
+> Both SQLite databases are synced automatically when you run **Settings → Check for library updates** (or can be placed manually into `~/biblemate/data/lookup/` followed by **Settings → Rescan Data**).
+
+---
+
+## How to Use
+
+1. **Enable the Floating `abc` Button (optional):**
+   - Open **Settings → Toggle Features** and turn on **Word Lookup** (off by default).
+   - A draggable floating **`abc`** button appears on screen so you can place it wherever is most convenient.
+2. **Look Up a Word:**
+   - Highlight an English or Chinese word/phrase in the **Bible Area** or **Tool Area** (if text is selected in both panes, the **Bible Area** takes priority).
+   - Click the floating **`abc`** button, **or** press **`Ctrl+E`** (Windows/Linux) / **`Cmd+E`** (macOS).
+3. **Explore & Listen inside the Popup:**
+   - Language (English vs. Chinese) is detected automatically.
+   - Click any **synonym** or related word to jump to its entry, and use the **Back** button to retrace your lookup history.
+   - Type directly into the popup's **search bar** to look up any additional word without closing the popup.
+   - Click the **Speaker** button to hear the word pronounced offline.
+
+---
+
+## Accent Preferences
+
+In **Settings**, you can choose your preferred accents (used by Word Lookup and other speech features):
+
+| Setting | Options | Default |
+|---|---|---|
+| **English Accent** | `American` (`en-US`), `British` (`en-GB`) | `American` |
+| **Chinese Accent** | `Mandarin` (`zh-CN`), `Cantonese` (`zh-HK`) | `Mandarin` |
+
+---
+
+## Offline TTS Setup by Platform
+
+### macOS
+
+- **Works out of the box** using macOS's built-in `say` command — no extra software required.
+- Automatically picks appropriate system voices:
+  - **American English**: Samantha, Ava, Allison, Alex, etc. (`en_US`)
+  - **British English**: Daniel, Serena, Kate, Oliver, etc. (`en_GB`)
+  - **Mandarin**: Tingting, Meijia, Li-mu, etc. (`zh_CN` / `zh_TW`)
+  - **Cantonese**: Sinji (`zh_HK`)
+- **Adding higher-quality or missing voices**: Open **System Settings → Accessibility → Spoken Content → System Voice → Manage Voices…** and download Enhanced/Premium voices for English (US/UK), Mandarin, or Cantonese (Hong Kong).
+- *(Optional)* If you install Piper or Sherpa-ONNX binaries + models in `~/biblemate/data/tts/`, BibleMate will prefer them automatically.
+
+---
+
+### Windows
+
+- **Works out of the box** using Windows OneCore voices through WebView2 (`speechSynthesis`) — no extra software required.
+- **Adding missing accents**: Open **Windows Settings → Time & language → Speech → Manage voices → Add voices** and install:
+  - **English (United States)** / **English (United Kingdom)**
+  - **Chinese (Simplified, China)** for Mandarin
+  - **Chinese (Traditional, Hong Kong SAR)** for Cantonese
+- *(Optional)* If you install `piper.exe` or `sherpa-onnx-offline-tts.exe` alongside `.onnx` models in `~/biblemate/data/tts/`, BibleMate will prefer those neural voices automatically.
+
+---
+
+### Linux (Ubuntu / Debian / Arch / etc.)
+
+On Linux, BibleMate supports high-quality neural offline TTS via **Piper** (English & Mandarin) and **Sherpa-ONNX** (Cantonese), with automatic fallback to `espeak-ng` / `espeak` / `spd-say`.
+
+#### 1. Voice Models Directory (`~/biblemate/data/tts/`) — Downloaded Automatically on Demand
+
+You do **not** need to download the voice models manually. On Linux, whenever you click the **Speaker** button and the model for your selected accent is not yet installed (and the corresponding `piper` or `sherpa-onnx-offline-tts` binary is available), BibleMate **downloads the model automatically on demand** into `~/biblemate/data/tts/` with a live progress notification, then immediately plays the pronunciation:
+
+| Accent | Engine | Files Downloaded into `~/biblemate/data/tts/` |
+|---|---|---|
+| **American English** | Piper | `en_US-lessac-high.onnx` + `en_US-lessac-high.onnx.json` |
+| **British English** | Piper | `en_GB-cori-high.onnx` + `en_GB-cori-high.onnx.json` |
+| **Mandarin** | Piper | `zh_CN-huayan-medium.onnx` + `zh_CN-huayan-medium.onnx.json` |
+| **Cantonese** | Sherpa-ONNX | `vits-cantonese-hf-xiaomaiiwn/` (`vits-cantonese-hf-xiaomaiiwn.onnx`, `tokens.txt`, `lexicon.txt`, `rule.fst`) |
+
+*(You can also pre-install models manually into `~/biblemate/data/tts/`, `~/.local/share/piper`, `~/.local/share/piper-voices`, `~/.local/share/sherpa-onnx`, or `/usr/share/piper-voices`.)*
+
+#### 2. Installing the `piper` Binary (English & Mandarin)
+
+> [!WARNING]
+> Do **not** run `sudo apt install piper` on Ubuntu/Debian — that package is the `libratbag` gaming-mouse configurator (`/usr/bin/piper`), not Piper TTS!
+
+Install Piper TTS via a prebuilt release binary from [rhasspy/piper](https://github.com/rhasspy/piper/releases) (or `pip install piper-tts`) and place/symlink the `piper` executable in one of the paths BibleMate checks:
+- `~/.local/bin/piper`
+- `~/biblemate/data/tts/piper/piper` (keep the accompanying `.so` libraries and `espeak-ng-data/` folder in the same directory)
+- Anywhere on your system `PATH`
+
+Verify it is the real Piper TTS binary:
+```bash
+piper --help
+# Should list: -m FILE --model FILE  path to onnx model file
+```
+
+#### 3. Installing `sherpa-onnx-offline-tts` (Cantonese)
+
+Download a prebuilt Linux release from [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases) (or install via Python `pip install sherpa-onnx-bin`), and make sure **`sherpa-onnx-offline-tts`** is accessible in one of:
+- `~/.local/bin/sherpa-onnx-offline-tts`
+- `~/biblemate/data/tts/sherpa-onnx/sherpa-onnx-offline-tts`
+- `~/biblemate/data/tts/bin/sherpa-onnx-offline-tts`
+- Anywhere on your system `PATH`
+
+> [!NOTE]
+> If `sherpa-onnx-offline-tts` lives inside a Python virtual environment (for example `/home/you/ai/bin/sherpa-onnx-offline-tts`), launching BibleMate from a desktop GUI shortcut may not inherit your shell's `.bashrc` `PATH`. Symlink it into `~/.local/bin/` so it works from both terminals and desktop icons:
+> ```bash
+> mkdir -p ~/.local/bin
+> ln -sf /path/to/sherpa-onnx-offline-tts ~/.local/bin/sherpa-onnx-offline-tts
+> ```
+
+#### 4. Lightweight Fallback (`espeak-ng`)
+
+If Piper or Sherpa-ONNX is not installed, BibleMate falls back automatically to `espeak-ng` (or `espeak` / `spd-say`):
+```bash
+sudo apt install espeak-ng
+```
+
+---
+
+### Mobile (Android & iOS — BibleMate Mobile)
+
+- **Works out of the box** using native OS Text-to-Speech — no extra `.onnx` model downloads or storage space required.
+- **Android**: Open **Settings → System → Languages & input → Text-to-speech output** (Speech Recognition & Synthesis from Google) and download offline voice data for English (US/UK), Chinese (Mandarin), and Cantonese (Hong Kong) if an accent doesn't play offline.
+- **iOS**: Open **Settings → Accessibility → Spoken Content → Voices** and download voices for English (US/UK), Mandarin, and Cantonese (Hong Kong).
+
+---
+
+## Troubleshooting
+
+### 1. Linux voices sound robotic (`espeak`) even after downloading models
+
+Check these five common causes in order:
+
+1. **macOS `__MACOSX/` metadata folder inside `~/biblemate/data/tts/`**
+   - Extracting `.zip` archives created on macOS can produce a `__MACOSX/` directory with tiny `._*.onnx` stub files.
+   - **Fix**: Delete the metadata folder and ensure you are on the latest BibleMate build:
+     ```bash
+     rm -rf ~/biblemate/data/tts/__MACOSX
+     ```
+2. **Ubuntu's `/usr/bin/piper` gaming-mouse app shadows Piper TTS**
+   - Running `piper --model ...` fails with `Unknown option --model`.
+   - **Fix**: Install Piper TTS to `~/.local/bin/piper` or `~/biblemate/data/tts/piper/piper` (BibleMate checks these paths first and verifies `--help` supports `--model`).
+3. **Wrong Sherpa-ONNX executable (`sherpa-onnx` vs `sherpa-onnx-offline-tts`)**
+   - The binary named `sherpa-onnx` is for speech-to-text (ASR). Cantonese TTS requires **`sherpa-onnx-offline-tts`**.
+   - **Fix**: Locate `sherpa-onnx-offline-tts` in the same `bin/` directory and symlink it to `~/.local/bin/sherpa-onnx-offline-tts`.
+4. **Desktop launcher doesn't load `~/.bashrc` `PATH`**
+   - Works when launched from a terminal, but falls back to `espeak` when launched from the application menu.
+   - **Fix**: Symlink both `piper` and `sherpa-onnx-offline-tts` into `~/.local/bin/` (BibleMate explicitly checks `~/.local/bin/` even if it is not in the GUI `PATH`).
+5. **Missing companion model files**
+   - Every Piper `.onnx` file requires its matching `.onnx.json` config file in the same directory.
+   - Sherpa-ONNX Cantonese requires `vits-cantonese-hf-xiaomaiiwn.onnx`, `tokens.txt`, `lexicon.txt`, and `rule.fst` inside the same model folder.
+
+#### Quick Linux Diagnostic Commands
+
+Run these in a terminal to verify your binaries and models independently of BibleMate:
+
+```bash
+# 1. Verify binaries
+which -a piper sherpa-onnx-offline-tts
+piper --help 2>&1 | head -n 10
+
+# 2. Verify model files (ensure no __MACOSX folder exists)
+ls -lh ~/biblemate/data/tts/
+ls -lh ~/biblemate/data/tts/vits-cantonese-hf-xiaomaiiwn/
+
+# 3. Test Piper directly (English / Mandarin)
+echo "grace" | piper --model ~/biblemate/data/tts/en_US-lessac-high.onnx --output_file /tmp/test_en.wav && ls -lh /tmp/test_en.wav
+echo "恩典" | piper --model ~/biblemate/data/tts/zh_CN-huayan-medium.onnx --output_file /tmp/test_zh.wav && ls -lh /tmp/test_zh.wav
+
+# 4. Test Sherpa-ONNX directly (Cantonese)
+sherpa-onnx-offline-tts \
+  --vits-model=~/biblemate/data/tts/vits-cantonese-hf-xiaomaiiwn/vits-cantonese-hf-xiaomaiiwn.onnx \
+  --vits-tokens=~/biblemate/data/tts/vits-cantonese-hf-xiaomaiiwn/tokens.txt \
+  --vits-lexicon=~/biblemate/data/tts/vits-cantonese-hf-xiaomaiiwn/lexicon.txt \
+  --tts-rule-fsts=~/biblemate/data/tts/vits-cantonese-hf-xiaomaiiwn/rule.fst \
+  --output-filename=/tmp/test_yue.wav \
+  "恩典" && ls -lh /tmp/test_yue.wav
+```
+
+### 2. "Word not found" or empty lookup results
+
+- Verify that `wordnet.sqlite` and `chinese.sqlite` are present in `~/biblemate/data/lookup/`.
+- Open **Settings → Check for library updates** to download them, or click **Rescan Data** after placing them manually.
+
+### 3. Wrong accent or no audio on macOS / Windows / Mobile
+
+- Check **Settings → English Accent** (`American` / `British`) and **Chinese Accent** (`Mandarin` / `Cantonese`) and click **Save**.
+- Ensure the corresponding system voice pack (e.g., `en-GB` for British or `zh-HK` for Cantonese) is downloaded in your OS accessibility/speech settings.
