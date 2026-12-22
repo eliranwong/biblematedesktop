@@ -4,10 +4,11 @@
 
 - **Go 1.23+**（模块目标为 Go 1.26）
 - **Node.js 20+**
-- **Wails CLI v2**：
+- **Wails CLI v2**（非 v3）：
   ```bash
   go install github.com/wailsapp/wails/v2/cmd/wails@latest
   ```
+  > **故障排除（`open ./build/config.yml: no such file or directory`）：** 本项目使用 **Wails v2**（`wails.json`），而 Wails v3 会查找 `./build/config.yml`。如果遇到此错误，请运行 `which wails` 和 `wails version` 确认当前使用的是 Wails v2（而非 v3），并确保 `$(go env GOPATH)/bin` 在 `PATH` 中位于任何 v3 可执行文件之前。
 - **仅限 Linux**：`libgtk-3-dev` 与 `libwebkit2gtk-4.0-dev`（或搭配 `-tags webkit2_41` 使用 `libwebkit2gtk-4.1-dev`）
 
 ---

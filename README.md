@@ -135,7 +135,8 @@ Read the standalone, comprehensive documentation in **English**, **繁體中文 
 ### Prerequisites
 - **Go 1.23+** (module targets Go 1.26)
 - **Node.js 20+**
-- **Wails CLI v2**: `go install github.com/wailsapp/wails/v2/cmd/wails@latest`
+- **Wails CLI v2** (not v3): `go install github.com/wailsapp/wails/v2/cmd/wails@latest`
+  > **Note:** This project uses **Wails v2** (`wails.json`). If `wails dev` fails with `open ./build/config.yml: no such file or directory`, your `wails` command is pointing to a **Wails v3** binary—install Wails v2 above and make sure `$(go env GOPATH)/bin` is first in your `PATH`.
 - **Linux only**: `libgtk-3-dev` and `libwebkit2gtk-4.0-dev` (or `libwebkit2gtk-4.1-dev` with `-tags webkit2_41`)
 
 ### Build Commands
