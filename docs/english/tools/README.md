@@ -19,3 +19,7 @@ BibleMate AI Desktop includes a rich suite of study tools that stay synchronized
 | **Notes, Notepad & Sync** | Local-first Markdown notes, Notepad, Google Drive sync & `.zip` archives | [Notes, Notepad & Sync](tool_notes_notepad.md) |
 | **Study Hub** | Highlights (with custom category labels), Notes & `#tags`, Memory Verses (SRS), and Named Study Sessions | [Study Hub](tool_study_hub.md) |
 | **Word Lookup & Offline TTS** | Offline English, Chinese, Hebrew & Greek lookup + Original Word Study + cross-platform TTS | [Word Lookup & Offline TTS](tool_word_lookup.md) |
+
+## License
+
+<a href="https://github.com/eliranwong/biblematedesktop">BibleMate Desktop</a> © 2026 by <a href="https://github.com/eliranwong">Eliran Wong</a> is licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International</a><img src="https://mirrors.creativecommons.org/presskit/icons/cc.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;"><img src="https://mirrors.creativecommons.org/presskit/icons/by.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;"><img src="https://mirrors.creativecommons.org/presskit/icons/nc.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;"><img src="https://mirrors.creativecommons.org/presskit/icons/sa.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;">
