@@ -293,7 +293,7 @@ async function loadChapter() {
   if (gen !== chapterLoad) return
   loadedChapter.value = chapterKey
   htmlContent.value = html || ''
-  if (!originalLookupWarmed && (originalBibleOrder.includes(bible) || /AHGB|ARLXX|BHS|OGNT|LXX|SBL|WLC|OHGB/i.test(bible))) {
+  if (!originalLookupWarmed && (originalBibleOrder.includes(bible) || /AHGB|AHB|AGNT|ARLXX|BHS|OGNT|LXX|SBL|WLC|OHGB/i.test(bible))) {
     originalLookupWarmed = true
     void callGo('WarmOriginalLookup').catch(() => {})
   }

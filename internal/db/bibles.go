@@ -177,18 +177,28 @@ func WordNoteAudioHTML(dataDir, bible, path string) string {
 	if err := conn.QueryRow(`SELECT Book, Chapter, Verse FROM morphology WHERE WordID=? AND Source=? LIMIT 1`, wordID, source).Scan(&book, &chapter, &verse); err != nil || book < 1 || chapter < 0 || verse < 1 {
 		return ""
 	}
-	audioMod := "LXX"
-	urlPrefix := "/lxx_audio"
-	if source == "alternate" {
-		audioMod = "LXX-a"
-		urlPrefix = "/lxx_a_audio"
+	candidates := []struct{ mod, prefix string }{
+		{"ARLXX", "/arlxx_audio"},
+		{"LXX", "/lxx_audio"},
 	}
-	file := fmt.Sprintf("%s_%d_%d_%d_%d.mp3", audioMod, book, chapter, verse, wordID)
-	disk := filepath.Join(dataDir, "audio", "bibles", audioMod, "default", fmt.Sprintf("%d_%d", book, chapter), file)
-	if _, err := os.Stat(disk); err != nil {
+	if source == "alternate" {
+		candidates = []struct{ mod, prefix string }{
+			{"ARLXX-a", "/arlxx_a_audio"},
+			{"LXX-a", "/lxx_a_audio"},
+		}
+	}
+	var src string
+	for _, cand := range candidates {
+		file := fmt.Sprintf("%s_%d_%d_%d_%d.mp3", cand.mod, book, chapter, verse, wordID)
+		disk := filepath.Join(dataDir, "audio", "bibles", cand.mod, "default", fmt.Sprintf("%d_%d", book, chapter), file)
+		if _, err := os.Stat(disk); err == nil {
+			src = fmt.Sprintf("%s/%d_%d/%s", cand.prefix, book, chapter, file)
+			break
+		}
+	}
+	if src == "" {
 		return ""
 	}
-	src := fmt.Sprintf("%s/%d_%d/%s", urlPrefix, book, chapter, file)
 	return `<br><audio controls style="margin-top: 4px;"><source src="` + src + `" type="audio/mpeg"></audio>`
 }
 

@@ -6,6 +6,8 @@ const legacyOriginal = new Set(['ORB', 'OIB', 'OPB', 'ODB', 'OLB', 'OHGB', 'OHGB
 const originalTextBibles = new Set([
   ...originalBibleOrder,
   ...lxxBibleOrder,
+  'AHB',
+  'AGNT',
   'BHS5',
   'OGNT',
   ...legacyOriginal,
@@ -193,7 +195,7 @@ export function verseComparisonBibles(opts: {
 export function searchableBible(bible: string, installed: string[], fallback = 'NET') {
   const named = renameBible(bible)
   if (originalBibleOrder.includes(named)) return named
-  const target = bible === 'BHS5' || bible === 'OGNT' ? 'AHGB' : named
+  const target = bible === 'AHB' || bible === 'AGNT' || bible === 'BHS5' || bible === 'OGNT' ? 'AHGB' : named
   if (originalBibleOrder.includes(target)) return target
   const pool = installed.filter((name) => !originalBibleOrder.includes(name) && !legacyOriginal.has(name))
   if (pool.includes(target)) return target
@@ -206,7 +208,7 @@ export function readerTitle(bible: string) {
   return originalBibleOrder.includes(named) ? named : 'Bible'
 }
 
-const readerCodes = new Set([...originalBibleOrder, ...lxxBibleOrder, 'BHS5', 'OGNT', ...legacyOriginal])
+const readerCodes = new Set([...originalBibleOrder, ...lxxBibleOrder, 'AHB', 'AGNT', 'BHS5', 'OGNT', ...legacyOriginal])
 
 // activeTranslation is the Bible a study link should open. An original-language
 // reader is not a searchable translation, so those links use the primary Bible.

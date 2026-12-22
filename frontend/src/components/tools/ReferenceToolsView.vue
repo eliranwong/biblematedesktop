@@ -780,8 +780,10 @@ async function exportSummary(fmt: 'txt' | 'docx') {
 
 const audioVersions = computed(() => {
   const list = [...(store.resources.audio || [])]
-  if (!list.includes('BHS5')) list.push('BHS5')
-  if (!list.includes('OGNT')) list.push('OGNT')
+  if (!list.includes('AHB')) list.push('AHB')
+  if (!list.includes('AGNT')) list.push('AGNT')
+  if (!list.includes('ARLXX-word')) list.push('ARLXX-word')
+  if (!list.includes('ARLXX-a-word')) list.push('ARLXX-a-word')
   return list.sort()
 })
 const filteredAudio = ref<{ label: string; value: string }[]>([])

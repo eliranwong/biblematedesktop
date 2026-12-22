@@ -32,6 +32,20 @@ func buildMediaMux(app *App) http.Handler {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		p := r.URL.Path
 		switch {
+		case strings.HasPrefix(p, "/ahb_audio/"):
+			rel := strings.TrimPrefix(p, "/ahb_audio/")
+			fp := filepath.Join(app.cfg.DataDir, "audio", "bibles", "AHB", "default", filepath.FromSlash(rel))
+			if _, err := os.Stat(fp); err == nil {
+				http.ServeFile(w, r, fp)
+				return
+			}
+		case strings.HasPrefix(p, "/agnt_audio/"):
+			rel := strings.TrimPrefix(p, "/agnt_audio/")
+			fp := filepath.Join(app.cfg.DataDir, "audio", "bibles", "AGNT", "default", filepath.FromSlash(rel))
+			if _, err := os.Stat(fp); err == nil {
+				http.ServeFile(w, r, fp)
+				return
+			}
 		case strings.HasPrefix(p, "/bhs5_audio/"):
 			rel := strings.TrimPrefix(p, "/bhs5_audio/")
 			fp := filepath.Join(app.cfg.DataDir, "audio", "bibles", "BHS5", "default", filepath.FromSlash(rel))
@@ -42,6 +56,20 @@ func buildMediaMux(app *App) http.Handler {
 		case strings.HasPrefix(p, "/ognt_audio/"):
 			rel := strings.TrimPrefix(p, "/ognt_audio/")
 			fp := filepath.Join(app.cfg.DataDir, "audio", "bibles", "OGNT", "default", filepath.FromSlash(rel))
+			if _, err := os.Stat(fp); err == nil {
+				http.ServeFile(w, r, fp)
+				return
+			}
+		case strings.HasPrefix(p, "/arlxx_audio/"):
+			rel := strings.TrimPrefix(p, "/arlxx_audio/")
+			fp := filepath.Join(app.cfg.DataDir, "audio", "bibles", "ARLXX", "default", filepath.FromSlash(rel))
+			if _, err := os.Stat(fp); err == nil {
+				http.ServeFile(w, r, fp)
+				return
+			}
+		case strings.HasPrefix(p, "/arlxx_a_audio/"):
+			rel := strings.TrimPrefix(p, "/arlxx_a_audio/")
+			fp := filepath.Join(app.cfg.DataDir, "audio", "bibles", "ARLXX-a", "default", filepath.FromSlash(rel))
 			if _, err := os.Stat(fp); err == nil {
 				http.ServeFile(w, r, fp)
 				return
@@ -65,7 +93,7 @@ func buildMediaMux(app *App) http.Handler {
 			parts := strings.SplitN(rel, "/", 2)
 			if len(parts) == 2 {
 				var base string
-				if parts[0] == "BHS5" || parts[0] == "OGNT" {
+				if parts[0] == "AHB" || parts[0] == "AGNT" || parts[0] == "ARLXX" || parts[0] == "ARLXX-a" || parts[0] == "BHS5" || parts[0] == "OGNT" || parts[0] == "LXX" || parts[0] == "LXX-a" {
 					base = filepath.Join(app.cfg.DataDir, "audio", "bibles", parts[0], "default")
 				} else {
 					base = app.cfg.Audio[parts[0]]
@@ -167,8 +195,12 @@ func newMediaMiddleware(app *App) assetserver.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			p := r.URL.Path
-			if strings.HasPrefix(p, "/bhs5_audio/") ||
+			if strings.HasPrefix(p, "/ahb_audio/") ||
+				strings.HasPrefix(p, "/agnt_audio/") ||
+				strings.HasPrefix(p, "/bhs5_audio/") ||
 				strings.HasPrefix(p, "/ognt_audio/") ||
+				strings.HasPrefix(p, "/arlxx_audio/") ||
+				strings.HasPrefix(p, "/arlxx_a_audio/") ||
 				strings.HasPrefix(p, "/lxx_audio/") ||
 				strings.HasPrefix(p, "/lxx_a_audio/") ||
 				strings.HasPrefix(p, "/audio/") ||

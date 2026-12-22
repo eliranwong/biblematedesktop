@@ -444,7 +444,7 @@ func glossOrEmpty(words []db.RevGloss) []db.RevGloss {
 
 func (a *App) reverseInterlinearBible(bible string) bool {
 	bible = config.RenameBible(bible)
-	if config.IsOriginalReader(bible) || config.IsSeptuagintReader(bible) || bible == "BHS5" || bible == "OGNT" {
+	if config.IsOriginalReader(bible) || config.IsSeptuagintReader(bible) || bible == "AHB" || bible == "AGNT" || bible == "BHS5" || bible == "OGNT" {
 		return false
 	}
 	path := a.cfg.GetBiblePath(bible, a.cfg.IsCustomAuthorized())
@@ -731,6 +731,8 @@ func (a *App) GetBibleWordNote(bible, path string) string {
 	}
 	html := note + audio
 	if a.mediaBaseURL != "" {
+		html = strings.ReplaceAll(html, `src="/arlxx_audio/`, fmt.Sprintf(`src="%s/arlxx_audio/`, a.mediaBaseURL))
+		html = strings.ReplaceAll(html, `src="/arlxx_a_audio/`, fmt.Sprintf(`src="%s/arlxx_a_audio/`, a.mediaBaseURL))
 		html = strings.ReplaceAll(html, `src="/lxx_audio/`, fmt.Sprintf(`src="%s/lxx_audio/`, a.mediaBaseURL))
 		html = strings.ReplaceAll(html, `src="/lxx_a_audio/`, fmt.Sprintf(`src="%s/lxx_a_audio/`, a.mediaBaseURL))
 	}
@@ -946,7 +948,7 @@ func (a *App) GetTooltipData(word string) *db.TooltipData {
 	for _, l := range a.cfg.GetLexiconList(custom) {
 		avail[l] = true
 	}
-	for _, mod := range []string{"BHS5", "OGNT", "LXX", "LXX-a"} {
+	for _, mod := range []string{"AHB", "AGNT", "ARLXX", "ARLXX-a", "BHS5", "OGNT", "LXX", "LXX-a"} {
 		dir := filepath.Join(a.cfg.DataDir, "audio", "bibles", mod, "default")
 		if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
 			avail["__audio:"+mod] = true
@@ -957,8 +959,12 @@ func (a *App) GetTooltipData(word string) *db.TooltipData {
 		td.Description += db.LXXPartnerHTML(a.cfg.DataDir, word, i18n.Get(s.UiLanguage, "Hebrew"), i18n.Get(s.UiLanguage, "Septuagint"), s.LxxPairMinConf, morphDB, morphLXXDB, avail)
 	}
 	if td != nil && a.mediaBaseURL != "" {
+		td.Description = strings.ReplaceAll(td.Description, `src="/ahb_audio/`, fmt.Sprintf(`src="%s/ahb_audio/`, a.mediaBaseURL))
+		td.Description = strings.ReplaceAll(td.Description, `src="/agnt_audio/`, fmt.Sprintf(`src="%s/agnt_audio/`, a.mediaBaseURL))
 		td.Description = strings.ReplaceAll(td.Description, `src="/bhs5_audio/`, fmt.Sprintf(`src="%s/bhs5_audio/`, a.mediaBaseURL))
 		td.Description = strings.ReplaceAll(td.Description, `src="/ognt_audio/`, fmt.Sprintf(`src="%s/ognt_audio/`, a.mediaBaseURL))
+		td.Description = strings.ReplaceAll(td.Description, `src="/arlxx_audio/`, fmt.Sprintf(`src="%s/arlxx_audio/`, a.mediaBaseURL))
+		td.Description = strings.ReplaceAll(td.Description, `src="/arlxx_a_audio/`, fmt.Sprintf(`src="%s/arlxx_a_audio/`, a.mediaBaseURL))
 		td.Description = strings.ReplaceAll(td.Description, `src="/lxx_audio/`, fmt.Sprintf(`src="%s/lxx_audio/`, a.mediaBaseURL))
 		td.Description = strings.ReplaceAll(td.Description, `src="/lxx_a_audio/`, fmt.Sprintf(`src="%s/lxx_a_audio/`, a.mediaBaseURL))
 	}
@@ -1813,6 +1819,15 @@ type AudioTrack struct {
 }
 
 func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
+	wordsOnly := false
+	switch version {
+	case "ARLXX-word":
+		version = "ARLXX"
+		wordsOnly = true
+	case "ARLXX-a-word":
+		version = "ARLXX-a"
+		wordsOnly = true
+	}
 	version = config.RenameBible(version)
 	textBible := version
 	if config.IsOriginalReader(version) {
@@ -1825,15 +1840,40 @@ func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
 		textBible = text
 	}
 	var dir string
-	if version == "BHS5" || version == "OGNT" {
+	if version == "AHB" || version == "AGNT" || version == "BHS5" || version == "OGNT" {
 		dir = filepath.Join(a.cfg.DataDir, "audio", "bibles", version, "default")
+		if _, err := os.Stat(dir); err != nil {
+			if version == "AHB" {
+				if alt := filepath.Join(a.cfg.DataDir, "audio", "bibles", "BHS5", "default"); func() bool { _, e := os.Stat(alt); return e == nil }() {
+					dir = alt
+					version = "BHS5"
+				}
+			} else if version == "AGNT" {
+				if alt := filepath.Join(a.cfg.DataDir, "audio", "bibles", "OGNT", "default"); func() bool { _, e := os.Stat(alt); return e == nil }() {
+					dir = alt
+					version = "OGNT"
+				}
+			}
+		}
 	} else {
 		dir = a.cfg.Audio[version]
 		if dir == "" {
 			dir = a.cfg.AudioCustom[version]
 		}
-		if dir == "" && (version == "LXX" || version == "LXX-a") {
+		if dir == "" && (version == "ARLXX" || version == "ARLXX-a" || version == "LXX" || version == "LXX-a") {
 			dir = filepath.Join(a.cfg.DataDir, "audio", "bibles", version, "default")
+		}
+		if version == "ARLXX" || version == "ARLXX-a" {
+			if _, err := os.Stat(dir); err != nil {
+				legacy := "LXX"
+				if version == "ARLXX-a" {
+					legacy = "LXX-a"
+				}
+				if alt := filepath.Join(a.cfg.DataDir, "audio", "bibles", legacy, "default"); func() bool { _, e := os.Stat(alt); return e == nil }() {
+					dir = alt
+					version = legacy
+				}
+			}
 		}
 	}
 	if dir == "" {
@@ -1866,7 +1906,7 @@ func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
 	}
 	chapterDir := fmt.Sprintf("%d_%d", b, c)
 	var out []AudioTrack
-	for _, group := range chapterAudioSelection(names) {
+	for _, group := range chapterAudioSelectionMode(names, wordsOnly) {
 		clips := make([]string, 0, len(group.Files))
 		for _, name := range group.Files {
 			clips = append(clips, mediaURL(a.mediaBaseURL, "audio", version, chapterDir, name))

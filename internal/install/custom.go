@@ -274,7 +274,7 @@ func ResolveBibleAudioLabelWithCustom(ctx context.Context, dataDir, customDir, t
 	case "Podcast":
 		return "Bible Podcast (English)"
 	case "AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin", "ORB", "OIB", "OPB", "ODB", "OLB", "OHGB", "OHGBi":
-		return "AHGB (Hebrew & Greek; slow; verse-by-verse)"
+		bible = "AHGB"
 	}
 	if mod := septuagintAudioModule(bible); mod != "" {
 		bible = mod

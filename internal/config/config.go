@@ -479,18 +479,18 @@ func IsSeptuagintReader(abb string) bool {
 // recording and LXX2 uses the alternate recording.
 func SeptuagintAudioModule(abb string) string {
 	switch strings.ToLower(strings.TrimSpace(abb)) {
-	case "lxx1", "lxx1i":
-		return "LXX"
-	case "lxx2", "lxx2i":
-		return "LXX-a"
+	case "lxx1", "lxx1i", "lxx":
+		return "ARLXX"
+	case "lxx2", "lxx2i", "lxx-a":
+		return "ARLXX-a"
 	}
 	if !IsSeptuagintReader(abb) {
 		return ""
 	}
 	if strings.HasSuffix(strings.ToLower(RenameBible(abb)), "-a") {
-		return "LXX-a"
+		return "ARLXX-a"
 	}
-	return "LXX"
+	return "ARLXX"
 }
 
 // LiteralSeptuagint pairs the literal English Septuagint with its recording.
@@ -823,7 +823,7 @@ func scanAudio(dir string) map[string]string {
 		return out
 	}
 	for _, e := range entries {
-		if !e.IsDir() || e.Name() == "BHS5" || e.Name() == "OGNT" {
+		if !e.IsDir() || e.Name() == "AHB" || e.Name() == "AGNT" || e.Name() == "BHS5" || e.Name() == "OGNT" {
 			continue
 		}
 		out[e.Name()] = filepath.Join(dir, e.Name(), "default")
@@ -882,7 +882,7 @@ func (m *Manager) GetBibleVersionList(custom bool) []string {
 
 func (m *Manager) GetBiblePath(abb string, custom bool) string {
 	switch abb {
-	case "BHS5", "OGNT":
+	case "AHB", "AGNT", "BHS5", "OGNT":
 		abb = "AHGB"
 	default:
 		abb = RenameBible(abb)

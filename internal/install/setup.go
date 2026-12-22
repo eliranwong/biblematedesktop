@@ -67,7 +67,7 @@ var audioCatalog = []audioModule{
 	{Label: "Bible Podcast (English)", Module: "Podcast", Repo: podcastRepo, Folder: ""},
 	{Label: "ASV (American accent; verse-by-verse)", Module: "ASV", Repo: "eliranwong/MP3_AmericanStandardVersion_american", Folder: "default"},
 	{Label: "BBE (British accent; verse-by-verse)", Module: "BBE", Repo: "eliranwong/MP3_BibleInBasicEnglish_british", Folder: "default"},
-	{Label: "BHS5 (Hebrew; word-by-word)", Module: "BHS5", Repo: "eliranwong/MP3_BHS5_word-by-word", Folder: "default"},
+	{Label: "AHB (Hebrew; word-by-word)", Module: "AHB", Repo: "accordbible/MP3-Hebrew-AHB", Folder: "default"},
 	{Label: "BSB (American accent; verse-by-verse)", Module: "BSB", Repo: "eliranwong/MP3_BereanStudyBible_american", Folder: "default"},
 	{Label: "BSB (British accent; verse-by-verse)", Module: "BSB", Repo: "eliranwong/MP3_BereanStudyBible_british", Folder: "default"},
 	{Label: "CUV (Cantonese; verse-by-verse)", Module: "CUV", Repo: "eliranwong/MP3_ChineseUnionVersion_cantonese", Folder: "default"},
@@ -79,11 +79,11 @@ var audioCatalog = []audioModule{
 	{Label: "KJV (British accent; verse-by-verse)", Module: "KJV", Repo: "eliranwong/MP3_KingJamesVersion_british", Folder: "default"},
 	{Label: "LEB (American accent; verse-by-verse)", Module: "LEB", Repo: "eliranwong/MP3_LexhamEnglishBible_american", Folder: "default"},
 	{Label: "LEB (British accent; verse-by-verse)", Module: "LEB", Repo: "eliranwong/MP3_LexhamEnglishBible_british", Folder: "default"},
-	{Label: "LXX (Greek Septuagint; verse + word)", Module: "LXX", Repo: "eliranwong/MP3_LXX-main", Folder: "default"},
-	{Label: "LXX-a (Greek Septuagint Alternate; verse + word)", Module: "LXX-a", Repo: "eliranwong/MP3_LXX-alternate", Folder: "default"},
+	{Label: "ARLXX (Greek; verse-by-verse + word-by-word)", Module: "ARLXX", Repo: "accordbible/MP3-Greek-ARLXX", Folder: "default"},
+	{Label: "ARLXX-a (Greek; verse-by-verse + word-by-word)", Module: "ARLXX-a", Repo: "accordbible/MP3-Greek-ARLXX-a", Folder: "default"},
 	{Label: "NET (American accent; verse-by-verse)", Module: "NET", Repo: "eliranwong/MP3_NewEnglishTranslation_american", Folder: "default"},
 	{Label: "NET (British accent; verse-by-verse)", Module: "NET", Repo: "eliranwong/MP3_NewEnglishTranslation_british", Folder: "default"},
-	{Label: "OGNT (Greek; word-by-word)", Module: "OGNT", Repo: "eliranwong/MP3_OpenGNT_word-by-word", Folder: "default"},
+	{Label: "AGNT (Greek; word-by-word)", Module: "AGNT", Repo: "accordbible/MP3-Greek-AGNT", Folder: "default"},
 	{Label: "AHGB (Hebrew & Greek; fast; verse-by-verse)", Module: "AHGB", Repo: "eliranwong/MP3_OpenHebrewGreekBible_fast", Folder: "default"},
 	{Label: "AHGB (Hebrew & Greek; slow; verse-by-verse)", Module: "AHGB", Repo: "eliranwong/MP3_OpenHebrewGreekBible_slow", Folder: "default"},
 	{Label: "SBLGNT (Greek; fast; verse-by-verse)", Module: "SBLGNT", Repo: "eliranwong/MP3_SBLGNT_fast", Folder: "default"},
@@ -140,7 +140,7 @@ func ResolveBibleAudioLabel(bible string) string {
 	case "Podcast":
 		return "Bible Podcast (English)"
 	case "AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin", "ORB", "OIB", "OPB", "ODB", "OLB", "OHGB", "OHGBi":
-		return "AHGB (Hebrew & Greek; slow; verse-by-verse)"
+		bible = "AHGB"
 	}
 	if mod := septuagintAudioModule(bible); mod != "" {
 		bible = mod
@@ -155,10 +155,10 @@ func ResolveBibleAudioLabel(bible string) string {
 
 func septuagintAudioModule(abb string) string {
 	switch strings.TrimSpace(abb) {
-	case "ARLXX", "ARLXX-Int", "ARLXX-Par", "LXX", "LXX-int", "LXX-Int", "LXX1", "LXX1i":
-		return "LXX"
-	case "ARLXX-a", "ARLXX-Int-a", "ARLXX-Par-a", "LXX-a", "LXX-int-a", "LXX-Int-a", "LXX2", "LXX2i":
-		return "LXX-a"
+	case "ARLXX", "ARLXX-word", "ARLXX-Int", "ARLXX-Par", "LXX", "LXX-int", "LXX-Int", "LXX1", "LXX1i":
+		return "ARLXX"
+	case "ARLXX-a", "ARLXX-a-word", "ARLXX-Int-a", "ARLXX-Par-a", "LXX-a", "LXX-int-a", "LXX-Int-a", "LXX2", "LXX2i":
+		return "ARLXX-a"
 	default:
 		return ""
 	}

@@ -395,7 +395,7 @@ function preferredSearchBible() {
   if (originalBibleOrder.includes(requested) || isSeptuagintReader(requested)) return requested
   const installed = (store.resources.bibles || []).filter((name) => !originalBibleOrder.includes(name))
   const fallback = store.windowBible()
-  const seed = requested && requested !== 'BHS5' && requested !== 'OGNT' ? requested : fallback
+  const seed = requested && requested !== 'AHB' && requested !== 'AGNT' && requested !== 'BHS5' && requested !== 'OGNT' ? requested : fallback
   return searchableBible(seed, installed, fallback)
 }
 const selectedBibles = ref<string[]>([preferredSearchBible()])

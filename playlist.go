@@ -209,6 +209,10 @@ type audioClipGroup struct {
 // Word clips, used by BHS5 and OGNT, are grouped under their verse. Lexeme pronunciations
 // (lex_…) are left out of the chapter reading.
 func chapterAudioSelection(names []string) []audioClipGroup {
+	return chapterAudioSelectionMode(names, false)
+}
+
+func chapterAudioSelectionMode(names []string, wordsOnly bool) []audioClipGroup {
 	type item struct {
 		name string
 		meta audioName
@@ -230,7 +234,7 @@ func chapterAudioSelection(names []string) []audioClipGroup {
 		}
 	}
 	chosen := exact
-	grouped := len(exact) == 0
+	grouped := wordsOnly || len(exact) == 0
 	if grouped {
 		chosen = words
 	}

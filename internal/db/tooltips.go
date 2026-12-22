@@ -178,22 +178,37 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 		extraMap[col] = extraVals[i]
 	}
 
-	audioPath := "/ognt_audio"
-	audioMod := "OGNT"
+	audioPath := "/agnt_audio"
+	audioMod := "AGNT"
 	tag := "grk"
 	if isLXX {
 		if extraMap["Source"] == "alternate" {
-			audioPath = "/lxx_a_audio"
-			audioMod = "LXX-a"
+			audioPath = "/arlxx_a_audio"
+			audioMod = "ARLXX-a"
+			if !availableLexicons["__audio:ARLXX-a"] && availableLexicons["__audio:LXX-a"] {
+				audioPath = "/lxx_a_audio"
+				audioMod = "LXX-a"
+			}
 		} else {
-			audioPath = "/lxx_audio"
-			audioMod = "LXX"
+			audioPath = "/arlxx_audio"
+			audioMod = "ARLXX"
+			if !availableLexicons["__audio:ARLXX"] && availableLexicons["__audio:LXX"] {
+				audioPath = "/lxx_audio"
+				audioMod = "LXX"
+			}
 		}
 		tag = "grk"
 	} else if book < 40 {
-		audioPath = "/bhs5_audio"
-		audioMod = "BHS5"
+		audioPath = "/ahb_audio"
+		audioMod = "AHB"
+		if !availableLexicons["__audio:AHB"] && availableLexicons["__audio:BHS5"] {
+			audioPath = "/bhs5_audio"
+			audioMod = "BHS5"
+		}
 		tag = "heb"
+	} else if !availableLexicons["__audio:AGNT"] && availableLexicons["__audio:OGNT"] {
+		audioPath = "/ognt_audio"
+		audioMod = "OGNT"
 	}
 	audioFile := fmt.Sprintf("%s/%d_%d/%s_%d_%d_%d_%d.mp3", audioPath, book, chapter, audioMod, book, chapter, verse, rWordID)
 	audioFileLex := fmt.Sprintf("%s/%d_%d/lex_%s_%d_%d_%d_%d.mp3", audioPath, book, chapter, audioMod, book, chapter, verse, rWordID)

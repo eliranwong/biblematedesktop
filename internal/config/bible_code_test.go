@@ -117,13 +117,13 @@ func TestLiteralSeptuagintAudioUsesTheTranslation(t *testing.T) {
 }
 
 func TestMarvelSeptuagintAudio(t *testing.T) {
-	if SeptuagintAudioModule("LXX1") != "LXX" || SeptuagintAudioModule("LXX1i") != "LXX" {
+	if SeptuagintAudioModule("LXX1") != "ARLXX" || SeptuagintAudioModule("LXX1i") != "ARLXX" {
 		t.Fatal("LXX1 plays the main Septuagint recording")
 	}
-	if SeptuagintAudioModule("LXX2") != "LXX-a" || SeptuagintAudioModule("LXX2i") != "LXX-a" {
+	if SeptuagintAudioModule("LXX2") != "ARLXX-a" || SeptuagintAudioModule("LXX2i") != "ARLXX-a" {
 		t.Fatal("LXX2 plays the alternate Septuagint recording")
 	}
-	if SeptuagintAudioModule("ARLXX") != "LXX" || SeptuagintAudioModule("ARLXX-a") != "LXX-a" {
+	if SeptuagintAudioModule("ARLXX") != "ARLXX" || SeptuagintAudioModule("ARLXX-a") != "ARLXX-a" {
 		t.Fatal("reader audio changed")
 	}
 	if IsSeptuagintReader("LXX1") || IsSeptuagintReader("LXX2") {
