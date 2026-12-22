@@ -204,7 +204,6 @@ const searchTools = [
   { id: 'Topics', label: 'Topics', icon: 'topic' },
   { id: 'Relationships', label: 'Relationships', icon: 'hub' },
   { id: 'Characters', label: 'Characters', icon: 'person' },
-  { id: 'Names', label: 'Names', icon: 'badge' },
   { id: 'Maps', label: 'Maps', icon: 'map' },
   { id: 'Journey', label: 'Journey', icon: 'route' },
   { id: 'Locations', label: 'Locations', icon: 'place' },

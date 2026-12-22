@@ -4,12 +4,12 @@ BibleMate 內建完全離線的**英文與中文詞彙查詢**彈出視窗，並
 
 ---
 
-## 內建離線辭典
+## 內建離線辭典與資料來源
 
-| 語言 | 辭典資料來源 | 資料庫檔案 | 功能特色 |
-|---|---|---|---|
-| **英文與聖經專名** | Open English WordNet (OEWN) Plus ＋ 聖經人名地名 | `~/biblemate/data/lookup/english.sqlite` | WordNet 釋義、例句、同義詞、詞形還原（`took`／`taken` → `take`），**並整合 3,079 筆聖經專名**（英文、繁體／簡體中文、希伯來文／希臘文原詞、音譯、詞源含義、出現次數、可點擊首次出現經文、詞典／人物／地點連結與別名參照） |
-| **中文** | 萌典（MOEDict）＋ CC-CEDICT | `~/biblemate/data/lookup/chinese.sqlite` | 支援繁體與簡體中文、漢語拼音與注音讀音、釋義、例句及相關詞彙跳轉 |
+| 資料庫檔案 | 資料來源與授權 | 功能特色 |
+|---|---|---|
+| `~/biblemate/data/lookup/english.sqlite` | **[Open English WordNet (OEWN) Plus](https://en-word.net/)**（`CC BY 4.0`）＋ **[AccordBible Bible Names](https://github.com/accordbible/bible-names)**（簡體中文經 [OpenCC](https://github.com/BYVoid/OpenCC) 轉換） | WordNet 釋義、例句、同義詞、詞形還原（`took`／`taken` → `take`），**並整合 3,079 筆聖經專名**（英文、繁體／簡體中文、希伯來文／希臘文原詞、音譯、詞源含義、出現次數、可點擊首次出現經文、詞典／人物／地點連結與別名參照） |
+| `~/biblemate/data/lookup/chinese.sqlite` | **[萌典（MOEDict）](https://github.com/g0v/moedict-data)**（教育部重編國語辭典修訂本）＋ **[CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cedict)**（`CC BY-SA 4.0`） | 支援繁體與簡體中文、漢語拼音與注音讀音、中中與中英釋義、例句及相關詞彙跳轉（同時顯示 `english.sqlite` 中符合的聖經專名） |
 
 > [!TIP]
 > 以上兩個 SQLite 資料庫可透過**設定 → 檢查資料庫更新**自動下載，或手動放入 `~/biblemate/data/lookup/` 後點擊**重新掃描資料**。

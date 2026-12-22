@@ -4,12 +4,12 @@ BibleMate includes a built-in, completely offline **English & Chinese Word Looku
 
 ---
 
-## Dictionaries Included
+## Dictionaries Included & Data Sources
 
-| Language | Dataset | Database File | Features |
-|---|---|---|---|
-| **English & Biblical Names** | Open English WordNet (OEWN) Plus + Biblical Names | `~/biblemate/data/lookup/english.sqlite` | WordNet definitions, examples, synonyms, inflected-form lemmatization (`took` / `taken` → `take`), **plus 3,079 Biblical Names** (English, Traditional & Simplified Chinese, Hebrew/Greek lexeme, transliteration, etymological meaning, occurrence count, clickable first occurrence, Lexicon/People/Locations links, and curated aliases) |
-| **Chinese** | MOEDict + CC-CEDICT | `~/biblemate/data/lookup/chinese.sqlite` | Traditional & Simplified Chinese support, Pinyin & Zhuyin readings, definitions, examples, and clickable related entries |
+| Database File | Datasets & Sources | Features |
+|---|---|---|
+| `~/biblemate/data/lookup/english.sqlite` | **[Open English WordNet (OEWN) Plus](https://en-word.net/)** (`CC BY 4.0`) + **[AccordBible Bible Names](https://github.com/accordbible/bible-names)** (Simplified Chinese via [OpenCC](https://github.com/BYVoid/OpenCC)) | WordNet definitions, examples, synonyms, inflected-form lemmatization (`took` / `taken` → `take`), **plus 3,079 Biblical Names** (English, Traditional & Simplified Chinese, Hebrew/Greek lexeme, transliteration, etymological meaning, occurrence count, clickable first occurrence, Lexicon/People/Locations links, and curated aliases) |
+| `~/biblemate/data/lookup/chinese.sqlite` | **[MOEDict (萌典)](https://github.com/g0v/moedict-data)** (`Taiwan MOE Revised Mandarin Dictionary`) + **[CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cedict)** (`CC BY-SA 4.0`) | Traditional & Simplified Chinese support, Pinyin & Zhuyin readings, Chinese-to-Chinese & Chinese-to-English definitions, examples, and clickable related entries (also surfaces matching Biblical Names from `english.sqlite`) |
 
 > [!TIP]
 > Both SQLite databases are synced automatically when you run **Settings → Check for library updates** (or can be placed manually into `~/biblemate/data/lookup/` followed by **Settings → Rescan Data**).

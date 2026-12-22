@@ -302,24 +302,47 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
   const store = useAppStore()
   const { promptAudioDownload } = useAudioDownload()
 
-  document.addEventListener('mousedown', (ev) => {
+  let lastTouchTime = 0
+  let pointerEndTimer: number | null = null
+  const onPointerStart = (target: Element | null) => {
+    if (pointerEndTimer !== null) {
+      window.clearTimeout(pointerEndTimer)
+      pointerEndTimer = null
+    }
     pointerDown = true
-    const target = ev.target as Element | null
-    // The tool + button and the empty-tab list sit in the tool pane. A click
-    // there opens a tool, so it must not wipe the selection it should search.
-    const launching = !!target?.closest('.bm-tool-launch')
-    downArea = launching ? '' : areaOf(target)
+    // Clicking/tapping a button, toolbar, or floating lookup/launch control must
+    // never wipe the saved selection that the button is about to search or look up.
+    const keepSelection = !!target?.closest?.('.bm-tool-launch, .bm-lookup-fab, .bm-english-lookup, .bm-quick-search, .q-header, .q-footer, button, .q-btn')
+    downArea = keepSelection ? '' : areaOf(target)
     const live = currentPick()
     if (live.area === 'bible' && live.text) biblePick = live.text
     else if (live.area === 'tool' && live.text) toolPick = live.text
-  }, true)
-  document.addEventListener('mouseup', () => {
-    window.setTimeout(() => {
+  }
+  const onPointerEnd = () => {
+    if (pointerEndTimer !== null) window.clearTimeout(pointerEndTimer)
+    pointerEndTimer = window.setTimeout(() => {
       pointerDown = false
-    }, 0)
+      pointerEndTimer = null
+    }, 120)
+  }
+
+  document.addEventListener('touchstart', (ev) => {
+    lastTouchTime = Date.now()
+    onPointerStart(ev.target as Element | null)
+  }, { passive: true, capture: true })
+  document.addEventListener('touchend', onPointerEnd, { passive: true, capture: true })
+  document.addEventListener('touchcancel', onPointerEnd, { passive: true, capture: true })
+  document.addEventListener('pointerdown', (ev) => {
+    onPointerStart(ev.target as Element | null)
   }, true)
+  document.addEventListener('pointerup', onPointerEnd, true)
+  document.addEventListener('mousedown', (ev) => {
+    onPointerStart(ev.target as Element | null)
+  }, true)
+  document.addEventListener('mouseup', onPointerEnd, true)
   document.addEventListener('selectionchange', rememberSelection)
   document.addEventListener('mouseup', rememberSelection)
+  document.addEventListener('touchend', rememberSelection, { passive: true })
   document.addEventListener('keyup', rememberSelection)
   document.addEventListener('select', rememberSelection, true)
 
@@ -359,6 +382,13 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
   }, true)
 
   document.addEventListener('contextmenu', (ev) => {
+    // On touch devices, long-pressing a word fires `contextmenu`.
+    // Do not hijack it so native text selection works; Verse Tools stays
+    // accessible via the Verse Tools toolbar button and mouse right-click.
+    const pointerType = (ev as PointerEvent).pointerType
+    if (pointerType === 'touch' || pointerType === 'pen' || (!pointerType && Date.now() - lastTouchTime < 1500)) {
+      return
+    }
     const target = ev.target as Element | null
     const verse = target?.closest?.('verse')
     if (!verse) return

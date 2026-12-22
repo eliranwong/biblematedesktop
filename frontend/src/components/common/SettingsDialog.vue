@@ -404,8 +404,8 @@
         </q-input>
 
         <q-separator />
-        <div class="text-subtitle2">{{ store.t('Semantic Searches') }}</div>
-        <div class="text-caption text-grey-7">{{ store.t('How many closest articles or verses to keep when a search ranks by meaning.') }}</div>
+        <div class="text-subtitle2">{{ store.t('Smart Searches') }}</div>
+        <div class="text-caption text-grey-7">{{ store.t('How many closest articles or verses to keep for offline fuzzy and smart searches.') }}</div>
         <div class="bm-grid">
           <div class="bm-span-6">
             <div class="text-caption">{{ store.t('Similar articles') }}: {{ store.settings.top_similar_entries || 5 }}</div>
@@ -432,17 +432,6 @@
             />
           </div>
         </div>
-        <q-input
-          v-model="store.settings.ollama_server"
-          outlined
-          dense
-          clearable
-          autocomplete="off"
-          class="q-mt-sm"
-          :label="store.t('Ollama server')"
-          placeholder="http://127.0.0.1:11434"
-        />
-        <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Ollama setup instructions')" @click="openLink(ollamaDocsURL)" />
 
         <q-separator />
         <div class="text-subtitle2">{{ store.t('BibleMate Agents') }}</div>

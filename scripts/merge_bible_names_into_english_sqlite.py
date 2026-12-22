@@ -239,7 +239,7 @@ def merge(src_db: str, out_db: str, features_dir: str, master_tsv: str) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--src-db", default="~/biblemate/data/lookup/wordnet.sqlite")
+    p.add_argument("--src-db", default="~/biblemate/data/lookup/english.sqlite")
     p.add_argument("--out-db", default="~/biblemate/data/lookup/english.sqlite")
     p.add_argument("--features-dir", default="/Users/admin/dev/bible-names/v3_additional_features")
     p.add_argument("--master-tsv", default="/Users/admin/dev/bible-names/rebuild_v2_with_v3_fixes_applied/name_master.tsv")

@@ -1,6 +1,6 @@
 # 研經與參考資料搜索
 
-BibleMate AI Desktop 內建 **12 種專業參考與探索工具**——其中多數支援透過 Ollama 進行**語義搜索**，同時也支援關鍵字與瀏覽模式。
+BibleMate AI Desktop 內建 **11 種專業參考與探索工具**——皆使用輕量級**離線標題索引**（`~/biblemate/data/study_titles.sqlite`，約 9.9 MB），並在精確標題未命中時自動啟用純 Go **模糊、發音與同義詞回退搜索**（可容忍如 `Abarham` → `Abraham`、`Nebuchadnezer` → `Nebuchadnezzar` 等拼寫錯誤，以及 `Melchisedek` ↔ `Melchizedek`、`Cesarea` ↔ `Caesarea` 等譯名變體，完全無需 Ollama 或向量資料庫）。
 
 > [!TIP]
 > **使用選取文字搜索**：在聖經區或工具區選取文字後，從**左側導覽選單**或 **`+` 新增工具分頁**選單開啟任意搜索工具（`Parallels`、`Promises`、`Topics`、`Relationships`、`Characters`、`Names`、`Maps`、`Journey`、`Locations`、`Dictionaries`、`Encyclopedias` 或 `Lexicons`），工具會在開啟時自動搜索所選文字（若兩區均有選區，聖經區優先）。

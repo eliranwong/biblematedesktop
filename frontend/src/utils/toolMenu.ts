@@ -8,13 +8,13 @@ export const toolOptions = [
   'VerseComparison', 'Timelines', 'Chronology', 'Audio', 'Podcast',
   'ReadingPlan', 'Books', 'BookNote', 'ChapterNote', 'VerseNote', 'Notepad', 'MultiTool',
   'Verses', 'Parallels', 'Promises', 'Topics', 'Relationships',
-  'Characters', 'Names', 'Maps', 'Journey', 'Locations', 'Dictionaries',
+  'Characters', 'Maps', 'Journey', 'Locations', 'Dictionaries',
   'Encyclopedias', 'Lexicons', 'Agents',
 ]
 
 export const searchToolIds = [
   'Verses', 'Parallels', 'Promises', 'Topics', 'Relationships',
-  'Characters', 'Names', 'Maps', 'Journey', 'Locations', 'Dictionaries',
+  'Characters', 'Maps', 'Journey', 'Locations', 'Dictionaries',
   'Encyclopedias', 'Lexicons',
 ]
 

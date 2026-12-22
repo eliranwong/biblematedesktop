@@ -4,9 +4,10 @@
 
 ## SQLite 連線池與記憶體查詢（`internal/db/`）
 
-- `internal/db/pool.go` 管理 `~/biblemate/data/` 與 `~/biblemate/data_custom/` 下 `.bible`、`.commentary`、`.lexicon`、`.book`、`.clause`、`morphology.sqlite`、`images.sqlite` 與 `vectors/*.db` 的並行讀取存取。
+- `internal/db/pool.go` 管理 `~/biblemate/data/` 與 `~/biblemate/data_custom/` 下 `.bible`、`.commentary`、`.lexicon`、`.book`、`.clause`、`morphology.sqlite`、`images.sqlite`、`study_titles.sqlite`（取代舊版 2.2 GB 的 `vectors/*.db` 標題表）與 `lookup/*.sqlite` 的並行讀取存取。
 - `internal/db/tooltips.go` 提供 2 毫秒內的記憶體查詢，支援希伯來文／希臘文形態學與 Strong's 詞典。
-- `internal/db/vectors.go` 在執行語義搜索時，對本地向量嵌入執行餘弦相似度排序。
+- `internal/db/fuzzy.go` 提供基於 `study_titles.sqlite`（由 `scripts/build_study_titles_sqlite.py` 建置）的離線模糊（Damerau-Levenshtein＋字元 trigram）、聖經發音正規化與 WordNet 詞形／同義詞回退搜索。
+- `internal/db/smart_search.go` 提供離線**智能聖經搜索**：以記憶體倒排索引（含 CJK 雙字 bigram）、`english.sqlite`（WordNet）的英文詞形／同義詞與古英語擴展、`chinese.sqlite`（萌典）的中文同義詞與繁簡互通擴展，並結合 Okapi BM25 與多概念覆蓋加權排序。
 
 ---
 
@@ -65,3 +66,51 @@
 
 > [!NOTE]
 > 組織管理員需於 **Organization Settings → Personal access tokens → Settings** 中允許使用 Fine-grained PAT。將成員移出組織後，其權杖將立即失去後續下載權限。
+
+---
+
+## 重建詞彙查詢資料庫（`~/biblemate/data/lookup/`）
+
+離線詞彙查詢所使用的 SQLite 資料庫（`english.sqlite` 與 `chinese.sqlite`）皆可透過 `scripts/` 中的 Python 腳本重複建置。每當上游資料更新時，重新執行對應腳本並重新打包發布即可。
+
+### 前置需求
+- Python 3.10+（僅使用標準函式庫，無需額外 `pip` 套件）
+- `opencc` 命令列工具（合併聖經專名時用於繁轉簡）：
+  - macOS：`brew install opencc`
+  - Ubuntu／Debian：`sudo apt install opencc`
+
+### 1. 重建 `english.sqlite`（WordNet ＋ 聖經專名）
+
+1. **建置 WordNet 基底**（來源：[Open English WordNet (OEWN) Plus](https://en-word.net/downloads) 的 WN-LMF `.xml.gz` 與 WNDB `.zip`）：
+   ```bash
+   python3 scripts/build_wordnet_sqlite.py \
+     --xml /path/to/oewn-2026-plus.xml.gz \
+     --zip /path/to/oewn-2026-plus.zip \
+     --out ~/biblemate/data/lookup/english.sqlite
+   ```
+2. **合併（或重新合併）聖經專名**（來源：[accordbible/bible-names](https://github.com/accordbible/bible-names) 的 `v3_additional_features` 與 `rebuild_v2_with_v3_fixes_applied/name_master.tsv`）：
+   ```bash
+   python3 scripts/merge_bible_names_into_english_sqlite.py \
+     --src-db ~/biblemate/data/lookup/english.sqlite \
+     --out-db ~/biblemate/data/lookup/english.sqlite \
+     --features-dir /path/to/bible-names/v3_additional_features \
+     --master-tsv /path/to/bible-names/rebuild_v2_with_v3_fixes_applied/name_master.tsv
+   ```
+   - 此步驟具**冪等性**：僅會重建 `bible_names` 與 `bible_name_aliases` 資料表（保留 WordNet 資料表），以 `opencc -c t2s.json` 自動生成簡體中文欄位，並重建索引與執行 `VACUUM`。
+   - 若僅更新 `bible-names`，只需重跑步驟 2 即可。
+
+### 2. 重建 `chinese.sqlite`（萌典 ＋ CC-CEDICT）
+
+下載最新 [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cedict)（`cedict_1_0_ts_utf-8_mdbg.txt.gz`）與 [萌典（MOEDict）](https://github.com/g0v/moedict-data)（`dict-revised.json.xz` 或 `.json`），然後執行：
+```bash
+python3 scripts/build_chinese_dict_sqlite.py \
+  --cedict /path/to/cedict_1_0_ts_utf-8_mdbg.txt.gz \
+  --moedict /path/to/dict-revised.json.xz \
+  --out ~/biblemate/data/lookup/chinese.sqlite
+```
+
+### 3. 驗證
+執行 Go 查詢單元測試以驗證重建結果：
+```bash
+go test -v ./internal/db/... -run "TestLookup"
+```

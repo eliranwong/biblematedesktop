@@ -20,7 +20,7 @@
 | **深色模式** | `dark_mode` | `true` | 以深色顯示視窗，並自動調整傳統註釋書的 HTML 配色以保持清晰可讀。*（註：頂部工具列現已改為全螢幕按鈕，深淺色模式請在此切換。）* |
 | **聖經網格** | `simple_bible_menu` | `false` | 使用書卷 → 篇章 → 節三步驟網格選單，適合行動裝置螢幕。 |
 | **主區對比** | `compare_chapter_in_bible_area` | `false` | 在聖經區域而非工具區域開啟**整章對照**。 |
-| **懸停提示** | `hover_tooltip` | `true` | 滑鼠停留在字詞上時顯示簡短的原文／Strong's 編號說明。 |
+| **懸停提示** | `hover_tooltip` | `false` | 滑鼠停留在字詞上時顯示簡短的原文／Strong's 編號說明。 |
 | **反向逐詞對照** | `reverse_interlinear` | `false` | 在譯本裡，於每個已標記的 `wh`、`wl` 或 `w` 詞後，以上標顯示形態學資料裡的 `FormattedWord`。在 **AHGB**、**ARLXX** 和 **ARLXX-a** 裡，以同樣方式顯示英文釋義：AHGB 用 `morphology.sqlite` 的 `Translation`，ARLXX 與 ARLXX-a 用 `morphologyLXX.sqlite` 的 `RefinedTranslation`。釋義是空白的詞保持原樣。`~/biblemate/data/original/` 裡的其他版本維持不變。若同時開啟**對應用詞**，譯本上的順序是譯文、這個詞形、然後對應詞。 |
 | **較大逐詞對照** | `bigger_interlinear` | `false` | 反向逐詞對照的詞、AHGB／ARLXX／ARLXX-a 的英文釋義，以及對應詞，都與它們所跟隨的詞同樣大小，各跟在一個空格之後，不再是上標。在這三個讀本裡，釋義與希伯來文或希臘文單詞同樣大小。 |
 | **AHGB 聖經** | `show_ahgb_bibles` | `true` | 在左側選單顯示 AHGB、AHGB-Int、AHGB-Par、AHGB-Dis 和 AHGB-Lin。 |
@@ -40,14 +40,14 @@
 
 ---
 
-### 2. 語義搜索（Semantic Searches）
+### 2. 智能搜索（Smart Searches）
 
-控制依語義相似度（Ollama 向量搜索）排序時保留的最接近文章或經節數量：
+控制離線模糊／發音參考搜索與智能聖經搜索（BM25 + WordNet 詞形／同義詞擴展）保留的最接近文章或經節數量：
 
 | 選項 | 設定鍵 | 預設值 | 範圍 | 說明 |
 |---|---|---|---|---|
-| **相似文章** | `top_similar_entries` | `5` | `3`–`30` | 語義參考搜索中傳回的最接近文章數量上限。 |
-| **相似經文** | `top_similar_verses` | `20` | `5`–`100` | 語義經文搜索中傳回的最接近經節數量上限。 |
+| **相似文章** | `top_similar_entries` | `5` | `3`–`30` | 模糊／發音回退參考搜索中傳回的最接近文章數量上限。 |
+| **相似經文** | `top_similar_verses` | `20` | `5`–`100` | 智能聖經搜索中傳回的最接近經節數量上限。 |
 
 ---
 
@@ -134,7 +134,7 @@
 | `default_tool` | `"Agents"` | 全新啟動時預設開啟的工具 |
 | `compare_chapter_verse_by_verse` | `false` | 整章對照中採用逐節對比或並排檢視 |
 | `compare_chapter_diff` | `false` | 啟用整章對照用詞差異反白 |
-| `search_mode` | `1` | `1`=字面、`2`=正則表達式、`3`=語義 |
+| `search_mode` | `1` | `1`=字面、`2`=正則表達式、`3`=智能 |
 | `search_case_sensitivity` | `false` | 字面搜索是否區分大小寫 |
 | `layout` | `2` | `1`=只顯示聖經區、`2`=聖經區 + 工具區、`3`=只顯示工具區 |
 | `layout_swap_button` | `true` | 顯示浮動佈局切換按鈕 |

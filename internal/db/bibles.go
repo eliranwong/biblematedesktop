@@ -971,16 +971,12 @@ func SearchBibleContent(
 	refs := p.ExtractAllReferences(userInput, strings.Contains(userInput, `<ref onclick="bcv(`))
 
 	if searchMode == 3 && len(refs) == 0 {
-		if len(queryVector) == 0 || vectorDBPath == "" {
-			return resp
-		}
 		if topSimilar <= 0 {
 			topSimilar = 20
 		}
-		hits := SearchBibleVectors(vectorDBPath, queryVector, topSimilar, bookFilter)
-		for _, h := range hits {
-			refs = append(refs, parser.VerseRef{Book: h.Book, Chapter: h.Chapter, Verse: h.Verse})
-		}
+		// Offline Smart Search (BM25 + WordNet lemma/synonym expansion) over the
+		// active Bible DB; vectorDBPath carries english.sqlite when available.
+		refs = append(refs, SearchBibleSmart(dbPaths[0], vectorDBPath, userInput, topSimilar, bookFilter)...)
 	}
 
 	if len(refs) > 0 {

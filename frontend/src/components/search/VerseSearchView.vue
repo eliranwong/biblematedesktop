@@ -32,7 +32,7 @@
         :options="[
           { label: store.t('Literal'), value: 1 },
           { label: store.t('Regex'), value: 2 },
-          { label: store.t('Semantic'), value: 3 },
+          { label: store.t('Smart'), value: 3 },
         ]"
         emit-value
         map-options
@@ -851,7 +851,7 @@ async function runSearch() {
       })
     }
     if (searchMode.value === 3 && !results.value.length) {
-      $q.notify({ message: store.t('No similar verses. Semantic search uses the local paraphrase-multilingual model.'), type: 'warning' })
+      $q.notify({ message: store.t('No matching verses found.'), type: 'warning' })
     }
     await loadMorphology()
   } finally {

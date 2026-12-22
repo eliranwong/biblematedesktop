@@ -300,13 +300,11 @@ func (e *Engine) searchVerses(q string, mode int, lang string, custom bool) stri
 		}
 	}
 	top := e.Cfg.GetSettings().TopSimilarVerses
-	var queryVector []float32
-	vectorPath := ""
+	englishDB := ""
 	if mode == 3 {
-		vectorPath = filepath.Join(e.Cfg.DataDir, "vectors", "bible.db")
-		queryVector, _ = db.EmbedQuery(query, e.Cfg.GetSettings().OllamaServer)
+		englishDB = filepath.Join(e.Cfg.DataDir, "lookup", "english.sqlite")
 	}
-	res := db.SearchBibleContent(query, paths, books, mode, top, false, e.Cfg.GetSettings().VersesLimit, lang, false, vectorPath, queryVector)
+	res := db.SearchBibleContent(query, paths, books, mode, top, false, e.Cfg.GetSettings().VersesLimit, lang, false, englishDB, nil)
 	var lines []string
 	for _, r := range res.Results {
 		lines = append(lines, fmt.Sprintf("(%s) %s", r.Ref, r.Content))

@@ -1,6 +1,6 @@
 # Study & Reference Search
 
-BibleMate AI Desktop includes **12 specialized reference & discovery tools**—many supporting **Semantic Search** via Ollama alongside keyword and browse modes.
+BibleMate AI Desktop includes **11 specialized reference & discovery tools**—all powered by a lightweight **offline title index** (`~/biblemate/data/study_titles.sqlite`, ~9.9 MB) with pure-Go **fuzzy, phonetic, and WordNet synonym fallback** when an exact title isn't found (catching typos like `Abarham` → `Abraham`, `Nebuchadnezer` → `Nebuchadnezzar`, and spelling variants like `Melchisedek` ↔ `Melchizedek` or `Cesarea` ↔ `Caesarea` with zero Ollama or vector database required).
 
 > [!TIP]
 > **Search with Selected Text**: Highlight text in the Bible Area or Tool Area and open any search tool (`Parallels`, `Promises`, `Topics`, `Relationships`, `Characters`, `Names`, `Maps`, `Journey`, `Locations`, `Dictionaries`, `Encyclopedias`, or `Lexicons`) from the **Left Drawer** or the **`+` Add Tool Tab** menu. The tool opens and searches your selected text automatically (Bible Area selection takes priority if text is selected in both areas).

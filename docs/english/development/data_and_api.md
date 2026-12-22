@@ -4,9 +4,10 @@
 
 ## SQLite Pool & In-Memory Lookups (`internal/db/`)
 
-- `internal/db/pool.go` manages concurrent read access to `.bible`, `.commentary`, `.lexicon`, `.book`, `.clause`, `morphology.sqlite`, `images.sqlite`, and `vectors/*.db` under `~/biblemate/data/` and `~/biblemate/data_custom/`.
+- `internal/db/pool.go` manages concurrent read access to `.bible`, `.commentary`, `.lexicon`, `.book`, `.clause`, `morphology.sqlite`, `images.sqlite`, `study_titles.sqlite` (replacing the legacy 2.2 GB `vectors/*.db` title tables), and `lookup/*.sqlite` under `~/biblemate/data/` and `~/biblemate/data_custom/`.
 - `internal/db/tooltips.go` provides sub-2ms in-memory lookups for Hebrew/Greek word morphology and Strong's lexicons.
-- `internal/db/vectors.go` performs cosine similarity ranking against local vector embeddings when Semantic Search is used.
+- `internal/db/fuzzy.go` provides offline fuzzy (Damerau-Levenshtein + character trigrams), biblical phonetic normalization, and WordNet lemma/synonym fallback over `study_titles.sqlite` (built via `scripts/build_study_titles_sqlite.py`).
+- `internal/db/smart_search.go` provides offline **Smart Bible Search** using an in-memory inverted index (with CJK bigrams), English lemma/inflection/synonym + KJV archaic expansion via `english.sqlite` (WordNet), Chinese MOEDict synonym + TC↔SC expansion via `chinese.sqlite`, and Okapi BM25 ranking with a multi-concept coverage bonus.
 
 ---
 
@@ -65,3 +66,51 @@ A single **Fine-grained Personal Access Token (PAT)** (recommended over Classic 
 
 > [!NOTE]
 > Organization administrators must allow Fine-grained PATs under **Organization Settings → Personal access tokens → Settings**. Removing a member from the organization immediately revokes their token's access to future downloads.
+
+---
+
+## Rebuilding Word Lookup Databases (`~/biblemate/data/lookup/`)
+
+The offline Word Lookup SQLite databases (`english.sqlite` and `chinese.sqlite`) are built by repeatable Python scripts in `scripts/`. Whenever any upstream dataset updates, re-run the corresponding script and redistribute the updated `.sqlite` archive.
+
+### Prerequisites
+- Python 3.10+ (standard library only; no `pip` dependencies required)
+- `opencc` CLI (for Traditional → Simplified Chinese conversion when merging Bible Names):
+  - macOS: `brew install opencc`
+  - Ubuntu/Debian: `sudo apt install opencc`
+
+### 1. Rebuild `english.sqlite` (WordNet + Biblical Names)
+
+1. **Build the WordNet base** from [Open English WordNet (OEWN) Plus](https://en-word.net/downloads) (WN-LMF `.xml.gz` + WNDB `.zip` for irregular `*.exc` tables):
+   ```bash
+   python3 scripts/build_wordnet_sqlite.py \
+     --xml /path/to/oewn-2026-plus.xml.gz \
+     --zip /path/to/oewn-2026-plus.zip \
+     --out ~/biblemate/data/lookup/english.sqlite
+   ```
+2. **Merge (or re-merge) Biblical Names** from [accordbible/bible-names](https://github.com/accordbible/bible-names) (`v3_additional_features` + `rebuild_v2_with_v3_fixes_applied/name_master.tsv`):
+   ```bash
+   python3 scripts/merge_bible_names_into_english_sqlite.py \
+     --src-db ~/biblemate/data/lookup/english.sqlite \
+     --out-db ~/biblemate/data/lookup/english.sqlite \
+     --features-dir /path/to/bible-names/v3_additional_features \
+     --master-tsv /path/to/bible-names/rebuild_v2_with_v3_fixes_applied/name_master.tsv
+   ```
+   - This step is **idempotent**: it drops and recreates only `bible_names` and `bible_name_aliases` (leaving the WordNet tables untouched), converts `ABT_TC` and `meaning_TC` to Simplified Chinese via `opencc -c t2s.json`, rebuilds indexes, and runs `VACUUM`.
+   - If only `bible-names` changed, you only need to re-run step 2.
+
+### 2. Rebuild `chinese.sqlite` (MOEDict + CC-CEDICT)
+
+Download the latest [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cedict) (`cedict_1_0_ts_utf-8_mdbg.txt.gz`) and [MOEDict](https://github.com/g0v/moedict-data) (`dict-revised.json.xz` or `.json`), then run:
+```bash
+python3 scripts/build_chinese_dict_sqlite.py \
+  --cedict /path/to/cedict_1_0_ts_utf-8_mdbg.txt.gz \
+  --moedict /path/to/dict-revised.json.xz \
+  --out ~/biblemate/data/lookup/chinese.sqlite
+```
+
+### 3. Verify
+Run the Go lookup tests against the rebuilt databases:
+```bash
+go test -v ./internal/db/... -run "TestLookup"
+```

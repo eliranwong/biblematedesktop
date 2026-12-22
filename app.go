@@ -809,11 +809,7 @@ func (a *App) searchBible(query string, bibles []string, bookFilter []int, mode 
 	if refs, ok, _ := db.IndexEntryRefs(filepath.Join(a.cfg.DataDir, "data", "biblePeople.data"), filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), query, s.UiLanguage, 0); ok {
 		return db.LoadIndexedVerses(paths, refs, s.UiLanguage, limit)
 	}
-	var queryVector []float32
-	if mode == 3 {
-		queryVector, _ = db.EmbedQuery(query, s.OllamaServer)
-	}
-	return db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, limit, s.UiLanguage, true, filepath.Join(a.cfg.DataDir, "vectors", "bible.db"), queryVector)
+	return db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, limit, s.UiLanguage, true, a.lookupDBPath("english.sqlite"), nil)
 }
 
 // --- Tooltips ---
@@ -1066,15 +1062,14 @@ func (a *App) GetCollectionList(table, query string) CollectionSearch {
 		return CollectionSearch{Entries: list}
 	}
 	table = db.SafeCollectionTable(table)
-	vec, err := db.EmbedQuery(query, a.cfg.GetSettings().OllamaServer)
-	if err != nil || table == "" {
+	if table == "" {
 		return CollectionSearch{Entries: list}
 	}
 	top := a.cfg.GetSettings().TopSimilarEntries
 	if top <= 0 {
 		top = 5
 	}
-	hits := db.SearchStudySimilar(filepath.Join(a.cfg.DataDir, "vectors", "collection.db"), table, vec, top)
+	hits := db.SearchStudyFuzzy(db.StudyTitlesPath(a.cfg.DataDir, "collection.db"), table, a.lookupDBPath("english.sqlite"), query, top)
 	keys := make([]string, 0, len(hits))
 	for _, hit := range hits {
 		keys = append(keys, hit.Path)
@@ -1156,15 +1151,11 @@ func (a *App) studyTitleOrSimilar(dbPath, table, query string, limit int) StudyS
 	if len(hits) > 0 || strings.TrimSpace(query) == "" {
 		return StudySearch{Hits: hits}
 	}
-	vec, err := db.EmbedQuery(query, a.cfg.GetSettings().OllamaServer)
-	if err != nil {
-		return StudySearch{Hits: hits}
-	}
 	top := a.cfg.GetSettings().TopSimilarEntries
 	if top <= 0 {
 		top = 5
 	}
-	similar := db.SearchStudySimilar(dbPath, table, vec, top)
+	similar := db.SearchStudyFuzzy(dbPath, table, a.lookupDBPath("english.sqlite"), query, top)
 	if similar == nil {
 		similar = []db.StudyHit{}
 	}
@@ -1172,19 +1163,19 @@ func (a *App) studyTitleOrSimilar(dbPath, table, query string, limit int) StudyS
 }
 
 func (a *App) ListDictionaryTitles(offset, limit int) []db.StudyHit {
-	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", "dictionary.db"), "Dictionary", offset, limit)
+	return db.ListStudyTitles(db.StudyTitlesPath(a.cfg.DataDir, "dictionary.db"), "Dictionary", offset, limit)
 }
 
 func (a *App) SearchDictionaryTitles(query string, limit int) StudySearch {
-	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "dictionary.db"), "Dictionary", query, limit)
+	return a.studyTitleOrSimilar(db.StudyTitlesPath(a.cfg.DataDir, "dictionary.db"), "Dictionary", query, limit)
 }
 
 func (a *App) ListEncyclopediaTitles(table string, offset, limit int) []db.StudyHit {
-	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", "encyclopedia.db"), table, offset, limit)
+	return db.ListStudyTitles(db.StudyTitlesPath(a.cfg.DataDir, "encyclopedia.db"), table, offset, limit)
 }
 
 func (a *App) SearchEncyclopediaTitles(table, query string, limit int) StudySearch {
-	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "encyclopedia.db"), table, query, limit)
+	return a.studyTitleOrSimilar(db.StudyTitlesPath(a.cfg.DataDir, "encyclopedia.db"), table, query, limit)
 }
 
 func (a *App) SearchEXLBTitles(kind, query string, limit int) StudySearch {

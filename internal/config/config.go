@@ -277,7 +277,7 @@ func DefaultUserSettings() UserSettings {
 		WorkspaceBackend:        "agy",
 		UiLanguage:              "eng",
 		DarkMode:                true,
-		HoverTooltip:            true,
+		HoverTooltip:            false,
 		LxxPairMinConf:          50,
 		LxxShowMappedWords:      false,
 		ReverseInterlinear:      false,

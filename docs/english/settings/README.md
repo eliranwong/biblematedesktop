@@ -20,7 +20,7 @@ Changes in the Settings dialog take effect after clicking **Save** (theme colors
 | **Dark Mode** | `dark_mode` | `true` | Use dark colors for the window and automatically adapt legacy commentary HTML colors for legibility. *(Note: The top toolbar now hosts the Fullscreen button; toggle Dark Mode here.)* |
 | **Bible Grid** | `simple_bible_menu` | `false` | Use a three-step Book → Chapter → Verse grid menu, ideal for mobile screens. |
 | **Bible Compare** | `compare_chapter_in_bible_area` | `false` | Open **Chapter Comparison** in the Bible Area instead of the Tool Area. |
-| **Hover Tooltip** | `hover_tooltip` | `true` | Show a short original-language / Strong's note when the pointer rests on a word. |
+| **Hover Tooltip** | `hover_tooltip` | `false` | Show a short original-language / Strong's note when the pointer rests on a word. |
 | **Reverse Interlinear** | `reverse_interlinear` | `false` | On a translation, show the original `FormattedWord` as a superscript after each tagged `wh`, `wl`, or `w` word. On **AHGB**, **ARLXX**, and **ARLXX-a**, show an English gloss the same way: `Translation` from `morphology.sqlite` for AHGB, and `RefinedTranslation` from `morphologyLXX.sqlite` for ARLXX and ARLXX-a. A word with an empty gloss stays plain. The other editions in `~/biblemate/data/original/` stay unchanged. When **Mapped words** is also on, the order on a translation is the translation, this word, then the partner. |
 | **Larger Interlinear** | `bigger_interlinear` | `false` | Show the reverse interlinear word, the English gloss on AHGB, ARLXX, and ARLXX-a, and the mapped partner at the same size as the word they follow, each after a space. None of them is a superscript. On those three readers the gloss matches the Hebrew or Greek word. |
 | **AHGB Bibles** | `show_ahgb_bibles` | `true` | Show AHGB, AHGB-Int, AHGB-Par, AHGB-Dis, and AHGB-Lin in the left menu. |
@@ -43,14 +43,14 @@ Changes in the Settings dialog take effect after clicking **Save** (theme colors
 
 ---
 
-### 2. Semantic Searches
+### 2. Smart Searches
 
-Controls how many closest articles or verses are kept when a search ranks by meaning (vector similarity via Ollama):
+Controls how many closest articles or verses are kept for offline fuzzy/phonetic reference search and Smart Bible Search (BM25 + WordNet lemma/synonym expansion):
 
 | Option | Key | Default | Range | Description |
 |---|---|---|---|---|
-| **Similar articles** | `top_similar_entries` | `5` | `3`–`30` | Maximum number of closest reference articles returned in semantic reference searches. |
-| **Similar verses** | `top_similar_verses` | `20` | `5`–`100` | Maximum number of closest verses returned in semantic verse searches. |
+| **Similar articles** | `top_similar_entries` | `5` | `3`–`30` | Maximum number of closest reference articles returned by fuzzy/phonetic fallback search. |
+| **Similar verses** | `top_similar_verses` | `20` | `5`–`100` | Maximum number of closest verses returned by Smart Bible Search. |
 
 ---
 
@@ -137,7 +137,7 @@ Some workspace, tool, and state preferences are managed directly in their respec
 | `default_tool` | `"Agents"` | Default tool on fresh launch |
 | `compare_chapter_verse_by_verse` | `false` | Verse-by-Verse vs. Side-by-Side layout in Chapter Comparison |
 | `compare_chapter_diff` | `false` | Enable word-diff highlighting in Chapter Comparison |
-| `search_mode` | `1` | `1`=Literal, `2`=Regex, `3`=Semantic |
+| `search_mode` | `1` | `1`=Literal, `2`=Regex, `3`=Smart |
 | `search_case_sensitivity` | `false` | Case-sensitive literal search |
 | `layout` | `2` | `1`=Bible Area Only, `2`=Bible + Tool Areas, `3`=Tool Area Only |
 | `layout_swap_button` | `true` | Show floating layout swap button |
