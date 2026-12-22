@@ -69,6 +69,22 @@
             </div>
             <q-slider :model-value="fontSize" :min="50" :max="200" :step="5" label color="primary" @update:model-value="store.settings.font_size = $event" />
           </div>
+          <div class="bm-span-6">
+            <div class="row items-center">
+              <div class="text-caption">{{ store.t('Line Height') }}</div>
+              <q-space />
+              <div class="text-caption">{{ (Number(store.settings.line_height) || 1.6).toFixed(1) }}</div>
+            </div>
+            <q-slider :model-value="Number(store.settings.line_height) || 1.6" :min="1.2" :max="2.2" :step="0.1" label color="primary" @update:model-value="store.settings.line_height = $event" />
+          </div>
+          <div class="bm-span-6">
+            <div class="row items-center">
+              <div class="text-caption">{{ store.t('Reading Width') }}</div>
+              <q-space />
+              <div class="text-caption">{{ (Number(store.settings.max_reading_width) || 0) >= 480 ? `${store.settings.max_reading_width}px` : store.t('Full') }}</div>
+            </div>
+            <q-slider :model-value="Number(store.settings.max_reading_width) || 0" :min="0" :max="1200" :step="40" label color="primary" @update:model-value="store.settings.max_reading_width = $event && $event < 480 ? 480 : ($event || 0)" />
+          </div>
           <div class="bm-span-4">
             <q-input :model-value="colorValue('primary_color', '#827e67')" :label="store.t('Primary')" dense outlined @update:model-value="store.settings.primary_color = String($event || '')">
               <template #prepend>
@@ -110,6 +126,24 @@
                 </q-icon>
               </template>
             </q-input>
+          </div>
+          <div class="bm-span-12 q-mt-xs">
+            <div class="text-caption q-mb-xs">{{ store.t('Highlight Category Labels') }}</div>
+            <div class="row q-col-gutter-xs">
+              <div v-for="(item, colorKey) in store.highlightPalette" :key="colorKey" class="col-6 col-sm-3">
+                <q-input
+                  :model-value="highlightLabelValue(String(colorKey))"
+                  :placeholder="store.t(item.label)"
+                  dense
+                  outlined
+                  @update:model-value="setHighlightLabel(String(colorKey), String($event || ''))"
+                >
+                  <template #prepend>
+                    <div class="bm-swatch" :style="{ background: item.swatch }" />
+                  </template>
+                </q-input>
+              </div>
+            </div>
           </div>
         </div>
         <q-input
@@ -162,8 +196,8 @@
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Toggle Display of Bible Selection Button') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
-            <q-toggle v-model="store.settings.word_lookup_button" :label="store.t('Word Lookup')" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show the floating English & Chinese dictionary lookup button.') }}</q-tooltip>
+            <q-toggle v-model="store.settings.selection_action_bar" :label="store.t('Selection Bar')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show a quick action bar whenever text is selected.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.hover_tooltip" :label="store.t('Hover Tooltip')" />
@@ -173,10 +207,6 @@
             <q-toggle v-model="store.settings.cache_bible_search" :label="store.t('In-Memory Search')">
               <q-tooltip>{{ store.t('Caches recently searched Bibles and the Morphology index in memory for instant search. Disable to minimize RAM usage and use concurrent streaming instead.') }}</q-tooltip>
             </q-toggle>
-          </div>
-          <div class="bm-span-4">
-            <q-toggle v-model="store.settings.keep_audio_playing" :label="store.t('Keep Audio')" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Bible Audio and the Bible Podcast keep playing until another recording starts.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.show_ahgb_bibles" :label="store.t('AHGB Bibles')" />
@@ -201,6 +231,10 @@
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.bigger_interlinear" :label="store.t('Larger Interlinear')" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('Show the reverse interlinear word and the mapped partner at the same size as the translated word, each after a space. The reverse interlinear word is not a superscript.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle v-model="store.settings.keep_audio_playing" :label="store.t('Keep Audio')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Bible Audio and the Bible Podcast keep playing until another recording starts.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle :model-value="store.syncScrollEnabled" :label="store.t('Sync')" @update:model-value="setSyncScroll" />
@@ -408,11 +442,11 @@
         <div class="text-caption text-grey-7">{{ store.t('How many closest articles or verses to keep for offline fuzzy and smart searches.') }}</div>
         <div class="bm-grid">
           <div class="bm-span-6">
-            <div class="text-caption">{{ store.t('Similar articles') }}: {{ store.settings.top_similar_entries || 5 }}</div>
+            <div class="text-caption">{{ store.t('Similar articles') }}: {{ store.settings.top_similar_entries || 20 }}</div>
             <q-slider
-              :model-value="store.settings.top_similar_entries || 5"
+              :model-value="store.settings.top_similar_entries || 20"
               :min="3"
-              :max="30"
+              :max="100"
               :step="1"
               label
               color="primary"
@@ -424,7 +458,7 @@
             <q-slider
               :model-value="store.settings.top_similar_verses || 20"
               :min="5"
-              :max="100"
+              :max="200"
               :step="1"
               label
               color="primary"
@@ -509,6 +543,14 @@
         <q-separator />
         <div class="text-subtitle2">{{ store.t('Data') }}</div>
             <div class="bm-inline">
+              <q-btn
+                outline
+                no-caps
+                color="primary"
+                icon="storage"
+                :label="store.t('Manage Modules')"
+                @click="manageModulesOpen = true"
+              />
               <q-btn
                 outline
                 no-caps
@@ -655,6 +697,7 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+  <ManageModulesDialog v-model="manageModulesOpen" />
 </template>
 
 <script setup lang="ts">
@@ -666,6 +709,7 @@ import { clearTooltipCache } from '../../composables/useTooltip'
 import { setupSyncScrollForActiveTabs } from '../../composables/useSyncScroll'
 import { paneToolOptions, toolIcon, toolLabel } from '../../utils/toolMenu'
 import { useAppStore } from '../../stores/appStore'
+import ManageModulesDialog from './ManageModulesDialog.vue'
 import { isSeptuagintReader } from '../../utils/bibleOptions'
 import {
   SHORTCUT_ITEMS,
@@ -805,6 +849,7 @@ const audioOpen = ref(false)
 const audioLabel = ref('')
 const audioOptions = ref<{ label: string; value: string }[]>([])
 const deleteAudioMode = ref(false)
+const manageModulesOpen = ref(false)
 
 async function onToggleDeleteAudio(val: boolean) {
   if (!val) {
@@ -964,6 +1009,19 @@ function colorValue(key: string, fallback: string) {
   return value || fallback
 }
 
+function highlightLabelValue(colorKey: string) {
+  return String(store.settings.highlight_labels?.[colorKey] || '')
+}
+
+function setHighlightLabel(colorKey: string, val: string) {
+  if (!store.settings.highlight_labels || typeof store.settings.highlight_labels !== 'object') {
+    store.settings.highlight_labels = {}
+  }
+  const clean = val.trim()
+  if (clean) store.settings.highlight_labels[colorKey] = clean
+  else delete store.settings.highlight_labels[colorKey]
+}
+
 function setSyncScroll(val: boolean) {
   store.syncScrollEnabled = !!val
   store.settings.sync = store.syncScrollEnabled
@@ -992,6 +1050,8 @@ watch(
 watch(
   () => [
     store.settings.font_size,
+    store.settings.line_height,
+    store.settings.max_reading_width,
     store.settings.primary_color,
     store.settings.secondary_color,
     store.settings.negative_color,

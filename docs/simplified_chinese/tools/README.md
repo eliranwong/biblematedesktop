@@ -17,4 +17,5 @@ BibleMate AI Desktop 内置一套丰富的研经工具，能够与您的圣经�
 | **圣经语音与广播** | 章节语音、BHS5/OGNT 逐词播放与 `.m3u` 广播 | [圣经语音与广播](tool_audio_podcast.md) |
 | **时间轴、时序、读经计划与参考书** | SVG 时间轴、BCE/CE 时序、365 天读经计划与 `.book` 书库 | [时间轴、时序、读经计划与参考书](tool_timelines_chronology_reading.md) |
 | **笔记、笔记本与同步** | 本地优先 Markdown 笔记、笔记本、Google Drive 同步与 `.zip` 备份 | [笔记、笔记本与同步](tool_notes_notepad.md) |
-| **词汇查询与离线发音** | 离线英文（WordNet）与中文（萌典／CC-CEDICT）查词＋跨平台离线 TTS 发音 | [词汇查询与离线发音](tool_word_lookup.md) |
+| **研经中心（Study Hub）** | 荧光标记（自定义分类名称）、笔记与 `#标签`、背诵经文（间隔重复）与具名研经工作阶段 | [研经中心（Study Hub）](tool_study_hub.md) |
+| **词汇查询与离线发音** | 离线英文、中文、希伯来文与希腊文查词＋原文字词研经＋跨平台离线 TTS 发音 | [词汇查询与离线发音](tool_word_lookup.md) |

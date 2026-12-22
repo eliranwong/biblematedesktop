@@ -10,7 +10,10 @@ BibleMate AI Desktop includes **11 specialized reference & discovery tools**—a
 ## Topical & Thematic Reference
 
 - **Promises (`Promises`)**: Curated topical collection of biblical promises categorized by life situation and theme.
-- **Parallels (`Parallels`)**: Gospel harmonies and Old Testament historical parallels (Kings/Chronicles) displayed side by side.
+- **Parallels (`Parallels`)**: Gospel harmonies and Old Testament historical parallels (Kings/Chronicles) with optional **Side by Side** synoptic grid layout and **Highlight Differences** word-diff highlighting.
+- **Full-Text Content Fallback**: When searching Dictionaries, Encyclopedias, Topics, Characters, or Locations, if neither exact title match nor fuzzy/phonetic title match returns results, BibleMate automatically searches article bodies (`dictionary.data`, `encyclopedia.data`, `exlb3.data`) so conceptual phrases like `"armor of God"` still surface relevant articles.
+- **Study Hub (`StudyHub`)**: Unified view for reviewing **Highlights** (with color filters), searching **Notes & `#tags`**, and practicing **Memory Verses** (with progressive word-hiding, first-letter hints, shuffle, and TTS playback).
+- **Passage Overview**: Available in **Multi-Tool Workspace** and **Verse Tools** — opens **Cross-References**, **Verse Indexes**, **Commentary**, and **Verse Note** together in one layout.
 - **Topics (`Topics`)**: Search across classic topical indexes:
   - `HIT` — Hitchcock's New and Complete Analysis of the Bible
   - `NAV` — Nave's Topical Bible

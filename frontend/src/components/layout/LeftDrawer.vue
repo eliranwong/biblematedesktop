@@ -194,6 +194,7 @@ const studyTools = [
   { id: 'ChapterNote', label: 'Chapter Note', icon: 'edit_note' },
   { id: 'VerseNote', label: 'Verse Note', icon: 'edit_note' },
   { id: 'Notepad', label: 'Notepad', icon: 'note_alt' },
+  { id: 'StudyHub', label: 'Study Hub', icon: 'workspaces' },
   { id: 'MultiTool', label: 'Multi-Tool Workspace', icon: 'dashboard' },
 ]
 

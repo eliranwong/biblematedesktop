@@ -84,12 +84,15 @@ func XrefChartCounts(groups [][][3]int) (map[int]int, map[string]int) {
 }
 
 type BibleSearchResponse struct {
-	Results          []SearchVerseResult `json:"results"`
-	BookCounts       map[int]int         `json:"book_counts"`
-	ChapterCounts    map[string]int      `json:"chapter_counts"`
-	HitCounts        map[int]int         `json:"hit_counts"`
-	HitChapterCounts map[string]int      `json:"hit_chapter_counts"`
-	LimitReached     bool                `json:"limit_reached"`
+	Results            []SearchVerseResult   `json:"results"`
+	BookCounts         map[int]int           `json:"book_counts"`
+	ChapterCounts      map[string]int        `json:"chapter_counts"`
+	HitCounts          map[int]int           `json:"hit_counts"`
+	HitChapterCounts   map[string]int        `json:"hit_chapter_counts"`
+	LimitReached       bool                  `json:"limit_reached"`
+	SmartExpansions    []SmartExpansionGroup `json:"smart_expansions,omitempty"`
+	SmartExactTerms    []string              `json:"smart_exact_terms,omitempty"`
+	SmartExpandedTerms []string              `json:"smart_expanded_terms,omitempty"`
 }
 
 // GetBibleChapter fetches chapter HTML from the Bible table, falling back to Verses table.
@@ -974,9 +977,12 @@ func SearchBibleContent(
 		if topSimilar <= 0 {
 			topSimilar = 20
 		}
-		// Offline Smart Search (BM25 + WordNet lemma/synonym expansion) over the
-		// active Bible DB; vectorDBPath carries english.sqlite when available.
-		refs = append(refs, SearchBibleSmart(dbPaths[0], vectorDBPath, userInput, topSimilar, bookFilter)...)
+		// Offline Smart Search (BM25 + WordNet/MOEDict lemma/synonym + original-language)
+		smartRefs, meta := SearchBibleSmartWithMeta(dbPaths[0], vectorDBPath, userInput, topSimilar, bookFilter)
+		refs = append(refs, smartRefs...)
+		resp.SmartExpansions = meta.Groups
+		resp.SmartExactTerms = meta.ExactTerms
+		resp.SmartExpandedTerms = meta.ExpandedTerms
 	}
 
 	if len(refs) > 0 {

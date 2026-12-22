@@ -46,6 +46,10 @@ export function DeleteBibleAudio(arg1) {
   return window['go']['main']['App']['DeleteBibleAudio'](arg1);
 }
 
+export function DeleteDataModule(arg1, arg2, arg3) {
+  return window['go']['main']['App']['DeleteDataModule'](arg1, arg2, arg3);
+}
+
 export function DeleteTopicNote(arg1) {
   return window['go']['main']['App']['DeleteTopicNote'](arg1);
 }
@@ -374,6 +378,10 @@ export function GetVerseIndexSection(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['GetVerseIndexSection'](arg1, arg2, arg3, arg4);
 }
 
+export function GetWordStudy(arg1) {
+  return window['go']['main']['App']['GetWordStudy'](arg1);
+}
+
 export function GetWorkspaceBackends() {
   return window['go']['main']['App']['GetWorkspaceBackends']();
 }
@@ -400,6 +408,10 @@ export function ImportNotesArchive() {
 
 export function InstallBibleAudio(arg1) {
   return window['go']['main']['App']['InstallBibleAudio'](arg1);
+}
+
+export function InstallDataModule(arg1, arg2, arg3) {
+  return window['go']['main']['App']['InstallDataModule'](arg1, arg2, arg3);
 }
 
 export function LinkNoteHTML(arg1) {
@@ -434,6 +446,10 @@ export function ListEncyclopediaTitles(arg1, arg2, arg3) {
   return window['go']['main']['App']['ListEncyclopediaTitles'](arg1, arg2, arg3);
 }
 
+export function ListInstallableModules(arg1, arg2) {
+  return window['go']['main']['App']['ListInstallableModules'](arg1, arg2);
+}
+
 export function ListLexiconTopics(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['ListLexiconTopics'](arg1, arg2, arg3, arg4);
 }
@@ -464,6 +480,10 @@ export function LookupChineseWord(arg1) {
 
 export function LookupEnglishWord(arg1) {
   return window['go']['main']['App']['LookupEnglishWord'](arg1);
+}
+
+export function LookupOriginalWord(arg1) {
+  return window['go']['main']['App']['LookupOriginalWord'](arg1);
 }
 
 export function NotesSyncStatus() {
@@ -614,6 +634,10 @@ export function SpeakEnglish(arg1, arg2) {
   return window['go']['main']['App']['SpeakEnglish'](arg1, arg2);
 }
 
+export function SpeakOriginal(arg1, arg2) {
+  return window['go']['main']['App']['SpeakOriginal'](arg1, arg2);
+}
+
 export function StreamAIChat(arg1, arg2) {
   return window['go']['main']['App']['StreamAIChat'](arg1, arg2);
 }
@@ -632,4 +656,8 @@ export function TakePendingDeepLink() {
 
 export function VerifyDeveloperDataToken(arg1) {
   return window['go']['main']['App']['VerifyDeveloperDataToken'](arg1);
+}
+
+export function WarmOriginalLookup() {
+  return window['go']['main']['App']['WarmOriginalLookup']();
 }

@@ -2,7 +2,7 @@ import { nextTick, ref } from 'vue'
 import { callGo } from '../bridge/wails'
 import { placeTooltip } from './useTooltip'
 import { selectionForLookup } from './useBibleEvents'
-import { isChineseText } from '../utils/tts'
+import { isChineseText, isGreekText, isHebrewText } from '../utils/tts'
 
 export interface BibleNameAlias {
   nameEn: string
@@ -89,18 +89,53 @@ export interface ChineseLookupResult {
   missing?: boolean
 }
 
+export interface OriginalPrefix {
+  word: string
+  lexeme?: string
+  transliteration?: string
+  gloss?: string
+  morphology?: string
+  lexicalEntry?: string
+}
+
+export interface OriginalWordEntry {
+  language: 'hebrew' | 'greek'
+  word: string
+  lexeme: string
+  transliteration?: string
+  pronunciation?: string
+  gloss?: string
+  interlinear?: string
+  chineseGloss?: string
+  lexicalIds?: string[]
+  morphologies?: string[]
+  sources?: string[]
+  occCount: number
+  matchedAs?: string
+}
+
+export interface OriginalLookupResult {
+  query: string
+  cleaned: string
+  language: 'hebrew' | 'greek' | ''
+  prefixes?: OriginalPrefix[]
+  entries: OriginalWordEntry[]
+  missing?: boolean
+}
+
 type AnchorBox = { left: number; top: number; right: number; bottom: number; width: number; height: number }
 
 export const englishLookupState = ref({
   visible: false,
   placed: false,
   loading: false,
-  mode: 'en' as 'en' | 'zh',
+  mode: 'en' as 'en' | 'zh' | 'orig',
   query: '',
   top: 64,
   left: 16,
   result: null as WordNetLookupResult | null,
   zhResult: null as ChineseLookupResult | null,
+  origResult: null as OriginalLookupResult | null,
   history: [] as string[],
 })
 
@@ -150,10 +185,11 @@ export async function lookupEnglishWord(word: string, opts?: { pushHistory?: boo
     englishLookupState.value.history = []
   }
 
-  const zh = isChineseText(trimmed)
+  const orig = isHebrewText(trimmed) || isGreekText(trimmed)
+  const zh = !orig && isChineseText(trimmed)
   const anchor = lastAnchor || defaultAnchor()
   const guess = placeTooltip(anchor, { width: 380, height: 260 }, { width: window.innerWidth, height: window.innerHeight })
-  englishLookupState.value.mode = zh ? 'zh' : 'en'
+  englishLookupState.value.mode = orig ? 'orig' : zh ? 'zh' : 'en'
   englishLookupState.value.query = trimmed
   englishLookupState.value.visible = true
   englishLookupState.value.top = guess.top
@@ -164,6 +200,7 @@ export async function lookupEnglishWord(word: string, opts?: { pushHistory?: boo
     englishLookupState.value.loading = false
     englishLookupState.value.result = null
     englishLookupState.value.zhResult = null
+    englishLookupState.value.origResult = null
     await nextTick()
     fitEnglishLookup()
     return
@@ -171,25 +208,39 @@ export async function lookupEnglishWord(word: string, opts?: { pushHistory?: boo
 
   englishLookupState.value.loading = true
   try {
-    if (zh) {
+    if (orig) {
+      const res = await callGo<OriginalLookupResult>('LookupOriginalWord', trimmed)
+      if (seq !== lookupSeq) return
+      englishLookupState.value.origResult = res || { query: trimmed, cleaned: trimmed, language: isHebrewText(trimmed) ? 'hebrew' : 'greek', entries: [] }
+      englishLookupState.value.result = null
+      englishLookupState.value.zhResult = null
+    } else if (zh) {
       const res = await callGo<ChineseLookupResult>('LookupChineseWord', trimmed)
       if (seq !== lookupSeq) return
       englishLookupState.value.zhResult = res || { query: trimmed, cleaned: trimmed, moedict: [], cedict: [] }
       englishLookupState.value.result = null
+      englishLookupState.value.origResult = null
     } else {
       const res = await callGo<WordNetLookupResult>('LookupEnglishWord', trimmed)
       if (seq !== lookupSeq) return
       englishLookupState.value.result = res || { query: trimmed, cleaned: trimmed, entries: [] }
       englishLookupState.value.zhResult = null
+      englishLookupState.value.origResult = null
     }
   } catch {
     if (seq !== lookupSeq) return
-    if (zh) {
+    if (orig) {
+      englishLookupState.value.origResult = { query: trimmed, cleaned: trimmed, language: isHebrewText(trimmed) ? 'hebrew' : 'greek', entries: [] }
+      englishLookupState.value.result = null
+      englishLookupState.value.zhResult = null
+    } else if (zh) {
       englishLookupState.value.zhResult = { query: trimmed, cleaned: trimmed, moedict: [], cedict: [] }
       englishLookupState.value.result = null
+      englishLookupState.value.origResult = null
     } else {
       englishLookupState.value.result = { query: trimmed, cleaned: trimmed, entries: [] }
       englishLookupState.value.zhResult = null
+      englishLookupState.value.origResult = null
     }
   } finally {
     if (seq === lookupSeq) {

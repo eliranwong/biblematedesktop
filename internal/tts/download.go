@@ -98,6 +98,40 @@ var linuxModels = map[string]linuxModelSpec{
 		TarURL:    "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-cantonese-hf-xiaomaiiwn.tar.bz2",
 		TargetDir: "vits-cantonese-hf-xiaomaiiwn",
 	},
+	"hebrew": {
+		Accent: "hebrew",
+		Label:  "Hebrew",
+		Files: []struct {
+			Name string
+			URL  string
+		}{
+			{
+				Name: "he_IL-saspeech-medium.onnx.json",
+				URL:  "https://huggingface.co/rhasspy/piper-voices/resolve/main/he/he_IL/saspeech/medium/he_IL-saspeech-medium.onnx.json",
+			},
+			{
+				Name: "he_IL-saspeech-medium.onnx",
+				URL:  "https://huggingface.co/rhasspy/piper-voices/resolve/main/he/he_IL/saspeech/medium/he_IL-saspeech-medium.onnx",
+			},
+		},
+	},
+	"greek": {
+		Accent: "greek",
+		Label:  "Greek",
+		Files: []struct {
+			Name string
+			URL  string
+		}{
+			{
+				Name: "el_GR-rapunzelina-medium.onnx.json",
+				URL:  "https://huggingface.co/rhasspy/piper-voices/resolve/main/el/el_GR/rapunzelina/medium/el_GR-rapunzelina-medium.onnx.json",
+			},
+			{
+				Name: "el_GR-rapunzelina-medium.onnx",
+				URL:  "https://huggingface.co/rhasspy/piper-voices/resolve/main/el/el_GR/rapunzelina/medium/el_GR-rapunzelina-medium.onnx",
+			},
+		},
+	},
 }
 
 var (
@@ -140,7 +174,7 @@ func linuxSearchDirs(ttsDirs []string) []string {
 }
 
 // HasLinuxModel reports whether a neural voice model for accent ("american",
-// "british", "mandarin", or "cantonese") is already installed in searchDirs.
+// "british", "mandarin", "cantonese", "hebrew", or "greek") is already installed in searchDirs.
 func HasLinuxModel(searchDirs []string, accent string) bool {
 	switch strings.ToLower(strings.TrimSpace(accent)) {
 	case "american", "british":
@@ -150,6 +184,8 @@ func HasLinuxModel(searchDirs []string, accent string) bool {
 	case "cantonese":
 		dir, _ := FindBestSherpaCantoneseModel(searchDirs)
 		return dir != ""
+	case "hebrew", "greek":
+		return FindBestPiperOriginalModel(searchDirs, accent) != ""
 	default:
 		return false
 	}

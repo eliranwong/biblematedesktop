@@ -12,6 +12,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 type SpeakResult struct {
@@ -834,6 +837,270 @@ func SpeakChinese(text, accent string, ttsDirs []string) SpeakResult {
 	return SpeakResult{
 		Mode:   "web",
 		Lang:   lang,
+		Engine: "web",
+	}
+}
+
+func normalizeOriginalLang(lang string) (string, string) {
+	switch strings.ToLower(strings.TrimSpace(lang)) {
+	case "hebrew", "he", "he-il", "he_il":
+		return "hebrew", "he-IL"
+	case "greek", "el", "el-gr", "el_gr":
+		return "greek", "el-GR"
+	default:
+		return "", ""
+	}
+}
+
+// PrepareOriginalForTTS cleans Biblical Hebrew (strips cantillation marks while keeping
+// letters & niqqud) and polytonic Greek (converts polytonic accents/breathings to monotonic)
+// so Modern Hebrew and Greek TTS voices pronounce words cleanly.
+func PrepareOriginalForTTS(text, lang string) string {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return ""
+	}
+	normLang, _ := normalizeOriginalLang(lang)
+	if normLang == "hebrew" {
+		var b strings.Builder
+		b.Grow(len(text))
+		for _, r := range text {
+			if (r >= 0x0591 && r <= 0x05AF) || r == 0x05C0 || r == 0x05C3 || r == 0x05C6 {
+				continue
+			}
+			b.WriteRune(r)
+		}
+		return strings.TrimSpace(b.String())
+	}
+	if normLang == "greek" {
+		decomp := norm.NFD.String(text)
+		var b strings.Builder
+		b.Grow(len(decomp))
+		for _, r := range decomp {
+			switch r {
+			case 0x0300, 0x0342: // grave / perispomeni -> acute (tonos)
+				b.WriteRune(0x0301)
+			case 0x0313, 0x0314, 0x0345, 0x0306, 0x0304: // breathings, iota subscript, breve, macron -> drop
+				continue
+			default:
+				if unicode.Is(unicode.Mn, r) && r != 0x0301 && r != 0x0308 {
+					continue
+				}
+				b.WriteRune(r)
+			}
+		}
+		return strings.TrimSpace(norm.NFC.String(b.String()))
+	}
+	return text
+}
+
+func scorePiperOriginalModel(path, lang string) int {
+	base := strings.ToLower(filepath.Base(path))
+	if !strings.HasSuffix(base, ".onnx") {
+		return -1
+	}
+	if lang == "hebrew" {
+		if !strings.Contains(base, "he_il") && !strings.Contains(base, "he-il") && !strings.HasPrefix(base, "he_") {
+			return -1
+		}
+	} else if lang == "greek" {
+		if !strings.Contains(base, "el_gr") && !strings.Contains(base, "el-gr") && !strings.HasPrefix(base, "el_") {
+			return -1
+		}
+	} else {
+		return -1
+	}
+	score := 1000
+	switch {
+	case strings.Contains(base, "high"):
+		score += 300
+	case strings.Contains(base, "medium"):
+		score += 200
+	case strings.Contains(base, "x_low"):
+		score += 50
+	case strings.Contains(base, "low"):
+		score += 100
+	}
+	return score
+}
+
+// FindBestPiperOriginalModel scans candidate directories and picks the best
+// Hebrew (he_IL) or Greek (el_GR) Piper .onnx voice model.
+func FindBestPiperOriginalModel(dirs []string, lang string) string {
+	normLang, _ := normalizeOriginalLang(lang)
+	if normLang == "" {
+		return ""
+	}
+	type cand struct {
+		path  string
+		score int
+	}
+	var cands []cand
+	seen := map[string]bool{}
+
+	scanDir := func(root string) {
+		if root == "" {
+			return
+		}
+		info, err := os.Stat(root)
+		if err != nil || !info.IsDir() {
+			return
+		}
+		_ = filepath.WalkDir(root, func(p string, d os.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return nil
+			}
+			if d.IsDir() {
+				rel, _ := filepath.Rel(root, p)
+				if rel != "." && (isHiddenOrMacOSMeta(d.Name()) || strings.Count(rel, string(filepath.Separator)) >= 2) {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if isHiddenOrMacOSMeta(d.Name()) {
+				return nil
+			}
+			if strings.HasSuffix(strings.ToLower(d.Name()), ".onnx") && !seen[p] {
+				seen[p] = true
+				s := scorePiperOriginalModel(p, normLang)
+				if s > 0 {
+					cands = append(cands, cand{path: p, score: s})
+				}
+			}
+			return nil
+		})
+	}
+	for _, dir := range dirs {
+		scanDir(dir)
+	}
+	if len(cands) == 0 {
+		return ""
+	}
+	sort.Slice(cands, func(i, j int) bool {
+		if cands[i].score != cands[j].score {
+			return cands[i].score > cands[j].score
+		}
+		return cands[i].path < cands[j].path
+	})
+	return cands[0].path
+}
+
+func pickMacOriginalVoice(lang string) string {
+	voices := loadMacVoices()
+	if len(voices) == 0 {
+		return ""
+	}
+	var wantLocale string
+	var preferred []string
+	if lang == "hebrew" {
+		wantLocale = "he_IL"
+		preferred = []string{"Carmit"}
+	} else {
+		wantLocale = "el_GR"
+		preferred = []string{"Melina", "Nikos"}
+	}
+	for _, name := range preferred {
+		if loc, ok := voices[name]; ok && loc == wantLocale {
+			return name
+		}
+	}
+	for name, loc := range voices {
+		if loc == wantLocale {
+			return name
+		}
+	}
+	return ""
+}
+
+// SpeakOriginal pronounces a Hebrew ("hebrew") or Greek ("greek") word/phrase offline using:
+// 1. Piper (he_IL / el_GR .onnx voice model),
+// 2. macOS `say` (Carmit / Melina),
+// 3. Linux `espeak-ng` / `spd-say` fallback, or
+// 4. WebView speechSynthesis fallback.
+func SpeakOriginal(text, lang string, ttsDirs []string) SpeakResult {
+	normLang, bcp47 := normalizeOriginalLang(lang)
+	if normLang == "" {
+		return SpeakResult{Mode: "error", Error: "unsupported language"}
+	}
+	clean := PrepareOriginalForTTS(text, normLang)
+	if clean == "" {
+		return SpeakResult{Mode: "error", Lang: bcp47, Error: "empty text"}
+	}
+
+	searchDirs := append([]string{}, ttsDirs...)
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		searchDirs = append(searchDirs,
+			filepath.Join(home, ".local", "share", "piper"),
+			filepath.Join(home, ".local", "share", "piper-voices"),
+		)
+	}
+	if runtime.GOOS == "linux" {
+		searchDirs = append(searchDirs, "/usr/share/piper-voices", "/usr/local/share/piper-voices")
+	}
+
+	// 1. Piper (primary neural engine on Linux)
+	if piperBin := findPiperBinary(searchDirs); piperBin != "" {
+		if modelPath := FindBestPiperOriginalModel(searchDirs, normLang); modelPath != "" {
+			if wav, err := synthPiper(piperBin, modelPath, clean); err == nil && len(wav) > 44 {
+				return SpeakResult{
+					Mode:        "wav",
+					AudioBase64: base64.StdEncoding.EncodeToString(wav),
+					Lang:        bcp47,
+					Engine:      "piper",
+					Voice:       filepath.Base(modelPath),
+				}
+			}
+		}
+	}
+
+	// 2. macOS built-in `say`
+	if runtime.GOOS == "darwin" {
+		voice := pickMacOriginalVoice(normLang)
+		args := []string{}
+		if voice != "" {
+			args = append(args, "-v", voice)
+		}
+		args = append(args, clean)
+		if err := startNative(exec.Command("say", args...)); err == nil {
+			return SpeakResult{
+				Mode:   "native",
+				Lang:   bcp47,
+				Engine: "say",
+				Voice:  voice,
+			}
+		}
+	}
+
+	// 3. Linux offline fallback (`espeak-ng` / `espeak`, then `spd-say`)
+	if runtime.GOOS == "linux" {
+		voices := []string{"el", "el-gr"}
+		if normLang == "hebrew" {
+			voices = []string{"he", "he-il"}
+		}
+		if wav, eng, v := synthEspeak(voices, clean); len(wav) > 44 {
+			return SpeakResult{
+				Mode:        "wav",
+				AudioBase64: base64.StdEncoding.EncodeToString(wav),
+				Lang:        bcp47,
+				Engine:      eng,
+				Voice:       v,
+			}
+		}
+		if bin, err := exec.LookPath("spd-say"); err == nil {
+			if err := startNative(exec.Command(bin, "-l", bcp47, clean)); err == nil {
+				return SpeakResult{
+					Mode:   "native",
+					Lang:   bcp47,
+					Engine: "spd-say",
+					Voice:  bcp47,
+				}
+			}
+		}
+	}
+
+	return SpeakResult{
+		Mode:   "web",
+		Lang:   bcp47,
 		Engine: "web",
 	}
 }

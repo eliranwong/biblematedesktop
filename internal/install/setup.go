@@ -44,6 +44,10 @@ type Request struct {
 	AudioLabel string
 	// ReplaceAudio, when true, overwrites existing audio files during download.
 	ReplaceAudio bool
+	// SelectiveMode, when true (used on Mobile), installs Core + starter Bibles/
+	// Commentaries on bulk sync and skips uninstalled optional Bibles/Commentaries/
+	// Books so they can be downloaded on demand.
+	SelectiveMode bool
 	// CustomToken, when set and valid, enables accordbible/data_custom and private audio sync.
 	CustomToken string
 }
@@ -337,6 +341,7 @@ func syncData(ctx context.Context, req Request, report *Report, emit func(Progre
 		return err
 	}
 	archives := groupArchives(blobs, dataPrefix)
+	saveModuleCatalog(req.DataDir, archives)
 	manifest := loadManifest(req.DataDir)
 	dirty := false
 	total := len(archives)
@@ -346,9 +351,21 @@ func syncData(ctx context.Context, req Request, report *Report, emit func(Progre
 			return ctx.Err()
 		}
 		targetRel := strings.TrimSuffix(item.ZipRel, ".zip")
+		if IsLegacyVectorArchive(targetRel) {
+			report.Skipped++
+			continue
+		}
 		finalPath := filepath.Join(req.DataDir, filepath.FromSlash(targetRel))
 		_, statErr := os.Stat(finalPath)
 		local := statErr == nil
+		// In SelectiveMode (Mobile), skip optional Bibles/Commentaries/Books that
+		// are not already installed locally — they are downloaded on demand.
+		if req.SelectiveMode && !local {
+			if _, _, optional := ClassifyDataArchive(targetRel); optional {
+				report.Skipped++
+				continue
+			}
+		}
 		remote := archiveSig(item.Parts)
 		recorded, has := manifest[item.ZipRel]
 		action := ResolveAction(local, false, recorded.Parts, has, remote.Parts)

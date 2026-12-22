@@ -128,9 +128,12 @@ type ScreenPos struct {
 
 type UserSettings struct {
 	FontSize                   int               `json:"font_size"`
+	LineHeight                 float64           `json:"line_height"`
+	MaxReadingWidth            int               `json:"max_reading_width"`
 	PrimaryColor               string            `json:"primary_color"`
 	SecondaryColor             string            `json:"secondary_color"`
 	NegativeColor              string            `json:"negative_color"`
+	HighlightLabels            map[string]string `json:"highlight_labels,omitempty"`
 	Avatar                     string            `json:"avatar"`
 	CustomToken                string            `json:"custom_token"`
 	PrimaryBible               string            `json:"primary_bible"`
@@ -195,8 +198,7 @@ type UserSettings struct {
 	LayoutSwapButtonPos        *ScreenPos        `json:"layout_swap_button_pos,omitempty"`
 	BibleSelectButton          bool              `json:"bible_select_button"`
 	BibleSelectButtonPos       *ScreenPos        `json:"bible_select_button_pos,omitempty"`
-	WordLookupButton           bool              `json:"word_lookup_button"`
-	WordLookupButtonPos        *ScreenPos        `json:"word_lookup_button_pos,omitempty"`
+	SelectionActionBar         bool              `json:"selection_action_bar"`
 	EnglishAccent              string            `json:"english_accent"`
 	ChineseAccent              string            `json:"chinese_accent"`
 	ShowTabs                   bool              `json:"show_tabs"`
@@ -239,6 +241,8 @@ type UserSettings struct {
 func DefaultUserSettings() UserSettings {
 	return UserSettings{
 		FontSize:                100,
+		LineHeight:              1.6,
+		MaxReadingWidth:         0,
 		PrimaryColor:            "#827e67",
 		SecondaryColor:          "#b8b158",
 		NegativeColor:           "#ff384f",
@@ -288,12 +292,13 @@ func DefaultUserSettings() UserSettings {
 		Notes:                   true,
 		Sync:                    true,
 		SearchMode:              1,
-		TopSimilarEntries:       5,
+		TopSimilarEntries:       20,
 		TopSimilarVerses:        20,
 		DefaultNumberOfTabs1:    3,
 		DefaultNumberOfTabs2:    3,
 		LayoutSwapButton:        false,
 		BibleSelectButton:       false,
+		SelectionActionBar:      true,
 		ShowTabs:                true,
 		ShowFocusButton:         false,
 		CheckLibraryOnLaunch:    true,

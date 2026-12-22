@@ -40,8 +40,14 @@ Common stop words (`the`, `of`, `to`, `your`, `and`, `in`, `unto`, `ye`, etc.) a
 | **Base lemma & inflections** | `0.82–0.85` | Irregular (`wept` ↔ `weep`), regular (`weeping`, `weeps`, `enemy` ↔ `enemies`), and archaic/KJV (`spake` → `speak`, `cometh` → `come`, `begat` → `beget`) |
 | **WordNet synonyms** (top 2 senses, single-word) | `0.40–0.45` | `weep` → `cry`, `cried`; `anxious` → `worried`, `uneasy`; `mercy` → `compassion`, `pity` |
 | **Chinese synonyms & TC↔SC bridging** | `0.40–0.45` / `0.90` | Uses `chinese.sqlite` (MOEDict) to bridge Traditional ↔ Simplified (e.g., `慈愛` ↔ `慈爱`) and expand MOEDict synonyms, plus `english.sqlite` for biblical names (`亞伯拉罕` ↔ `亚伯拉罕`) |
+| **Original-language terms** | `1.15× IDF` | Matches common Hebrew/Greek transliterations (`chesed`, `agape`, `logos`, `shalom`, `ruach`, `charis`, `pistis`, etc.), Strong's IDs (`H2617`, `G26`), or Hebrew/Greek script directly against `morphology.sqlite` |
 
-### 3. Okapi BM25 Ranking & Coverage Bonus
+### 3. Highlighting, Expansion Chips & Exclusions
+
+- **Dual-color highlighting**: Exact query terms are highlighted strongly, while expanded lemmas and synonyms receive a softer tint so you can scan results at a glance.
+- **Removable expansion chips**: A compact chip bar above the results shows how each word was expanded (e.g. `weep → wept ×, weeping ×, cry ×`). Click **`×`** on any chip — or type `-word` directly in the query (e.g. `Jesus weep -cry`) — to exclude noisy expansions immediately.
+
+### 4. Okapi BM25 Ranking & Coverage Bonus
 
 Each candidate verse $d$ is scored against each term $t$ using **Okapi BM25** ($k_1 = 1.5$, $b = 0.75$):
 
@@ -51,7 +57,7 @@ Each candidate verse $d$ is scored against each term $t$ using **Okapi BM25** ($
 - **Best-match-per-concept**: Within a concept group, a verse takes only its *highest* weighted BM25 score among exact, lemma/inflection, and synonym matches so synonyms cannot artificially stack above an exact match.
 - **Multi-concept coverage bonus**: Verses matching multiple distinct concepts ($m > 1$) receive a multiplier of `1 + 0.35 × (m − 1)`, surfacing passages that address the *whole* query first.
 
-Results respect any active **book or testament filter** and return the top **Similar verses** count configured in **Settings → Smart Searches** (default `20`, range `5`–`100`).
+Results respect any active **book or testament filter** and return the top **Similar verses** count configured in **Settings → Smart Searches** (default `20`, range `5`–`200`).
 
 ### Worked Examples
 
@@ -68,9 +74,10 @@ Results respect any active **book or testament filter** and return the top **Sim
 
 ## Search Scope, Study IDs & Multi-Translation Comparison
 
-- **Book & Testament Filtering**: Restrict searches to Old Testament, New Testament, Gospels, Pauline Epistles, or any custom selection of books.
+- **Book & Testament Filtering (Remembered)**: Restrict searches to `All`, `OT`, `NT`, or any custom selection of books via **Select Book**. Your scope and book selection are automatically remembered even if you close and re-open the **Verses** tab or restart the app. Triggering a search with an explicit pre-defined scope from the Bible search menu (**Search `<Bible>`** → `All`, **Search OT**, **Search NT**, **Search `<Book>`**) or via an explicit `:::` scope prefix immediately overrides and updates the remembered selection, while general searches without a scope prefix (e.g., Quick Search or Selection Action Bar) preserve your remembered book filter.
 - **Scope Prefixes & Study IDs**: Filter by Strong's numbers, morphological tags, or study prefixes.
 - **Distribution Bar Chart**: Visualize how many hits occur in each book of the Bible and export the chart as a **`.png`** image.
 - **Word-Diff Comparison**: Search across multiple translations at once and highlight wording differences.
 - **Send to Agents**: Click **Quote in Agents** on any search hit to ask **BibleMate Agents** to analyze it.
+- **Search History (Last 20 Queries)**: Click the **History** (`history`) icon inside the search box to re-run any of your last 20 searches or clear history (`↑` in an empty search box still restores your most recent query).
 - **Exports**: Export search results cleanly as **`.txt`**, **`.docx`**, or **`.xlsx`**.

@@ -20,7 +20,9 @@ Listen to Scripture chapters, word-by-word Hebrew/Greek pronunciation, and Bible
 - **Playback Controls**:
   - Variable speed: **`0.5×`**, **`0.75×`**, **`1×`**, **`1.25×`**, **`1.5×`**, **`1.75×`**, and **`2×`** (saved in `media_rate`). The last speed you choose is used for word audio in a tooltip, Bible Audio, and the Bible Podcast.
   - **Loop Audio** toggle (`loop_audio`).
-  - **Keep Audio** (`keep_audio_playing` in **Settings → Appearance**): Keeps **Bible Audio** and **Bible Podcast** (including inside **Multi-Tool Workspace**) playing in the background when you switch to another tab in the Tool Area, until another recording starts.
+  - **A–B Segment Loop**: Tap **`A–B`** at the start of a passage to mark Point A, tap again at the end to mark Point B and loop that slice continuously (ideal for memorizing verses or repeating Hebrew/Greek sentences), and tap a third time to clear. Available in both the Audio/Podcast player and the floating Mini Audio Bar.
+  - **Sleep Timer**: Tap the moon (`bedtime`) icon to pause automatically after **15 min**, **30 min**, **60 min**, or at the **End of track**.
+  - **Keep Audio** (`keep_audio_playing` in **Settings → Toggle Features**): Keeps **Bible Audio** and **Bible Podcast** (including inside **Multi-Tool Workspace**) playing in the background when you switch to another tab in the Tool Area, until another recording starts. Only one audio player can play at a time, even when reopening the app with multiple audio tabs open.
   - Auto-advance to the next verse/chapter.
 - **Custom Audio**: Drop your own `.mp3`/audio folders into `~/biblemate/data_custom/audio/` (see [Custom Resources](../integrations/custom_resources.md)).
 

@@ -8,6 +8,25 @@
 - `internal/db/tooltips.go` 提供 2 毫秒內的記憶體查詢，支援希伯來文／希臘文形態學與 Strong's 詞典。
 - `internal/db/fuzzy.go` 提供基於 `study_titles.sqlite`（由 `scripts/build_study_titles_sqlite.py` 建置）的離線模糊（Damerau-Levenshtein＋字元 trigram）、聖經發音正規化與 WordNet 詞形／同義詞回退搜索。
 - `internal/db/smart_search.go` 提供離線**智能聖經搜索**：以記憶體倒排索引（含 CJK 雙字 bigram）、`english.sqlite`（WordNet）的英文詞形／同義詞與古英語擴展、`chinese.sqlite`（萌典）的中文同義詞與繁簡互通擴展，並結合 Okapi BM25 與多概念覆蓋加權排序。
+- `internal/db/original_lookup.go` 提供離線**希伯來文與希臘文詞彙查詢**（`LookupOriginalWord`，並於開啟原文聖經時透過 `WarmOriginalIndex`／`WarmOriginalLookup` 於背景預熱）：以延遲建置並依檔案 `mtime` 自動更新的記憶體索引讀取 `morphology.sqlite`（MT＋NT）與 `morphologyLXX.sqlite`（LXX，與 NT 合併並含 LXX 中文釋義），支援希臘文多調重音／詞尾 `ς` 正規化、希伯來文吟誦符號／元音剝除，以及 1–2 個希伯來文不可分前綴（`ו`、`ה`、`ב`、`ל`、`כ`、`מ`、`ש`）自動拆解。
+- `internal/db/word_study.go` 提供一鍵**原文字詞研經（Original Word Study）**（`GetWordStudy`），彙整任何 Strong's／ETCBC／LXX 編號或希伯來文／希臘文字詞的譯詞分佈、書卷分佈、形態學分佈，以及透過 `mapping_BHSA_LXX.sqlite`（`hebrew_to_greek_main`／`greek_main_to_hebrew`，`Conf >= 50`）計算的 **MT ↔ LXX 對應詞**，由延遲載入的 `WordStudyTool.vue`（`wordstudy:::H2617`）呈現。
+- `internal/tts/`（`tts.go`、`download.go`）提供 `SpeakEnglish`、`SpeakChinese` 與 `SpeakOriginal`（`hebrew`／`greek`，發音前透過 `PrepareOriginalForTTS` 清除希伯來文吟誦符號並將多調希臘文轉為單調）。在 Linux 上，`EnsureLinuxModel` 會按需自動下載 Piper 模型（`en_US-lessac-high`、`en_GB-cori-high`、`zh_CN-huayan-medium`、`he_IL-saspeech-medium`、`el_GR-rapunzelina-medium`）與 Sherpa-ONNX（`vits-cantonese-hf-xiaomaiiwn`）至 `~/biblemate/data/tts/`。
+
+### `morphology.sqlite` 與 `morphologyLXX.sqlite` 必須保留的欄位
+
+**智能聖經搜索**（`internal/db/smart_search.go`）與**希伯來文／希臘文詞彙查詢**（`internal/db/original_lookup.go`）皆直接查詢 `morphology` 資料表，並在檔案修改時間變更時自動重建快取。更新或重新建置這兩個資料庫時，**務必保留資料表名稱 `morphology` 與以下欄位**：
+
+| 資料庫 | 必須保留的欄位 | 用途 |
+|---|---|---|
+| **`morphology.sqlite`** | `Book`, `Chapter`, `Verse`, `Word`, `Lexeme`, `LexicalEntry` | **智能聖經搜索**（`Book <= 39` 視為 MT 希伯來文、`Book >= 40` 視為 NT 希臘文；比對 `LexicalEntry` 的 Strong's／ETCBC 編號與 `Lexeme`/`Word` 原文字詞）與**原文詞彙查詢** |
+| **`morphology.sqlite`** | `Transliteration`, `Pronunciation`, `Gloss`, `Interlinear`, `Morphology` | **希伯來文／希臘文詞彙查詢**顯示（查詢時使用 `COALESCE` 相容空值，但保留才能顯示完整音譯、發音、釋義與形態學解析） |
+| **`morphologyLXX.sqlite`** | `Word`, `Lexeme`, `Transliteration`, `Pronunciation`, `Interlinear`, `LiteralTranslation`, `InterlinearChinese`, `Morphology`, `LexicalEntry` | **希臘文詞彙查詢**（將 LXX 條目與 NT 合併，並透過 `InterlinearChinese` 提供中文釋義；`Interlinear` 為空時以 `LiteralTranslation` 回退） |
+
+> [!IMPORTANT]
+> 若重新命名 `morphology` 資料表或刪除／改名上述欄位，`LookupOriginalWord` 或智能搜索的原文比對將會失效。請在 `morphology.sqlite` 中維持標準書卷編號（`1–39` 舊約、`40–66` 新約）。
+- `internal/install/modules.go` 提供**動態可選／按需下載模組管理**（桌面版與行動版皆啟用 `SelectiveMode: true`）。清單直接從 GitHub Git Trees API 動態取得（公開倉庫 `eliranwong/biblematedata` 與設有開發者權杖時的私有倉庫 `accordbible/data_custom`），無需硬編碼模組名單：
+  - `ClassifyDataArchive(rel)` 定義**核心資料**（`bibles/NET.bible`、`bibles/KJV.bible`、`commentaries/cAIC.commentary` 以及所有非模組路徑如 `data/*`、`lexicons/*`、`lookup/*`、`clauses/*`、`original/*`、頂層研經 `.sqlite`）與**可選資料**（其他所有 `bibles/*`、`commentaries/*`、`books/*`，以及自訂倉庫中的所有 `bibles/*`、`commentaries/*`、`books/*`）；`IsLegacyVectorArchive` 一律略過舊版 `vectors/*`。
+  - 初次同步與**檢查資料更新**一律下載／更新核心資料，對可選模組則僅更新**已安裝**的項目；未安裝的可選模組會在開啟時透過 `EnsureModuleInstalled` 自動按需下載並透過 `module-progress` 推送進度通知，或於 **設定 → 管理模組**（`ListAvailableModules`、`InstallModule`、`UninstallModule`）手動管理。註釋書同時相容不帶或帶有 `c` 前綴的檔名（例如 `CBSC` 與 `cCBSC.commentary`）。
 
 ---
 

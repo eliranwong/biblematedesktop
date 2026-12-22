@@ -91,6 +91,7 @@ const defaultTabKey: Record<string, string> = {
   API: 'API Query Console',
   Study: 'Introduction',
   Parousia: 'Parousia',
+  WordStudy: 'Word Study',
   Agents: 'BibleMate Agents',
 }
 
@@ -407,6 +408,13 @@ export const useAppStore = defineStore('app', {
       return dict[key] || key
     },
 
+    highlightCategoryLabel(colorKey: string): string {
+      const custom = String(this.settings?.highlight_labels?.[colorKey] || '').trim()
+      if (custom) return custom
+      const fallback = this.highlightPalette?.[colorKey]?.label || colorKey
+      return this.t(fallback)
+    },
+
     tabCaption(tab: TabItem): string {
       if (tab.title === 'PickBible') return tab.label && tab.label !== 'PickBible' ? tab.label : this.t('Bible Translation')
       if (tab.title === 'PickTool') return tab.label && tab.label !== 'PickTool' ? tab.label : this.t('Tool')
@@ -536,6 +544,10 @@ export const useAppStore = defineStore('app', {
       setCssVar('negative', this.settings.negative_color || '#ff384f')
       const size = Math.min(200, Math.max(50, Number(this.settings.font_size) || 100))
       document.documentElement.style.fontSize = `${size}%`
+      const lh = Math.min(2.4, Math.max(1.2, Number(this.settings.line_height) || 1.6))
+      document.documentElement.style.setProperty('--bm-line-height', String(lh))
+      const mw = Number(this.settings.max_reading_width) || 0
+      document.documentElement.style.setProperty('--bm-max-reading-width', mw >= 400 ? `${mw}px` : 'none')
       document.body.classList.toggle('bm-bigger-interlinear', this.settings.bigger_interlinear === true)
     },
 

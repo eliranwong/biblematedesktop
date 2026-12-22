@@ -6,8 +6,32 @@
 
 - `internal/db/pool.go` manages concurrent read access to `.bible`, `.commentary`, `.lexicon`, `.book`, `.clause`, `morphology.sqlite`, `images.sqlite`, `study_titles.sqlite` (replacing the legacy 2.2 GB `vectors/*.db` title tables), and `lookup/*.sqlite` under `~/biblemate/data/` and `~/biblemate/data_custom/`.
 - `internal/db/tooltips.go` provides sub-2ms in-memory lookups for Hebrew/Greek word morphology and Strong's lexicons.
-- `internal/db/fuzzy.go` provides offline fuzzy (Damerau-Levenshtein + character trigrams), biblical phonetic normalization, and WordNet lemma/synonym fallback over `study_titles.sqlite` (built via `scripts/build_study_titles_sqlite.py`).
-- `internal/db/smart_search.go` provides offline **Smart Bible Search** using an in-memory inverted index (with CJK bigrams), English lemma/inflection/synonym + KJV archaic expansion via `english.sqlite` (WordNet), Chinese MOEDict synonym + TC↔SC expansion via `chinese.sqlite`, and Okapi BM25 ranking with a multi-concept coverage bonus.
+- `internal/db/fuzzy.go` provides offline fuzzy (Damerau-Levenshtein + character trigrams), biblical phonetic normalization, WordNet lemma/synonym fallback, and `SearchStudyContentFallback` body search over `study_titles.sqlite` (LRU-capped at 6 tables; built via `scripts/build_study_titles_sqlite.py`).
+- `internal/db/smart_search.go` provides offline **Smart Bible Search** using an LRU-capped in-memory inverted index (max 3 Bibles, with CJK bigrams), English WordNet lemma/inflection/synonym + KJV archaic expansion (`english.sqlite`), Chinese MOEDict synonym + TC↔SC expansion (`chinese.sqlite`), original-language morphology matching (`morphology.sqlite`), `-term` exclusions, and Okapi BM25 ranking with a multi-concept coverage bonus. Legacy `internal/db/vectors.go` has been removed.
+- `internal/db/original_lookup.go` provides offline **Hebrew & Greek Word Lookup** (`LookupOriginalWord`, plus background `WarmOriginalIndex` / `WarmOriginalLookup` triggered when an original-language Bible opens) via a lazy, `mtime`-cached in-memory index over `morphology.sqlite` (MT + NT) and `morphologyLXX.sqlite` (LXX, merged with NT entries and including LXX Chinese glosses). It normalizes Greek polytonic diacritics/final-sigma (`NormalizeGreekKey`) and Hebrew cantillation/niqqud (`StripHebrewCantillation`, `NormalizeHebrewConsonants`), and peels 1–2 Hebrew inseparable prefixes (`ו`, `ה`, `ב`, `ל`, `כ`, `מ`, `ש`) when a full Hebrew surface word isn't stored as a single morpheme row.
+- `internal/db/word_study.go` provides one-click **Original Word Study** (`GetWordStudy`), aggregating translation/rendering breakdowns, book distributions, morphological forms, and **MT ↔ LXX Equivalents** (via `mapping_BHSA_LXX.sqlite` `hebrew_to_greek_main` / `greek_main_to_hebrew`, `Conf >= 50`) for any Strong's/ETCBC/LXX ID or Hebrew/Greek word. Rendered by lazy-loaded `WordStudyTool.vue` (`wordstudy:::H2617`).
+- `internal/tts/` (`tts.go`, `download.go`) exposes `SpeakEnglish`, `SpeakChinese`, and `SpeakOriginal` (`hebrew` / `greek`), cleaning Hebrew cantillation marks and normalizing polytonic Greek to monotonic (`PrepareOriginalForTTS`). On Linux, `EnsureLinuxModel` downloads Piper models on demand into `~/biblemate/data/tts/` (`en_US-lessac-high`, `en_GB-cori-high`, `zh_CN-huayan-medium`, `he_IL-saspeech-medium`, `el_GR-rapunzelina-medium`) and Sherpa-ONNX (`vits-cantonese-hf-xiaomaiiwn`).
+
+### Required Columns in `morphology.sqlite` & `morphologyLXX.sqlite`
+
+Both **Smart Bible Search** (`internal/db/smart_search.go`) and **Hebrew/Greek Word Lookup** (`internal/db/original_lookup.go`) query the `morphology` table directly and automatically rebuild their in-memory cache whenever the file's modification time changes. If you regenerate or update either database, **preserve the table name `morphology` and these columns**:
+
+| Database | Required Columns | Used By |
+|---|---|---|
+| **`morphology.sqlite`** | `Book`, `Chapter`, `Verse`, `Word`, `Lexeme`, `LexicalEntry` | **Smart Bible Search** (`Book <= 39` = MT Hebrew, `Book >= 40` = NT Greek; matches Strong's/ETCBC IDs in `LexicalEntry` and Hebrew/Greek terms in `Lexeme`/`Word`) & **Word Lookup** |
+| **`morphology.sqlite`** | `Transliteration`, `Pronunciation`, `Gloss`, `Interlinear`, `Morphology` | **Hebrew/Greek Word Lookup** display (nullable/empty-safe via `COALESCE`, but needed for full glosses, phonetics, and parsing) |
+| **`morphologyLXX.sqlite`** | `Word`, `Lexeme`, `Transliteration`, `Pronunciation`, `Interlinear`, `LiteralTranslation`, `InterlinearChinese`, `Morphology`, `LexicalEntry` | **Greek Word Lookup** (merges LXX entries with NT entries and provides Chinese glosses via `InterlinearChinese`; `LiteralTranslation` is used as fallback when `Interlinear` is empty) |
+
+> [!IMPORTANT]
+> Renaming the `morphology` table or dropping/renaming any of the required columns above will cause `LookupOriginalWord` or Smart Search's original-language matching to silently return no hits for that database. Keep `Book` as standard canonical book numbers (`1–39` OT, `40–66` NT) in `morphology.sqlite`.
+- **Frontend Code-Splitting**: Heavy tools (`MapTool`, `JourneyTool`, `FamilyTool`, `AiChatView`, `MultiTool`, `StudyHubTool`, `MorphologyTool`, `CompareChapterTool`, `ReadingPlanTool`, etc.) are lazy-loaded via Vue `defineAsyncComponent(() => import(...))` in `App.vue` and `MultiTool.vue` for faster startup on desktop and mobile WebView.
+- **Dynamic Selective & On-Demand Module Management (`internal/install/modules.go`)**:
+  - Both Desktop and Mobile run `install.Prepare` with `SelectiveMode: true`.
+  - Files are classified strictly by folder convention in `ClassifyDataArchive` (zero hardcoded filenames):
+    - **Core**: `bibles/NET.bible`, `bibles/KJV.bible`, `commentaries/cAIC.commentary`, and all non-module files (`cross-reference.sqlite`, `indexes2.sqlite`, `study_titles.sqlite`, `morphology*.sqlite`, `data/*`, `lexicons/*`, `lookup/*`, `clauses*/*`, `original/*`, `collections3.sqlite`, `images.sqlite`, `tagged_translations*.sqlite`).
+    - **Selective / On-Demand**: all other `bibles/*.bible`, `commentaries/*.commentary`, `books/*.book` from both `eliranwong/biblematedata` and `accordbible/data_custom` (when a valid Developer Data Token is set).
+    - **Skipped**: retired `vectors/*` archives (`IsLegacyVectorArchive`).
+  - Discovered modules are cached in `module_catalog.json` (in `DataDir` and `CustomDir`), exposed via `ListInstallableModules` / `InstallDataModule` / `DeleteDataModule`, and auto-downloaded on demand from `GetBibleChapterHTML` and `commentaryHTML` with live `module-progress` events.
 
 ---
 

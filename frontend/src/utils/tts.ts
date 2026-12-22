@@ -4,9 +4,33 @@ export type EnglishAccent = 'american' | 'british'
 export type ChineseAccent = 'mandarin' | 'cantonese'
 
 const HAN_RE = /\p{Script=Han}/u
+const HEB_RE = /[\u0590-\u05FF]/
+const GRK_RE = /[\u0370-\u03FF\u1F00-\u1FFF]/
 
 export function isChineseText(text: string): boolean {
   return HAN_RE.test(text)
+}
+
+export function isHebrewText(text: string): boolean {
+  return HEB_RE.test(text)
+}
+
+export function isGreekText(text: string): boolean {
+  return GRK_RE.test(text)
+}
+
+export function prepareOriginalForWebTTS(text: string, lang: 'hebrew' | 'greek'): string {
+  const s = text.trim()
+  if (!s) return ''
+  if (lang === 'hebrew') {
+    return s.replace(/[\u0591-\u05AF\u05C0\u05C3\u05C6]/g, '').trim()
+  }
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300\u0342]/g, '\u0301')
+    .replace(/[\u0313\u0314\u0345\u0306\u0304]/g, '')
+    .normalize('NFC')
+    .trim()
 }
 
 interface SpeakResult {
@@ -105,7 +129,40 @@ export async function speakChinese(text: string, accent?: string) {
   }
 }
 
+export async function speakOriginal(text: string, lang: 'hebrew' | 'greek') {
+  const clean = text.trim()
+  if (!clean) return
+  const bcp47 = lang === 'hebrew' ? 'he-IL' : 'el-GR'
+  const webClean = prepareOriginalForWebTTS(clean, lang)
+  stopEnglishSpeech()
+
+  try {
+    const res = await callGo<SpeakResult>('SpeakOriginal', clean, lang)
+    if (res?.mode === 'wav' && res.audioBase64) {
+      const audio = new Audio(`data:audio/wav;base64,${res.audioBase64}`)
+      activeAudio = audio
+      audio.onended = () => {
+        if (activeAudio === audio) activeAudio = null
+      }
+      await audio.play()
+      return
+    }
+    if (res?.mode === 'native') {
+      return
+    }
+    speakWeb(webClean || clean, res?.lang || bcp47)
+  } catch {
+    speakWeb(webClean || clean, bcp47)
+  }
+}
+
 export async function speakText(text: string, englishAccent?: string, chineseAccent?: string) {
+  if (isHebrewText(text)) {
+    return speakOriginal(text, 'hebrew')
+  }
+  if (isGreekText(text)) {
+    return speakOriginal(text, 'greek')
+  }
   if (isChineseText(text)) {
     return speakChinese(text, chineseAccent)
   }

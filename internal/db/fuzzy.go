@@ -37,16 +37,35 @@ type cachedTitleEntry struct {
 	trigrams map[string]struct{}
 }
 
+const fuzzyTitlesMax = 6
+
 var (
 	fuzzyTitlesMu    sync.RWMutex
 	fuzzyTitlesCache = map[string][]cachedTitleEntry{}
+	fuzzyTitlesOrder []string
 )
 
 // ClearFuzzyTitleCaches releases cached study title indexes.
 func ClearFuzzyTitleCaches() {
 	fuzzyTitlesMu.Lock()
 	fuzzyTitlesCache = map[string][]cachedTitleEntry{}
+	fuzzyTitlesOrder = nil
 	fuzzyTitlesMu.Unlock()
+}
+
+func touchFuzzyOrderLocked(key string) {
+	for i, k := range fuzzyTitlesOrder {
+		if k == key {
+			fuzzyTitlesOrder = append(fuzzyTitlesOrder[:i], fuzzyTitlesOrder[i+1:]...)
+			break
+		}
+	}
+	fuzzyTitlesOrder = append(fuzzyTitlesOrder, key)
+	for len(fuzzyTitlesOrder) > fuzzyTitlesMax {
+		evict := fuzzyTitlesOrder[0]
+		fuzzyTitlesOrder = fuzzyTitlesOrder[1:]
+		delete(fuzzyTitlesCache, evict)
+	}
 }
 
 func safeFuzzyTable(table string) bool {
@@ -111,6 +130,7 @@ func loadFuzzyTitles(dbPath, table string) []cachedTitleEntry {
 
 	fuzzyTitlesMu.Lock()
 	fuzzyTitlesCache[key] = out
+	touchFuzzyOrderLocked(key)
 	fuzzyTitlesMu.Unlock()
 	return out
 }
@@ -596,4 +616,80 @@ func hasHanRune(s string) bool {
 		}
 	}
 	return false
+}
+
+// SearchStudyContentFallback searches article bodies in dictionary.data,
+// encyclopedia.data, or exlb3.data when title + fuzzy search yields no matches
+// (e.g. conceptual phrases like "armor of God").
+func SearchStudyContentFallback(dataDir, titlesDB, table, query string, limit int) []StudyHit {
+	if dataDir == "" || !safeStudyTable(table) {
+		return nil
+	}
+	words := studyTitleWords(normalizeFuzzyText(query))
+	if len(words) == 0 {
+		return nil
+	}
+	if len(words) > 4 {
+		words = words[:4]
+	}
+	if limit <= 0 {
+		limit = 8
+	}
+
+	var dataFile string
+	switch table {
+	case "Dictionary":
+		dataFile = "dictionary.data"
+	case "DAC", "DCG", "HAS", "ISB", "KIT", "MSC":
+		dataFile = "encyclopedia.data"
+	default:
+		dataFile = "exlb3.data"
+	}
+	contentDB := filepath.Join(dataDir, "data", dataFile)
+	if _, err := os.Stat(contentDB); err != nil {
+		return nil
+	}
+	conn, err := OpenReadOnly(contentDB)
+	if err != nil {
+		return nil
+	}
+
+	clauses := make([]string, len(words))
+	args := make([]any, 0, len(words)+1)
+	for i, w := range words {
+		clauses[i] = `content LIKE ? ESCAPE '\'`
+		args = append(args, "%"+likeEscape(w)+"%")
+	}
+	args = append(args, limit)
+
+	sqlStr := fmt.Sprintf(
+		`SELECT path FROM "%s" WHERE %s LIMIT ?`,
+		table,
+		strings.Join(clauses, " AND "),
+	)
+	rows, err := conn.Query(sqlStr, args...)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	// Build path->title map from cached study titles if available
+	titleByPath := map[string]string{}
+	for _, e := range loadFuzzyTitles(titlesDB, table) {
+		titleByPath[e.path] = e.title
+	}
+
+	var out []StudyHit
+	for rows.Next() {
+		var p string
+		if rows.Scan(&p) != nil || p == "" {
+			continue
+		}
+		t := titleByPath[p]
+		if t == "" {
+			t = p
+		}
+		out = append(out, StudyHit{Path: p, Title: t})
+	}
+	return out
 }

@@ -239,6 +239,30 @@
           <audio ref="audioPlayerEl" controls class="bm-audio" :src="currentTrackURL" @loadedmetadata="applyRate()" @ended="onTrackEnded" @play="isPlaying = true" @pause="isPlaying = false" />
         </div>
         <span v-if="clipLabel" class="text-caption text-secondary">{{ clipLabel }}</span>
+        <q-btn
+          flat
+          dense
+          no-caps
+          size="sm"
+          :color="abLoop.a != null ? 'secondary' : undefined"
+          :label="abLoopLabel()"
+          @click="toggleABLoop(audioPlayerEl)"
+        >
+          <q-tooltip>{{ store.t('A–B Segment Loop (tap start, tap end, tap to clear)') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round size="sm" icon="bedtime" :color="sleepTimer.mode !== 'off' ? 'secondary' : undefined">
+          <q-badge v-if="sleepTimerLabel()" color="secondary" floating transparent style="font-size: 9px">{{ sleepTimerLabel() }}</q-badge>
+          <q-tooltip>{{ store.t('Sleep Timer') }}</q-tooltip>
+          <q-menu>
+            <q-list dense style="min-width: 150px">
+              <q-item clickable v-close-popup @click="setSleepTimer('off')"><q-item-section>{{ store.t('Off') }}</q-item-section></q-item>
+              <q-item clickable v-close-popup @click="setSleepTimer(15)"><q-item-section>15 {{ store.t('min') }}</q-item-section></q-item>
+              <q-item clickable v-close-popup @click="setSleepTimer(30)"><q-item-section>30 {{ store.t('min') }}</q-item-section></q-item>
+              <q-item clickable v-close-popup @click="setSleepTimer(60)"><q-item-section>60 {{ store.t('min') }}</q-item-section></q-item>
+              <q-item clickable v-close-popup @click="setSleepTimer('end')"><q-item-section>{{ store.t('End of track') }}</q-item-section></q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
         <q-toggle v-model="loopMedia" dense :label="store.t('Loop')" @update:model-value="saveLoop" />
       </div>
     </div>
@@ -429,7 +453,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { bindAudioPlayer, claimAudioPlayer, unbindAudioPlayer } from '../../composables/audioPlayback'
+import { bindAudioPlayer, claimAudioPlayer, isAudioOwner, unbindAudioPlayer } from '../../composables/audioPlayback'
+import { abLoop, abLoopLabel, clearABLoop, setSleepTimer, shouldStopAtTrackEnd, sleepTimer, sleepTimerLabel, toggleABLoop } from '../../composables/audioExtras'
 import { attachAudioRateMenu, currentAudioRate, savedAudioRate, seedAudioRate } from '../../composables/audioRate'
 import { useQuasar } from 'quasar'
 import { marked } from 'marked'
@@ -861,6 +886,11 @@ const clipLabel = computed(() => {
   return `${clipIndex.value + 1} / ${n}`
 })
 
+function isTabActive(): boolean {
+  const active = store.activeArea2Tab
+  return props.tab.id === active || props.tab.id.startsWith(`${active}__`)
+}
+
 async function playTrack(idx: number) {
   if (idx < 0 || idx >= tracks.value.length) return
   claimAudioPlayer(props.tab.id)
@@ -877,6 +907,10 @@ async function playTrack(idx: number) {
     store.followFromTool(props.tab.b, trk.verse, 1)
   }
   await nextTick()
+  if (!isAudioOwner(props.tab.id)) {
+    isPlaying.value = false
+    return
+  }
   document.querySelector(`[data-track="${props.tab.id}-${idx}"]`)?.scrollIntoView({ block: 'nearest' })
   if (audioPlayerEl.value) {
     audioPlayerEl.value.load()
@@ -898,6 +932,11 @@ function toggleTrack(idx: number) {
 }
 
 async function onTrackEnded() {
+  clearABLoop()
+  if (shouldStopAtTrackEnd()) {
+    isPlaying.value = false
+    return
+  }
   const trk = tracks.value[currentTrackIndex.value]
   const clips = trk?.clips || []
   if (clips.length > 1 && clipIndex.value < clips.length - 1) {
@@ -1309,7 +1348,7 @@ async function load(scroll = false) {
       if (idx >= 0) {
         currentTrackIndex.value = idx
         isPlaying.value = false
-        await playTrack(idx)
+        if (isTabActive()) await playTrack(idx)
       } else {
         audioPlayerEl.value?.pause()
         currentTrackIndex.value = -1
@@ -1331,7 +1370,7 @@ async function load(scroll = false) {
       if (idx >= 0) {
         currentTrackIndex.value = idx
         isPlaying.value = false
-        await playTrack(idx)
+        if (isTabActive()) await playTrack(idx)
       } else {
         audioPlayerEl.value?.pause()
         currentTrackIndex.value = -1

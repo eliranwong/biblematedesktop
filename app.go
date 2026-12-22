@@ -249,6 +249,7 @@ func (a *App) runLibrary(req install.Request) install.Report {
 	req.DataDir = a.cfg.DataDir
 	req.CustomDir = a.cfg.CustomDir
 	req.CustomToken = a.cfg.GetSettings().DeveloperDataToken
+	req.SelectiveMode = true
 	req.BeforeReplace = func() { db.CloseAll() }
 	req.Progress = func(p install.Progress) {
 		if a.ctx != nil {
@@ -258,6 +259,57 @@ func (a *App) runLibrary(req install.Request) install.Report {
 	report := install.Prepare(ctx, req)
 	a.cfg.ScanResources()
 	return report
+}
+
+// ListInstallableModules returns all dynamically discovered Bibles, Commentaries,
+// or Books from the public GitHub data repo (and accordbible/data_custom when a
+// Developer Data Token is configured) merged with locally installed modules.
+func (a *App) ListInstallableModules(category string, refresh bool) []install.ModuleInfo {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	token := strings.TrimSpace(a.cfg.GetSettings().DeveloperDataToken)
+	list := install.ListModulesWithCustom(ctx, a.cfg.DataDir, a.cfg.CustomDir, token, category, refresh)
+	if list == nil {
+		return []install.ModuleInfo{}
+	}
+	return list
+}
+
+// InstallDataModule downloads and extracts a single Bible, Commentary, or Book
+// module on demand into ~/biblemate/data/ (or ~/biblemate/data_custom/ when custom
+// is true or automatically resolved from custom catalog), emitting "module-progress".
+func (a *App) InstallDataModule(category, name string, custom bool) (string, error) {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	req := install.Request{
+		UserDir:     a.cfg.UserDir,
+		DataDir:     a.cfg.DataDir,
+		CustomDir:   a.cfg.CustomDir,
+		CustomToken: a.cfg.GetSettings().DeveloperDataToken,
+		Progress: func(p install.Progress) {
+			if a.ctx != nil {
+				runtime.EventsEmit(a.ctx, "module-progress", p)
+			}
+		},
+	}
+	path, err := install.InstallModuleWithCustom(ctx, req, category, name, custom)
+	if err == nil {
+		a.cfg.ScanResources()
+	}
+	return path, err
+}
+
+// DeleteDataModule deletes a locally installed optional Bible, Commentary, or Book
+// module (public or custom) to free storage space and rescans resources.
+func (a *App) DeleteDataModule(category, name string, custom bool) (int64, error) {
+	db.CloseAll()
+	freed, err := install.DeleteModuleWithCustom(a.cfg.DataDir, a.cfg.CustomDir, category, name, custom)
+	a.cfg.ScanResources()
+	return freed, err
 }
 
 // --- Settings & Resources ---
@@ -481,6 +533,11 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 		dbPath = a.cfg.GetOriginalDBPath(bible)
 	} else {
 		dbPath = a.cfg.GetBiblePath(bible, custom)
+		if dbPath == "" && bible != "" {
+			if installedPath, err := a.InstallDataModule("bibles", bible, false); err == nil && installedPath != "" {
+				dbPath = installedPath
+			}
+		}
 	}
 	if dbPath == "" {
 		return ""
@@ -597,6 +654,62 @@ func (a *App) SpeakChinese(text, accent string) tts.SpeakResult {
 		})
 	}
 	return tts.SpeakChinese(text, accent, dirs)
+}
+
+// LookupOriginalWord resolves a Hebrew or Greek word against morphology.sqlite and morphologyLXX.sqlite.
+func (a *App) LookupOriginalWord(word string) db.OriginalLookupResult {
+	custom := a.cfg.IsCustomAuthorized()
+	morphPath := a.cfg.ResolveDB("morphology.sqlite", custom)
+	lxxPath := a.cfg.ResolveDB("morphologyLXX.sqlite", custom)
+	res, err := db.LookupOriginalWord(morphPath, lxxPath, word)
+	if err != nil {
+		return db.OriginalLookupResult{Query: strings.TrimSpace(word), Entries: []db.OriginalWordEntry{}}
+	}
+	return res
+}
+
+// WarmOriginalLookup pre-warms the Hebrew/Greek morphology lookup index in the background.
+func (a *App) WarmOriginalLookup() {
+	custom := a.cfg.IsCustomAuthorized()
+	morphPath := a.cfg.ResolveDB("morphology.sqlite", custom)
+	lxxPath := a.cfg.ResolveDB("morphologyLXX.sqlite", custom)
+	db.WarmOriginalIndex(morphPath, lxxPath)
+}
+
+// GetWordStudy builds a comprehensive original-language Word Study report for a Strong's/Lexical ID or Hebrew/Greek word.
+func (a *App) GetWordStudy(query string) db.WordStudyReport {
+	custom := a.cfg.IsCustomAuthorized()
+	morphPath := a.cfg.ResolveDB("morphology.sqlite", custom)
+	lxxPath := a.cfg.ResolveDB("morphologyLXX.sqlite", custom)
+	mapPath := a.cfg.ResolveDB("mapping_BHSA_LXX.sqlite", custom)
+	rep, err := db.GetWordStudy(morphPath, lxxPath, mapPath, query)
+	if err != nil {
+		return db.WordStudyReport{Query: strings.TrimSpace(query)}
+	}
+	return rep
+}
+
+// SpeakOriginal pronounces a Hebrew ("hebrew") or Greek ("greek") word or phrase offline.
+// On Linux, if Piper is installed but the voice model for the language is missing,
+// it downloads the model on demand into ~/biblemate/data/tts/.
+func (a *App) SpeakOriginal(text, lang string) tts.SpeakResult {
+	dirs := []string{}
+	if a.cfg.IsCustomAuthorized() && a.cfg.CustomDir != "" {
+		dirs = append(dirs, filepath.Join(a.cfg.CustomDir, "tts"))
+	}
+	targetDir := ""
+	if a.cfg.DataDir != "" {
+		targetDir = filepath.Join(a.cfg.DataDir, "tts")
+		dirs = append(dirs, targetDir)
+	}
+	if targetDir != "" {
+		_ = tts.EnsureLinuxModel(a.ctx, lang, dirs, targetDir, func(p tts.ModelDownloadProgress) {
+			if a.ctx != nil {
+				runtime.EventsEmit(a.ctx, "tts-model-progress", p)
+			}
+		})
+	}
+	return tts.SpeakOriginal(text, lang, dirs)
 }
 
 // GetBibleWordNote returns the word card for an LXX or SBL Greek word.
@@ -874,6 +987,11 @@ func (a *App) GetCommentarySpan(module string, b, c int, verses []int) string {
 func (a *App) commentaryHTML(module string, b, c int, verses []int) string {
 	s := a.cfg.GetSettings()
 	dbPath := a.cfg.GetCommentaryPath(module, a.cfg.IsCustomAuthorized())
+	if dbPath == "" && strings.TrimSpace(module) != "" {
+		if installedPath, err := a.InstallDataModule("commentaries", module, false); err == nil && installedPath != "" {
+			dbPath = installedPath
+		}
+	}
 	if dbPath == "" {
 		return ""
 	}
@@ -1156,6 +1274,9 @@ func (a *App) studyTitleOrSimilar(dbPath, table, query string, limit int) StudyS
 		top = 5
 	}
 	similar := db.SearchStudyFuzzy(dbPath, table, a.lookupDBPath("english.sqlite"), query, top)
+	if len(similar) == 0 {
+		similar = db.SearchStudyContentFallback(a.cfg.DataDir, dbPath, table, query, top)
+	}
 	if similar == nil {
 		similar = []db.StudyHit{}
 	}
@@ -1531,43 +1652,21 @@ func (a *App) SearchBibleNames(query string) []db.StudyHit {
 	if query == "" {
 		return nil
 	}
-	lang := a.cfg.GetSettings().UiLanguage
-	table := "exlbn"
-	if lang == "tc" || lang == "sc" {
-		table += "_" + lang
-	}
-	vec, err := db.EmbedQuery(query, a.cfg.GetSettings().OllamaServer)
-	if err != nil {
-		return nil
-	}
-	top := a.cfg.GetSettings().TopSimilarEntries
-	if top <= 0 {
-		top = 5
-	}
-	hits := db.SearchStudySimilar(filepath.Join(a.cfg.DataDir, "vectors", "exlbn.db"), table, vec, top)
-	names := staticdata.Get().BibleNames
-	for i := range hits {
-		if meaning, ok := names[hits[i].Path]; ok && meaning != "" {
-			hits[i].Title = meaning
-			continue
+	lq := strings.ToLower(query)
+	var hits []db.StudyHit
+	for _, n := range staticdata.ListBibleNames() {
+		if strings.Contains(strings.ToLower(n.Name), lq) || strings.Contains(strings.ToLower(n.Meaning), lq) {
+			hits = append(hits, db.StudyHit{Path: n.Name, Title: n.Meaning})
+			if len(hits) >= 20 {
+				break
+			}
 		}
-		hits[i].Title = db.NameMeaning(hits[i].Path, hits[i].Title)
 	}
 	return hits
 }
 
 func (a *App) GetBibleNames(query string) map[string]string {
-	s := a.cfg.GetSettings()
 	q := strings.TrimSpace(query)
-	if s.UiLanguage == "tc" || s.UiLanguage == "sc" {
-		found := db.NameIndex(filepath.Join(a.cfg.DataDir, "vectors", "exlbn.db"), "exlbn_"+s.UiLanguage, q)
-		if len(found) > 0 || q != "" {
-			if found == nil {
-				found = map[string]string{}
-			}
-			return found
-		}
-	}
 	out := map[string]string{}
 	lq := strings.ToLower(q)
 	for _, n := range staticdata.ListBibleNames() {
@@ -2043,6 +2142,11 @@ func (a *App) GetChapterExport(bible string, b, c int) ChapterExport {
 		dbPath = a.cfg.GetOriginalDBPath(bible)
 	} else {
 		dbPath = a.cfg.GetBiblePath(bible, custom)
+		if dbPath == "" && bible != "" {
+			if installedPath, err := a.InstallDataModule("bibles", bible, false); err == nil && installedPath != "" {
+				dbPath = installedPath
+			}
+		}
 	}
 	raw := ""
 	if dbPath != "" {

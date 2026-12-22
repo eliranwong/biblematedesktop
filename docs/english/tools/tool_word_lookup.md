@@ -1,6 +1,6 @@
 # Word Lookup & Offline Pronunciation (TTS)
 
-BibleMate includes a built-in, completely offline **English & Chinese Word Lookup** popup with integrated **offline Text-to-Speech (TTS)** pronunciation. Highlight any word or phrase in either the **Bible Area** or the **Tool Area** to view definitions, phonetic transcriptions, examples, synonyms, and hear it spoken in your preferred accent.
+BibleMate includes a built-in, completely offline **English, Chinese, Hebrew & Greek Word Lookup** popup with integrated **offline Text-to-Speech (TTS)** pronunciation. Highlight any word or phrase in either the **Bible Area** or the **Tool Area** to view definitions, glosses, morphological parsing, phonetic transcriptions, examples, synonyms, and hear it spoken in your preferred accent.
 
 ---
 
@@ -8,8 +8,9 @@ BibleMate includes a built-in, completely offline **English & Chinese Word Looku
 
 | Database File | Datasets & Sources | Features |
 |---|---|---|
-| `~/biblemate/data/lookup/english.sqlite` | **[Open English WordNet (OEWN) Plus](https://en-word.net/)** (`CC BY 4.0`) + **[AccordBible Bible Names](https://github.com/accordbible/bible-names)** (Simplified Chinese via [OpenCC](https://github.com/BYVoid/OpenCC)) | WordNet definitions, examples, synonyms, inflected-form lemmatization (`took` / `taken` → `take`), **plus 3,079 Biblical Names** (English, Traditional & Simplified Chinese, Hebrew/Greek lexeme, transliteration, etymological meaning, occurrence count, clickable first occurrence, Lexicon/People/Locations links, and curated aliases) |
+| `~/biblemate/data/lookup/english.sqlite` | **[Open English WordNet (OEWN) Plus](https://en-word.net/)** (`CC BY 4.0`) + **[AccordBible Bible Names](https://github.com/accordbible/bible-names)** (Simplified Chinese via [OpenCC](https://github.com/BYVoid/OpenCC)) | WordNet definitions, examples, synonyms, inflected-form lemmatization (`took` / `taken` → `take`), **plus 3,079 Biblical Names** (English, Traditional & Simplified Chinese, `<heb>`/`<grk>` lexeme, transliteration, etymological meaning, occurrence count, clickable first occurrence, Lexicon/People/Locations links, and curated aliases) |
 | `~/biblemate/data/lookup/chinese.sqlite` | **[MOEDict (萌典)](https://github.com/g0v/moedict-data)** (`Taiwan MOE Revised Mandarin Dictionary`) + **[CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cedict)** (`CC BY-SA 4.0`) | Traditional & Simplified Chinese support, Pinyin & Zhuyin readings, Chinese-to-Chinese & Chinese-to-English definitions, examples, and clickable related entries (also surfaces matching Biblical Names from `english.sqlite`) |
+| `~/biblemate/data/morphology.sqlite` & `morphologyLXX.sqlite` | **Core BibleMate Morphology (MT, NT & LXX)** | Instant offline **Hebrew & Greek** lookup with `<heb>`/`<grk>` rendering: normalizes Greek polytonic accents/breathings/final-sigma and Hebrew cantillation/niqqud, automatically peels 1–2 Hebrew inseparable prefixes (e.g. `בְּאֵידְכֶם` → `בְּ` + `אֵידְכֶם`), merges NT + LXX (including LXX Chinese glosses), displays lexeme, transliteration, IPA pronunciation, glosses, morphological parsing, occurrence count, and clickable Strong's/Lexical chips (`G444`, `H343`, `E73484`, etc.) |
 
 > [!TIP]
 > Both SQLite databases are synced automatically when you run **Settings → Check for library updates** (or can be placed manually into `~/biblemate/data/lookup/` followed by **Settings → Rescan Data**).
@@ -18,16 +19,16 @@ BibleMate includes a built-in, completely offline **English & Chinese Word Looku
 
 ## How to Use
 
-1. **Enable the Floating `abc` Button (optional):**
-   - Open **Settings → Toggle Features** and turn on **Word Lookup** (off by default).
-   - A draggable floating **`abc`** button appears on screen so you can place it wherever is most convenient.
-2. **Look Up a Word:**
-   - Highlight an English or Chinese word/phrase in the **Bible Area** or **Tool Area** (if text is selected in both panes, the **Bible Area** takes priority).
-   - Click the floating **`abc`** button, **or** press **`Ctrl+E`** (Windows/Linux) / **`Cmd+E`** (macOS).
-3. **Explore & Listen inside the Popup:**
-   - Language (English vs. Chinese) is detected automatically.
-   - Click any **synonym** or related word to jump to its entry, and use the **Back** button to retrace your lookup history.
+1. **Look Up a Word:**
+   - Highlight an English, Chinese, Hebrew, or Greek word/phrase in the **Bible Area** or **Tool Area** (if text is selected in both panes, the **Bible Area** takes priority).
+   - Click **Lookup** (`abc`) in the **Selection Bar** popup (enabled by default; toggle in **Settings → Toggle Features → Selection Bar**), **or** press **`Ctrl+E`** (Windows/Linux) / **`Cmd+E`** (macOS).
+   - The **Selection Bar** provides compact icon-only actions in order: **Share** *(mobile native share)*, **Copy**, **Lookup** (`abc`), **Search Bible**, **Search Tools** (**Parallels → Lexicons**), **Verse Note** (auto-appends to the exact selected verse's note and opens the editor), **Quote in Agents** (tagged with the exact selected verse), and **Close**.
+2. **Explore & Listen inside the Popup:**
+   - Language (English, Chinese, Hebrew, or Greek) is detected automatically from the script.
+   - Click any **synonym**, **related word**, **Strong's / Lexical ID chip** (opens **Lexicons**), or **Word Study** button (opens the full **Original Word Study** sheet with translation breakdown, MT↔LXX equivalents, book distribution, morphology breakdown, and DOCX/TXT export), and use the **Back** button to retrace your lookup history.
    - Type directly into the popup's **search bar** to look up any additional word without closing the popup.
+   - Click the **Bible (`menu_book`)** button in the popup header to immediately search the Bible for the current lookup word (preserving your remembered book selection).
+   - Click the **Search Tools (`construction`)** button next to it to open a menu of Search Tools (**Parallels** through **Lexicons**) and search the current lookup word directly in the chosen tool.
    - Click the **Speaker** button to hear the word pronounced offline.
 
 ---
@@ -53,7 +54,9 @@ In **Settings**, you can choose your preferred accents (used by Word Lookup and 
   - **British English**: Daniel, Serena, Kate, Oliver, etc. (`en_GB`)
   - **Mandarin**: Tingting, Meijia, Li-mu, etc. (`zh_CN` / `zh_TW`)
   - **Cantonese**: Sinji (`zh_HK`)
-- **Adding higher-quality or missing voices**: Open **System Settings → Accessibility → Spoken Content → System Voice → Manage Voices…** and download Enhanced/Premium voices for English (US/UK), Mandarin, or Cantonese (Hong Kong).
+  - **Hebrew**: Carmit (`he_IL`) *(cantillation marks are stripped automatically for clean pronunciation)*
+  - **Greek**: Melina (`el_GR`) *(polytonic accents/breathings are normalized to monotonic for clean pronunciation)*
+- **Adding higher-quality or missing voices**: Open **System Settings → Accessibility → Spoken Content → System Voice → Manage Voices…** and download Enhanced/Premium voices for English (US/UK), Mandarin, Cantonese (Hong Kong), Hebrew, or Greek.
 - *(Optional)* If you install Piper or Sherpa-ONNX binaries + models in `~/biblemate/data/tts/`, BibleMate will prefer them automatically.
 
 ---
@@ -65,6 +68,7 @@ In **Settings**, you can choose your preferred accents (used by Word Lookup and 
   - **English (United States)** / **English (United Kingdom)**
   - **Chinese (Simplified, China)** for Mandarin
   - **Chinese (Traditional, Hong Kong SAR)** for Cantonese
+  - **Hebrew (Israel)** (`he-IL`) and **Greek (Greece)** (`el-GR`)
 - *(Optional)* If you install `piper.exe` or `sherpa-onnx-offline-tts.exe` alongside `.onnx` models in `~/biblemate/data/tts/`, BibleMate will prefer those neural voices automatically.
 
 ---
@@ -83,6 +87,8 @@ You do **not** need to download the voice models manually. On Linux, whenever yo
 | **British English** | Piper | `en_GB-cori-high.onnx` + `en_GB-cori-high.onnx.json` |
 | **Mandarin** | Piper | `zh_CN-huayan-medium.onnx` + `zh_CN-huayan-medium.onnx.json` |
 | **Cantonese** | Sherpa-ONNX | `vits-cantonese-hf-xiaomaiiwn/` (`vits-cantonese-hf-xiaomaiiwn.onnx`, `tokens.txt`, `lexicon.txt`, `rule.fst`) |
+| **Hebrew** | Piper | `he_IL-saspeech-medium.onnx` + `he_IL-saspeech-medium.onnx.json` |
+| **Greek** | Piper | `el_GR-rapunzelina-medium.onnx` + `el_GR-rapunzelina-medium.onnx.json` |
 
 *(You can also pre-install models manually into `~/biblemate/data/tts/`, `~/.local/share/piper`, `~/.local/share/piper-voices`, `~/.local/share/sherpa-onnx`, or `/usr/share/piper-voices`.)*
 
@@ -148,8 +154,8 @@ sudo apt install espeak-ng
 ### Mobile (Android & iOS — BibleMate Mobile)
 
 - **Works out of the box** using native OS Text-to-Speech — no extra `.onnx` model downloads or storage space required.
-- **Android**: Open **Settings → System → Languages & input → Text-to-speech output** (Speech Recognition & Synthesis from Google) and download offline voice data for English (US/UK), Chinese (Mandarin), and Cantonese (Hong Kong) if an accent doesn't play offline.
-- **iOS**: Open **Settings → Accessibility → Spoken Content → Voices** and download voices for English (US/UK), Mandarin, and Cantonese (Hong Kong).
+- **Android**: Open **Settings → System → Languages & input → Text-to-speech output** (Speech Recognition & Synthesis from Google) and download offline voice data for English (US/UK), Chinese (Mandarin), Cantonese (Hong Kong), Hebrew (`he-IL`), and Greek (`el-GR`) if a voice doesn't play offline.
+- **iOS**: Open **Settings → Accessibility → Spoken Content → Voices** and download voices for English (US/UK), Mandarin, Cantonese (Hong Kong), Hebrew, and Greek.
 
 ---
 

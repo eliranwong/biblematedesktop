@@ -178,7 +178,7 @@
                   <q-menu>
                     <q-list dense class="scroll" style="min-width: 240px; max-height: 420px">
                       <template v-for="id in studyToolIds" :key="id">
-                        <q-separator v-if="id === 'BookNote' || id === 'MultiTool'" class="q-my-xs" />
+                        <q-separator v-if="id === 'BookNote' || id === 'StudyHub'" class="q-my-xs" />
                         <q-item clickable v-close-popup class="bm-tool-launch" @click="addArea2Tab(id)">
                           <q-item-section>{{ store.t(toolLabel[id] || id) }}</q-item-section>
                         </q-item>
@@ -240,6 +240,8 @@
                   <CompareChapterTool v-else-if="t.title === 'CompareChapter'" :tab="t" />
                   <MultiTool v-else-if="t.title === 'MultiTool' && !keepMedia" :tab="t" />
                   <NotesTool v-else-if="t.title === 'Notes' || t.title === 'Notepad'" :tab="t" />
+                  <StudyHubTool v-else-if="t.title === 'StudyHub'" :tab="t" />
+                  <WordStudyTool v-else-if="t.title === 'WordStudy'" :tab="t" />
                   <VerseSearchView v-else-if="t.title === 'Verses'" :tab="t" />
                   <AiChatView v-else-if="['Agents', 'Chat', 'Partner', 'Agent', 'Workspace'].includes(t.title)" :tab="t" />
                   <ReferenceToolsView v-else-if="['Chronology', 'Timelines', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'].includes(t.title) && !(keepMedia && (t.title === 'Audio' || t.title === 'Podcast'))" :tab="t" />
@@ -271,20 +273,6 @@
             </div>
           </template>
         </q-splitter>
-        <q-page-sticky v-if="store.settings.word_lookup_button === true" position="bottom-right" :offset="lookupFabPos">
-          <q-btn
-            fab-mini
-            :color="hasWordSelection ? 'secondary' : 'primary'"
-            icon="abc"
-            class="bm-lookup-fab"
-            style="cursor: grab; touch-action: none"
-            @mousedown.prevent
-            @pointerdown="startFabDrag($event, 'lookup')"
-            @click="onLookupFab($event)"
-          >
-            <q-tooltip>{{ shortcutHint('Word Lookup', 'wordLookup') }}</q-tooltip>
-          </q-btn>
-        </q-page-sticky>
         <q-page-sticky v-if="store.settings.bible_select_button === true" position="bottom-right" :offset="bibleFabPos">
           <q-btn fab-mini color="primary" icon="menu_book" style="cursor: grab; touch-action: none" @pointerdown="startFabDrag($event, 'bible')" @click="onBibleFab">
             <q-tooltip>{{ store.t('Bible Menu') }}</q-tooltip>
@@ -322,6 +310,8 @@
     <VerseContextMenu ref="verseCtxMenu" @highlighted="() => {}" />
     <TooltipPopup />
     <EnglishLookupPopup />
+    <MiniAudioBar />
+    <SelectionActionBar />
     <FloatingMinimalButton v-if="store.settings.show_focus_button === true" />
     <LibrarySetup
       v-if="library.visible"
@@ -354,7 +344,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useAppStore } from './stores/appStore'
 import { callGo, onGoEvent } from './bridge/wails'
-import { hasWordSelection, selectionForSearch, setupGlobalBibleEvents } from './composables/useBibleEvents'
+import { selectionForSearch, setupGlobalBibleEvents } from './composables/useBibleEvents'
 import { triggerEnglishLookup } from './composables/useEnglishLookup'
 import { clearTooltipCache, initTooltipListeners } from './composables/useTooltip'
 import { initOriginalHighlightListeners } from './composables/useOriginalHighlight'
@@ -370,26 +360,31 @@ import ShortcutsDialog from './components/common/ShortcutsDialog.vue'
 import VerseContextMenu from './components/common/VerseContextMenu.vue'
 import TooltipPopup from './components/common/TooltipPopup.vue'
 import EnglishLookupPopup from './components/common/EnglishLookupPopup.vue'
+import MiniAudioBar from './components/common/MiniAudioBar.vue'
+import SelectionActionBar from './components/common/SelectionActionBar.vue'
 import FloatingMinimalButton from './components/common/FloatingMinimalButton.vue'
 import BibleReaderView from './components/bibles/BibleReaderView.vue'
 import CommentaryTool from './components/tools/CommentaryTool.vue'
-import MorphologyTool from './components/tools/MorphologyTool.vue'
 import CrossReferencesTool from './components/tools/CrossReferencesTool.vue'
-import CompareChapterTool from './components/tools/CompareChapterTool.vue'
-import MultiTool from './components/tools/MultiTool.vue'
-import NotesTool from './components/tools/NotesTool.vue'
-import ReferenceToolsView from './components/tools/ReferenceToolsView.vue'
-import ReadingPlanTool from './components/tools/ReadingPlanTool.vue'
 import VerseSearchView from './components/search/VerseSearchView.vue'
-import ReferenceSearchView from './components/search/ReferenceSearchView.vue'
-import MapTool from './components/tools/MapTool.vue'
-import JourneyTool from './components/tools/JourneyTool.vue'
-import FamilyTool from './components/tools/FamilyTool.vue'
-import ScopeIndexTool from './components/tools/ScopeIndexTool.vue'
-import ParousiaView from './components/teachings/ParousiaView.vue'
-import CollectionTool from './components/tools/CollectionTool.vue'
-import NamesTool from './components/tools/NamesTool.vue'
-import AiChatView from './components/ai/AiChatView.vue'
+import { defineAsyncComponent } from 'vue'
+const MorphologyTool = defineAsyncComponent(() => import('./components/tools/MorphologyTool.vue'))
+const CompareChapterTool = defineAsyncComponent(() => import('./components/tools/CompareChapterTool.vue'))
+const MultiTool = defineAsyncComponent(() => import('./components/tools/MultiTool.vue'))
+const NotesTool = defineAsyncComponent(() => import('./components/tools/NotesTool.vue'))
+const StudyHubTool = defineAsyncComponent(() => import('./components/tools/StudyHubTool.vue'))
+const ReferenceToolsView = defineAsyncComponent(() => import('./components/tools/ReferenceToolsView.vue'))
+const ReadingPlanTool = defineAsyncComponent(() => import('./components/tools/ReadingPlanTool.vue'))
+const ReferenceSearchView = defineAsyncComponent(() => import('./components/search/ReferenceSearchView.vue'))
+const MapTool = defineAsyncComponent(() => import('./components/tools/MapTool.vue'))
+const JourneyTool = defineAsyncComponent(() => import('./components/tools/JourneyTool.vue'))
+const FamilyTool = defineAsyncComponent(() => import('./components/tools/FamilyTool.vue'))
+const ScopeIndexTool = defineAsyncComponent(() => import('./components/tools/ScopeIndexTool.vue'))
+const ParousiaView = defineAsyncComponent(() => import('./components/teachings/ParousiaView.vue'))
+const CollectionTool = defineAsyncComponent(() => import('./components/tools/CollectionTool.vue'))
+const NamesTool = defineAsyncComponent(() => import('./components/tools/NamesTool.vue'))
+const AiChatView = defineAsyncComponent(() => import('./components/ai/AiChatView.vue'))
+const WordStudyTool = defineAsyncComponent(() => import('./components/tools/WordStudyTool.vue'))
 import { isNoteToolId, isSearchTool, noteTabPayload, openQuickTool, searchToolIds, studyToolIds, toolIcon, toolLabel, toolOptions } from './utils/toolMenu'
 import { groupedBibleOptions, verseComparisonBibles } from './utils/bibleOptions'
 import { type PrintScope, printActiveArea } from './utils/print'
@@ -561,10 +556,9 @@ watch(() => [store.activeArea1Tab, store.activeArea2Tab], () => {
   void store.saveSettings()
 })
 
-type FabId = 'swap' | 'bible' | 'lookup'
+type FabId = 'swap' | 'bible'
 const swapFabPos = ref<[number, number]>([18, 18])
 const bibleFabPos = ref<[number, number]>([72, 18])
-const lookupFabPos = ref<[number, number]>([126, 18])
 const fabDrag = { id: '' as FabId | '', moved: 0, pointer: -1 }
 let suppressFabClick: FabId | '' = ''
 
@@ -585,18 +579,15 @@ function readFabPos(key: string, fallback: [number, number]): [number, number] {
 function applySavedFabPositions() {
   swapFabPos.value = readFabPos('layout_swap_button_pos', [18, 18])
   bibleFabPos.value = readFabPos('bible_select_button_pos', [72, 18])
-  lookupFabPos.value = readFabPos('word_lookup_button_pos', [126, 18])
 }
 
 function fabPosRef(id: FabId) {
   if (id === 'swap') return swapFabPos
-  if (id === 'lookup') return lookupFabPos
   return bibleFabPos
 }
 
 function fabPosKey(id: FabId) {
   if (id === 'swap') return 'layout_swap_button_pos'
-  if (id === 'lookup') return 'word_lookup_button_pos'
   return 'bible_select_button_pos'
 }
 
@@ -629,14 +620,6 @@ function startFabDrag(ev: PointerEvent, id: FabId) {
   fabDrag.pointer = ev.pointerId
   window.addEventListener('pointermove', onFabMove)
   window.addEventListener('pointerup', onFabUp)
-}
-
-function onLookupFab(ev: Event) {
-  if (suppressFabClick === 'lookup') {
-    suppressFabClick = ''
-    return
-  }
-  triggerEnglishLookup(ev.currentTarget as Element | null)
 }
 
 function onBibleFab() {
@@ -963,7 +946,33 @@ watch(() => [store.activeArea1Tab, store.activeArea2Tab, layout.value], () => {
 })
 
 let offTTSProgress: (() => void) | null = null
+let offModuleProgress: (() => void) | null = null
 let ttsNotifyHandle: ((props?: Record<string, any>) => void) | null = null
+let modNotifyHandle: ((props?: Record<string, any>) => void) | null = null
+
+function onModuleProgress(p: any) {
+  if (!p) return
+  const name = p.name || 'Module'
+  if (p.action === 'download') {
+    const pct = p.size > 0 && p.bytes > 0 ? ` (${Math.min(100, Math.round((p.bytes * 100) / p.size))}%)` : ''
+    const msg = `Downloading ${name}…${pct}`
+    if (!modNotifyHandle) {
+      modNotifyHandle = $q.notify({ group: false, timeout: 0, spinner: true, type: 'info', message: msg }) as any
+    } else {
+      modNotifyHandle({ message: msg, spinner: true })
+    }
+  } else if (p.action === 'done') {
+    if (modNotifyHandle) {
+      modNotifyHandle({ type: 'positive', icon: 'check_circle', spinner: false, message: `${name} ready`, timeout: 2000 })
+      modNotifyHandle = null
+    }
+  } else if (p.action === 'error') {
+    if (modNotifyHandle) {
+      modNotifyHandle({ type: 'warning', icon: 'warning', spinner: false, message: `Could not download ${name}`, caption: p.message || '', timeout: 4500 })
+      modNotifyHandle = null
+    }
+  }
+}
 
 function onTTSModelProgress(p: any) {
   if (!p) return
@@ -1043,6 +1052,7 @@ onMounted(async () => {
   offDeepLink = onGoEvent('deeplink', (link) => store.applyDeepLink(link))
   offLibrary = onGoEvent('library-progress', onLibraryProgress)
   offTTSProgress = onGoEvent('tts-model-progress', onTTSModelProgress)
+  offModuleProgress = onGoEvent('module-progress', onModuleProgress)
   const [settings, translations] = await Promise.all([
     callGo('GetSettings'),
     callGo('GetTranslations'),
@@ -1065,6 +1075,7 @@ onUnmounted(() => {
   offDeepLink?.()
   offLibrary?.()
   offTTSProgress?.()
+  offModuleProgress?.()
   window.removeEventListener('keydown', onNavKey, true)
   window.removeEventListener('bm-open-share', openShare)
   document.removeEventListener('click', onDocClickDismissTooltips, true)
@@ -1072,6 +1083,12 @@ onUnmounted(() => {
 </script>
 
 <style>
+.bm-chapter {
+  line-height: var(--bm-line-height, 1.6);
+  max-width: var(--bm-max-reading-width, none);
+  margin-left: auto;
+  margin-right: auto;
+}
 .q-toolbar .bm-brand {
   flex: 0 0 auto;
   width: auto;

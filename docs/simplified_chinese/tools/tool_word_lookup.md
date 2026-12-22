@@ -1,6 +1,6 @@
 # 词汇查询与离线发音（Word Lookup & TTS）
 
-BibleMate 内置完全离线的**英文与中文词汇查询**弹窗，并集成**离线文字转语音（TTS）发音**功能。只需在**圣经区**或**工具区**选中任意英文或中文词汇，即可查看释义、音标／拼音、例句、同义词，并以您偏好的口音朗读。
+BibleMate 内置完全离线的**英文、中文、希伯来文与希腊文词汇查询**弹窗，并集成**离线文字转语音（TTS）发音**功能。只需在**圣经区**或**工具区**选中任意英文、中文、希伯来文或希腊文词汇，即可查看释义、形态学解析、音标／拼音、例句、同义词，并以您偏好的口音朗读。
 
 ---
 
@@ -8,8 +8,9 @@ BibleMate 内置完全离线的**英文与中文词汇查询**弹窗，并集成
 
 | 数据库文件 | 数据来源与许可 | 功能特色 |
 |---|---|---|
-| `~/biblemate/data/lookup/english.sqlite` | **[Open English WordNet (OEWN) Plus](https://en-word.net/)**（`CC BY 4.0`）＋ **[AccordBible Bible Names](https://github.com/accordbible/bible-names)**（简体中文经 [OpenCC](https://github.com/BYVoid/OpenCC) 转换） | WordNet 释义、例句、同义词、词形还原（`took`／`taken` → `take`），**并集成 3,079 条圣经专名**（英文、繁体／简体中文、希伯来文／希腊文原词、音译、词源含义、出现次数、可点击首次出现经文、词典／人物／地点链接与别名参照） |
+| `~/biblemate/data/lookup/english.sqlite` | **[Open English WordNet (OEWN) Plus](https://en-word.net/)**（`CC BY 4.0`）＋ **[AccordBible Bible Names](https://github.com/accordbible/bible-names)**（简体中文经 [OpenCC](https://github.com/BYVoid/OpenCC) 转换） | WordNet 释义、例句、同义词、词形还原（`took`／`taken` → `take`），**并集成 3,079 条圣经专名**（英文、繁体／简体中文、`<heb>`／`<grk>` 原词、音译、词源含义、出现次数、可点击首次出现经文、词典／人物／地点链接与别名参照） |
 | `~/biblemate/data/lookup/chinese.sqlite` | **[萌典（MOEDict）](https://github.com/g0v/moedict-data)**（重编国语辞典修订本）＋ **[CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cedict)**（`CC BY-SA 4.0`） | 支持简体与繁体中文、汉语拼音与注音读音、中中与中英释义、例句及相关词汇跳转（同时显示 `english.sqlite` 中匹配的圣经专名） |
+| `~/biblemate/data/morphology.sqlite` 与 `morphologyLXX.sqlite` | **核心圣经形态学数据库（MT、NT 与 LXX）** | 离线**希伯来文与希腊文**词汇查询，并以 `<heb>`／`<grk>` 标签渲染：自动归一化希腊文多调重音／气息号／词尾 σ 与希伯来文吟诵符号／元音，自动拆解 1–2 个希伯来文不可分前缀（如 `בְּאֵידְכֶם` → `בְּ` + `אֵידְכֶם`），合并 NT 与 LXX（含 LXX 中文释义），显示原形、音译、IPA 音标、释义、形态学解析、出现次数，以及可点击的 Strong's／词典编号按钮 |
 
 > [!TIP]
 > 以上两个 SQLite 数据库可通过**设置 → 检查数据库更新**自动下载，或手动放入 `~/biblemate/data/lookup/` 后点击**重新扫描数据**。
@@ -18,16 +19,16 @@ BibleMate 内置完全离线的**英文与中文词汇查询**弹窗，并集成
 
 ## 使用方式
 
-1. **启用浮动 `abc` 按钮（可选）：**
-   - 打开**设置 → 功能开关**，开启 **词汇查询（Word Lookup）**（默认关闭）。
-   - 界面上会出现可拖动的浮动 **`abc`** 按钮，方便随时点击。
-2. **查询词汇：**
-   - 在**圣经区**或**工具区**选中英文或中文词汇（若两区同时有选中文字，**圣经区**优先）。
-   - 点击浮动 **`abc`** 按钮，或按快捷键 **`Ctrl+E`**（Windows／Linux）／**`Cmd+E`**（macOS）。
-3. **在弹窗内浏览与发音：**
-   - 系统会自动识别英文或中文。
-   - 点击任意**同义词**或相关词可直接跳转查询，并可用**返回**按钮回溯查询历史。
+1. **查询词汇：**
+   - 在**圣经区**或**工具区**选中英文、中文、希伯来文或希腊文词汇（若两区同时有选中文字，**圣经区**优先）。
+   - 点击**选中操作栏（Selection Bar）**上的**查询（`abc`）**（默认开启，可在**设置 → 功能开关 → 选中操作栏**切换），或按快捷键 **`Ctrl+E`**（Windows／Linux）／**`Cmd+E`**（macOS）。
+   - **选中操作栏**提供纯图标快捷按钮（依序）：**分享** *（移动版原生分享）*、**复制**、**查询（`abc`）**、**搜索圣经**、**搜索工具（对观经文至原文词典）**、**经文笔记（自动附加到所选经节的笔记并打开编辑器）**、**在代理中引用（精准带入所选经节出处）**与**关闭**。
+2. **在弹窗内浏览与发音：**
+   - 系统会自动依文字识别英文、中文、希伯来文或希腊文。
+   - 点击任意**同义词**、**相关词**或 **Strong's／词典编号**可直接跳转查询或打开**原文词典**工具，并可用**返回**按钮回溯查询历史。
    - 也可直接在弹窗顶部的**搜索栏**输入其他词汇查询。
+   - 点击弹窗顶部的**圣经（`menu_book`）按钮**，可立即以当前查询词搜索圣经经文（并保留已记忆的书卷筛选）。
+   - 点击旁的**搜索工具（`construction`）按钮**，可打开搜索工具菜单（**对观经文**至**原文词典**），直接以当前查询词在指定工具中搜索。
    - 点击**喇叭按钮**即可离线朗读该词汇。
 
 ---
@@ -53,7 +54,9 @@ BibleMate 内置完全离线的**英文与中文词汇查询**弹窗，并集成
   - **英式英文**：Daniel、Serena、Kate、Oliver 等（`en_GB`）
   - **普通话**：Tingting、Meijia、Li-mu 等（`zh_CN`／`zh_TW`）
   - **粤语**：Sinji（`zh_HK`）
-- **下载更高音质或缺少的语音**：前往 **系统设置 → 辅助功能 → 朗读内容 → 系统声音 → 管理声音…**，下载英文（美国／英国）、普通话或粤语（香港）的增强版语音。
+  - **希伯来文**：Carmit（`he_IL`）*（自动移除吟诵符号以确保清晰发音）*
+  - **希腊文**：Melina（`el_GR`）*（自动将多调重音转为单调以确保清晰发音）*
+- **下载更高音质或缺少的语音**：前往 **系统设置 → 辅助功能 → 朗读内容 → 系统声音 → 管理声音…**，下载英文（美国／英国）、普通话、粤语（香港）、希伯来文或希腊文的增强版语音。
 - *(可选)* 若您在 `~/biblemate/data/tts/` 安装了 Piper 或 Sherpa-ONNX 可执行文件与模型，BibleMate 会自动优先使用。
 
 ---
@@ -65,6 +68,7 @@ BibleMate 内置完全离线的**英文与中文词汇查询**弹窗，并集成
   - **英语（美国）**／**英语（英国）**
   - **中文（简体，中国）**（普通话）
   - **中文（繁体，香港特别行政区）**（粤语）
+  - **希伯来文（以色列）**（`he-IL`）与**希腊文（希腊）**（`el-GR`）
 - *(可选)* 若在 `~/biblemate/data/tts/` 放入 `piper.exe` 或 `sherpa-onnx-offline-tts.exe` 与 `.onnx` 模型，BibleMate 会优先使用神经网络语音。
 
 ---
@@ -83,6 +87,8 @@ Linux 版本支持高质量离线神经网络语音：**Piper**（美式英文�
 | **英式英文** | Piper | `en_GB-cori-high.onnx` + `en_GB-cori-high.onnx.json` |
 | **普通话** | Piper | `zh_CN-huayan-medium.onnx` + `zh_CN-huayan-medium.onnx.json` |
 | **粤语** | Sherpa-ONNX | `vits-cantonese-hf-xiaomaiiwn/`（内含 `vits-cantonese-hf-xiaomaiiwn.onnx`、`tokens.txt`、`lexicon.txt`、`rule.fst`） |
+| **希伯来文** | Piper | `he_IL-saspeech-medium.onnx` + `he_IL-saspeech-medium.onnx.json` |
+| **希腊文** | Piper | `el_GR-rapunzelina-medium.onnx` + `el_GR-rapunzelina-medium.onnx.json` |
 
 *(您也可手动放入 `~/biblemate/data/tts/`、`~/.local/share/piper`、`~/.local/share/piper-voices`、`~/.local/share/sherpa-onnx` 或 `/usr/share/piper-voices`。)*
 

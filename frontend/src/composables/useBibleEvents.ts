@@ -19,6 +19,8 @@ let lastClickEl: Element | null = null
 let lastSelection = ''
 let biblePick = ''
 let toolPick = ''
+let biblePickBCV: { b: number; c: number; v: number } | null = null
+let toolPickBCV: { b: number; c: number; v: number } | null = null
 let lastLiveArea: 'bible' | 'tool' | '' = ''
 let pointerDown = false
 let downArea: 'bible' | 'tool' | '' = ''
@@ -143,11 +145,47 @@ function updateSelectionFlag() {
   hasWordSelection.value = !!(usableSearchText(biblePick) || usableSearchText(toolPick))
 }
 
+function bcvFromNode(node: Node | null): { b: number; c: number; v: number } | null {
+  if (!node) return null
+  const el = node instanceof Element ? node : node.parentElement
+  if (!el) return null
+  const direct = el.closest('vid')?.id || ''
+  const dm = direct.match(/^v(\d+)\.(\d+)\.(\d+)$/)
+  if (dm) return { b: Number(dm[1]), c: Number(dm[2]), v: Number(dm[3]) }
+  const root = el.closest('[data-bm-bible], .bm-chapter') as HTMLElement | null
+  if (!root) return null
+  const vids = root.querySelectorAll('vid[id^="v"]')
+  let best: { b: number; c: number; v: number } | null = null
+  for (let i = 0; i < vids.length; i++) {
+    const vid = vids[i]
+    const pos = vid.compareDocumentPosition(node)
+    if (pos === 0 || (pos & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 || (pos & Node.DOCUMENT_POSITION_CONTAINED_BY) !== 0) {
+      const m = vid.id.match(/^v(\d+)\.(\d+)\.(\d+)$/)
+      if (m) best = { b: Number(m[1]), c: Number(m[2]), v: Number(m[3]) }
+    } else {
+      break
+    }
+  }
+  return best
+}
+
+function liveSelectionBCV(): { b: number; c: number; v: number } | null {
+  const sel = window.getSelection()
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null
+  return bcvFromNode(sel.getRangeAt(0).startContainer)
+}
+
 function rememberSelection() {
   const live = currentPick()
   if (live.text) {
-    if (live.area === 'bible') biblePick = live.text
-    else if (live.area === 'tool') toolPick = live.text
+    const bcv = liveSelectionBCV()
+    if (live.area === 'bible') {
+      biblePick = live.text
+      biblePickBCV = bcv
+    } else if (live.area === 'tool') {
+      toolPick = live.text
+      toolPickBCV = bcv
+    }
     if (live.area) lastLiveArea = live.area
     lastSelection = live.text
     updateSelectionFlag()
@@ -156,15 +194,25 @@ function rememberSelection() {
   // The click that opens a menu collapses the highlight. Keep the text
   // from each pane, and forget a pane only when the click landed in it.
   if (pointerDown) {
-    if (downArea === 'bible') biblePick = ''
-    else if (downArea === 'tool') toolPick = ''
+    if (downArea === 'bible') {
+      biblePick = ''
+      biblePickBCV = null
+    } else if (downArea === 'tool') {
+      toolPick = ''
+      toolPickBCV = null
+    }
     updateSelectionFlag()
     return
   }
   // Focusing the header search box or lookup controls collapses the highlight. Keep both panes.
   if (document.activeElement?.closest('.bm-quick-search, .q-header, .bm-lookup-fab, .bm-english-lookup')) return
-  if (lastLiveArea === 'bible') biblePick = ''
-  else if (lastLiveArea === 'tool') toolPick = ''
+  if (lastLiveArea === 'bible') {
+    biblePick = ''
+    biblePickBCV = null
+  } else if (lastLiveArea === 'tool') {
+    toolPick = ''
+    toolPickBCV = null
+  }
   lastLiveArea = ''
   updateSelectionFlag()
 }
@@ -196,13 +244,19 @@ export function selectionForLookup(): { text: string; rect: DOMRect | null } {
 
 // Bible text wins when both panes have a selection. A single English letter
 // is ignored, so a stray verse number does not become the search.
-export function selectionForSearchWithArea(): { text: string; area: 'bible' | 'tool' | '' } {
+export function selectionForSearchWithArea(): { text: string; area: 'bible' | 'tool' | ''; bcv: { b: number; c: number; v: number } | null } {
   const live = currentPick()
   const bible = live.area === 'bible' && live.text ? live.text : biblePick
   const tool = live.area === 'tool' && live.text ? live.text : toolPick
-  if (usableSearchText(bible)) return { text: bible, area: 'bible' }
-  if (usableSearchText(tool)) return { text: tool, area: 'tool' }
-  return { text: '', area: '' }
+  if (usableSearchText(bible)) {
+    const bcv = (live.area === 'bible' && live.text ? liveSelectionBCV() : null) || biblePickBCV
+    return { text: bible, area: 'bible', bcv }
+  }
+  if (usableSearchText(tool)) {
+    const bcv = (live.area === 'tool' && live.text ? liveSelectionBCV() : null) || toolPickBCV
+    return { text: tool, area: 'tool', bcv }
+  }
+  return { text: '', area: '', bcv: null }
 }
 
 export function selectionForSearch() {

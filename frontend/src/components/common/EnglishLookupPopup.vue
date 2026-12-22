@@ -12,7 +12,7 @@
         flat
         dense
         round
-        size="xs"
+        size="sm"
         icon="arrow_back"
         @click="lookupEnglishBack"
       >
@@ -23,17 +23,36 @@
         v-model="draft"
         type="text"
         class="bm-el-input col"
-        :placeholder="store.t('Enter English or Chinese word...')"
+        :placeholder="store.t('Enter word...')"
         @keydown.enter.prevent="submit"
         @keydown.escape.prevent="hideEnglishLookup"
       />
-      <q-btn flat dense round size="xs" icon="search" @click="submit">
+      <q-btn flat dense round size="sm" icon="search" @click="submit">
         <q-tooltip>{{ store.t('Search') }}</q-tooltip>
       </q-btn>
-      <q-btn v-if="draft.trim()" flat dense round size="xs" icon="volume_up" @click="speak(draft)">
+      <q-btn v-if="draft.trim()" flat dense round size="sm" icon="menu_book" @click="searchInBible">
+        <q-tooltip>{{ store.t('Search Bible') }}</q-tooltip>
+      </q-btn>
+      <q-btn v-if="draft.trim()" flat dense round size="sm" icon="construction">
+        <q-tooltip>{{ store.t('Search Tools') }}</q-tooltip>
+        <q-menu class="bm-el-tools-menu">
+          <q-list dense style="min-width: 170px">
+            <q-item
+              v-for="id in popupSearchTools"
+              :key="id"
+              clickable
+              v-close-popup
+              @click="searchInTool(id)"
+            >
+              <q-item-section>{{ store.t(toolLabel[id] || id) }}</q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
+      <q-btn v-if="draft.trim()" flat dense round size="sm" icon="volume_up" @click="speak(draft)">
         <q-tooltip>{{ store.t('Pronounce') }}</q-tooltip>
       </q-btn>
-      <q-btn flat dense round size="xs" icon="close" @click="hideEnglishLookup">
+      <q-btn flat dense round size="sm" icon="close" @click="hideEnglishLookup">
         <q-tooltip>{{ store.t('Close') }}</q-tooltip>
       </q-btn>
     </div>
@@ -45,6 +64,90 @@
       <div v-else-if="!englishLookupState.query" class="text-caption text-grey q-py-xs">
         {{ store.t('Highlight a word or type one above.') }}
       </div>
+      <template v-else-if="englishLookupState.mode === 'orig'">
+        <div v-if="englishLookupState.origResult?.missing" class="text-caption text-warning q-py-xs">
+          {{ store.t('Morphology database (morphology.sqlite) is not installed.') }}
+        </div>
+        <div
+          v-else-if="!englishLookupState.origResult?.entries?.length"
+          class="text-caption text-grey q-py-xs"
+        >
+          {{ store.t('No definition found for') }} “{{ englishLookupState.origResult?.cleaned || englishLookupState.query }}”.
+        </div>
+        <template v-else>
+          <div v-if="englishLookupState.origResult?.prefixes?.length" class="bm-el-entry bm-el-bname">
+            <div class="bm-el-pron q-mb-xs">{{ store.t('Prefixes') }}</div>
+            <div
+              v-for="(pref, pi) in englishLookupState.origResult.prefixes"
+              :key="'pref:' + pi"
+              class="row items-baseline q-gutter-xs"
+            >
+              <heb>{{ pref.word }}</heb>
+              <span v-if="pref.transliteration" class="bm-el-pron">({{ pref.transliteration }})</span>
+              <span v-if="pref.gloss">{{ pref.gloss }}</span>
+              <span v-if="pref.morphology" class="bm-el-pos">{{ pref.morphology }}</span>
+              <button
+                v-if="pref.lexicalEntry"
+                type="button"
+                class="bm-el-syn bm-el-link"
+                @click="openLexicon(pref.lexicalEntry)"
+              >
+                {{ pref.lexicalEntry }}
+              </button>
+            </div>
+          </div>
+          <div
+            v-for="(entry, oi) in englishLookupState.origResult.entries"
+            :key="'orig:' + entry.lexeme + ':' + oi"
+            class="bm-el-entry"
+          >
+            <div class="bm-el-entry-head row items-baseline q-gutter-xs">
+              <heb v-if="entry.language === 'hebrew'">{{ entry.word }}</heb>
+              <grk v-else>{{ entry.word }}</grk>
+              <q-btn flat dense round size="xs" icon="volume_up" class="bm-el-speak" @click="speak(entry.word)">
+                <q-tooltip>{{ store.t('Pronounce') }}</q-tooltip>
+              </q-btn>
+              <template v-if="entry.lexeme && entry.lexeme !== entry.word">
+                <span class="bm-el-from">←</span>
+                <heb v-if="entry.language === 'hebrew'">{{ entry.lexeme }}</heb>
+                <grk v-else>{{ entry.lexeme }}</grk>
+              </template>
+              <span v-for="src in (entry.sources || [])" :key="src" class="bm-el-pos bm-el-badge-bn">{{ src }}</span>
+              <span v-if="entry.occCount" class="bm-el-pron">{{ entry.occCount }}×</span>
+            </div>
+            <div v-if="entry.transliteration || entry.pronunciation" class="bm-el-pron">
+              <span v-if="entry.transliteration">{{ entry.transliteration }}</span>
+              <span v-if="entry.pronunciation" class="q-ml-xs">/{{ entry.pronunciation }}/</span>
+            </div>
+            <div v-if="entry.gloss || entry.interlinear || entry.chineseGloss" class="bm-el-bn-meaning">
+              <div v-if="entry.gloss">{{ entry.gloss }}</div>
+              <div v-if="entry.interlinear && entry.interlinear !== entry.gloss" class="bm-el-pron">{{ entry.interlinear }}</div>
+              <div v-if="entry.chineseGloss" class="bm-el-pron">{{ entry.chineseGloss }}</div>
+            </div>
+            <div v-if="entry.morphologies?.length" class="bm-el-syns">
+              <span v-for="(m, mi) in entry.morphologies" :key="mi" class="bm-el-morph">{{ m }}</span>
+            </div>
+            <div v-if="entry.lexicalIds?.length" class="bm-el-syns">
+              <button
+                v-for="lid in entry.lexicalIds"
+                :key="lid"
+                type="button"
+                class="bm-el-syn bm-el-link"
+                @click="openLexicon(lid)"
+              >
+                {{ lid }}
+              </button>
+              <button
+                type="button"
+                class="bm-el-syn bm-el-link"
+                @click="openWordStudy(entry.lexicalIds[0] || entry.lexeme || entry.word, entry.lexeme || entry.word)"
+              >
+                {{ store.t('Word Study') }}
+              </button>
+            </div>
+          </div>
+        </template>
+      </template>
       <template v-else-if="englishLookupState.mode === 'zh'">
         <div
           v-if="englishLookupState.zhResult?.missing && !englishLookupState.zhResult?.bibleNames?.length"
@@ -75,7 +178,9 @@
               <span v-if="bn.occCount" class="bm-el-pron">{{ bn.occCount }}×</span>
             </div>
             <div class="bm-el-bn-orig">
-              <span class="bm-el-bn-lexeme">{{ bn.lexeme }}</span>
+              <heb v-if="isHebrewText(bn.lexeme)">{{ bn.lexeme }}</heb>
+              <grk v-else-if="isGreekText(bn.lexeme)">{{ bn.lexeme }}</grk>
+              <span v-else class="bm-el-bn-lexeme">{{ bn.lexeme }}</span>
               <span v-if="bn.transliteration" class="bm-el-pron">({{ bn.transliteration }})</span>
               <button
                 v-for="lid in splitLexicalIds(bn.lexicalEntry)"
@@ -218,7 +323,9 @@
             <span v-if="bn.occCount" class="bm-el-pron">{{ bn.occCount }}×</span>
           </div>
           <div class="bm-el-bn-orig">
-            <span class="bm-el-bn-lexeme">{{ bn.lexeme }}</span>
+            <heb v-if="isHebrewText(bn.lexeme)">{{ bn.lexeme }}</heb>
+            <grk v-else-if="isGreekText(bn.lexeme)">{{ bn.lexeme }}</grk>
+            <span v-else class="bm-el-bn-lexeme">{{ bn.lexeme }}</span>
             <span v-if="bn.transliteration" class="bm-el-pron">({{ bn.transliteration }})</span>
             <button
               v-for="lid in splitLexicalIds(bn.lexicalEntry)"
@@ -332,7 +439,10 @@ import {
   lookupEnglishWord,
 } from '../../composables/useEnglishLookup'
 import { useAppStore } from '../../stores/appStore'
-import { speakText } from '../../utils/tts'
+import { isGreekText, isHebrewText, speakText } from '../../utils/tts'
+import { searchToolIds, toolLabel } from '../../utils/toolMenu'
+
+const popupSearchTools = searchToolIds.filter((id) => id !== 'Verses')
 
 const store = useAppStore()
 const draft = ref('')
@@ -371,6 +481,11 @@ function openLexicon(id: string) {
   hideEnglishLookup()
 }
 
+function openWordStudy(query: string, label?: string) {
+  store.openInArea2('WordStudy', { query, label: `${store.t('Word Study')}: ${label || query}` }, true)
+  hideEnglishLookup()
+}
+
 function openPerson(id: string, label: string) {
   store.openInArea2('Characters', { query: id, label: label || id }, true)
   hideEnglishLookup()
@@ -403,6 +518,28 @@ function submit() {
   void lookupEnglishWord(q, { pushHistory: true })
 }
 
+function searchInBible() {
+  const q = draft.value.trim()
+  if (!q) return
+  const bible = store.currentBible || store.settings.primary_bible || 'NET'
+  store.openInArea2('Verses', {
+    bible,
+    query: q,
+    label: `${store.t('Search')}: ${q.slice(0, 24)}`,
+  }, true)
+  hideEnglishLookup()
+}
+
+function searchInTool(id: string) {
+  const q = draft.value.trim()
+  if (!q) return
+  store.openInArea2(id, {
+    query: q,
+    label: `${store.t(toolLabel[id] || id)}: ${q.slice(0, 24)}`,
+  }, true)
+  hideEnglishLookup()
+}
+
 function pickSynonym(word: string) {
   void lookupEnglishWord(word, { pushHistory: true })
 }
@@ -421,7 +558,7 @@ watch(
 function onOutsidePointerDown(ev: PointerEvent) {
   if (!englishLookupState.value.visible) return
   const target = ev.target as Element | null
-  if (target?.closest('.bm-english-lookup, .bm-lookup-fab')) return
+  if (target?.closest('.bm-english-lookup, .bm-lookup-fab, .bm-el-tools-menu')) return
   hideEnglishLookup()
 }
 
@@ -451,8 +588,17 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   padding: 8px 10px;
-  font-size: calc(var(--bm-font-size, 1rem) * 0.88);
-  line-height: 1.45;
+}
+.bm-english-lookup heb,
+.bm-english-lookup grk {
+  cursor: default;
+}
+.bm-el-morph {
+  font-size: 0.84em;
+  opacity: 0.85;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.16);
 }
 .bm-el-head {
   padding-bottom: 6px;

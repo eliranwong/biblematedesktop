@@ -116,9 +116,12 @@ export namespace config {
 	}
 	export class UserSettings {
 	    font_size: number;
+	    line_height: number;
+	    max_reading_width: number;
 	    primary_color: string;
 	    secondary_color: string;
 	    negative_color: string;
+	    highlight_labels?: Record<string, string>;
 	    avatar: string;
 	    custom_token: string;
 	    primary_bible: string;
@@ -183,8 +186,7 @@ export namespace config {
 	    layout_swap_button_pos?: ScreenPos;
 	    bible_select_button: boolean;
 	    bible_select_button_pos?: ScreenPos;
-	    word_lookup_button: boolean;
-	    word_lookup_button_pos?: ScreenPos;
+	    selection_action_bar: boolean;
 	    english_accent: string;
 	    chinese_accent: string;
 	    show_tabs: boolean;
@@ -230,9 +232,12 @@ export namespace config {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.font_size = source["font_size"];
+	        this.line_height = source["line_height"];
+	        this.max_reading_width = source["max_reading_width"];
 	        this.primary_color = source["primary_color"];
 	        this.secondary_color = source["secondary_color"];
 	        this.negative_color = source["negative_color"];
+	        this.highlight_labels = source["highlight_labels"];
 	        this.avatar = source["avatar"];
 	        this.custom_token = source["custom_token"];
 	        this.primary_bible = source["primary_bible"];
@@ -297,8 +302,7 @@ export namespace config {
 	        this.layout_swap_button_pos = this.convertValues(source["layout_swap_button_pos"], ScreenPos);
 	        this.bible_select_button = source["bible_select_button"];
 	        this.bible_select_button_pos = this.convertValues(source["bible_select_button_pos"], ScreenPos);
-	        this.word_lookup_button = source["word_lookup_button"];
-	        this.word_lookup_button_pos = this.convertValues(source["word_lookup_button_pos"], ScreenPos);
+	        this.selection_action_bar = source["selection_action_bar"];
 	        this.english_accent = source["english_accent"];
 	        this.chinese_accent = source["chinese_accent"];
 	        this.show_tabs = source["show_tabs"];
@@ -451,6 +455,20 @@ export namespace db {
 		    return a;
 		}
 	}
+	export class SmartExpansionGroup {
+	    term: string;
+	    expansions: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SmartExpansionGroup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.term = source["term"];
+	        this.expansions = source["expansions"];
+	    }
+	}
 	export class SearchVerseResult {
 	    ref: string;
 	    content: string;
@@ -484,6 +502,9 @@ export namespace db {
 	    hit_counts: Record<number, number>;
 	    hit_chapter_counts: Record<string, number>;
 	    limit_reached: boolean;
+	    smart_expansions?: SmartExpansionGroup[];
+	    smart_exact_terms?: string[];
+	    smart_expanded_terms?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new BibleSearchResponse(source);
@@ -497,6 +518,9 @@ export namespace db {
 	        this.hit_counts = source["hit_counts"];
 	        this.hit_chapter_counts = source["hit_chapter_counts"];
 	        this.limit_reached = source["limit_reached"];
+	        this.smart_expansions = this.convertValues(source["smart_expansions"], SmartExpansionGroup);
+	        this.smart_exact_terms = source["smart_exact_terms"];
+	        this.smart_expanded_terms = source["smart_expanded_terms"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -908,6 +932,106 @@ export namespace db {
 	        this.gloss = source["gloss"];
 	    }
 	}
+	export class OriginalWordEntry {
+	    language: string;
+	    word: string;
+	    lexeme: string;
+	    transliteration?: string;
+	    pronunciation?: string;
+	    gloss?: string;
+	    interlinear?: string;
+	    chineseGloss?: string;
+	    lexicalIds?: string[];
+	    morphologies?: string[];
+	    sources?: string[];
+	    occCount: number;
+	    matchedAs?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new OriginalWordEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.language = source["language"];
+	        this.word = source["word"];
+	        this.lexeme = source["lexeme"];
+	        this.transliteration = source["transliteration"];
+	        this.pronunciation = source["pronunciation"];
+	        this.gloss = source["gloss"];
+	        this.interlinear = source["interlinear"];
+	        this.chineseGloss = source["chineseGloss"];
+	        this.lexicalIds = source["lexicalIds"];
+	        this.morphologies = source["morphologies"];
+	        this.sources = source["sources"];
+	        this.occCount = source["occCount"];
+	        this.matchedAs = source["matchedAs"];
+	    }
+	}
+	export class OriginalPrefix {
+	    word: string;
+	    lexeme?: string;
+	    transliteration?: string;
+	    gloss?: string;
+	    morphology?: string;
+	    lexicalEntry?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new OriginalPrefix(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.word = source["word"];
+	        this.lexeme = source["lexeme"];
+	        this.transliteration = source["transliteration"];
+	        this.gloss = source["gloss"];
+	        this.morphology = source["morphology"];
+	        this.lexicalEntry = source["lexicalEntry"];
+	    }
+	}
+	export class OriginalLookupResult {
+	    query: string;
+	    cleaned: string;
+	    language: string;
+	    prefixes?: OriginalPrefix[];
+	    entries: OriginalWordEntry[];
+	    missing?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new OriginalLookupResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.query = source["query"];
+	        this.cleaned = source["cleaned"];
+	        this.language = source["language"];
+	        this.prefixes = this.convertValues(source["prefixes"], OriginalPrefix);
+	        this.entries = this.convertValues(source["entries"], OriginalWordEntry);
+	        this.missing = source["missing"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
 	export class PeopleRelation {
 	    person_id: number;
 	    name: string;
@@ -1094,6 +1218,7 @@ export namespace db {
 		}
 	}
 	
+	
 	export class StudyChip {
 	    id: string;
 	    label: string;
@@ -1246,6 +1371,123 @@ export namespace db {
 		    return a;
 		}
 	}
+	
+	export class WordStudyBookCount {
+	    book: number;
+	    count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new WordStudyBookCount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.book = source["book"];
+	        this.count = source["count"];
+	    }
+	}
+	export class WordStudyCount {
+	    label: string;
+	    count: number;
+	    percent: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new WordStudyCount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.label = source["label"];
+	        this.count = source["count"];
+	        this.percent = source["percent"];
+	    }
+	}
+	export class WordStudyEquivalent {
+	    language: string;
+	    word: string;
+	    lexeme?: string;
+	    gloss?: string;
+	    lexicalEntry?: string;
+	    count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new WordStudyEquivalent(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.language = source["language"];
+	        this.word = source["word"];
+	        this.lexeme = source["lexeme"];
+	        this.gloss = source["gloss"];
+	        this.lexicalEntry = source["lexicalEntry"];
+	        this.count = source["count"];
+	    }
+	}
+	export class WordStudyReport {
+	    query: string;
+	    language: string;
+	    lexeme: string;
+	    transliteration?: string;
+	    pronunciation?: string;
+	    gloss?: string;
+	    chineseGloss?: string;
+	    lexicalIds?: string[];
+	    primaryId?: string;
+	    totalCount: number;
+	    otCount: number;
+	    ntCount: number;
+	    lxxCount: number;
+	    translations: WordStudyCount[];
+	    morphologies: WordStudyCount[];
+	    books: WordStudyBookCount[];
+	    equivalents?: WordStudyEquivalent[];
+	    missing?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new WordStudyReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.query = source["query"];
+	        this.language = source["language"];
+	        this.lexeme = source["lexeme"];
+	        this.transliteration = source["transliteration"];
+	        this.pronunciation = source["pronunciation"];
+	        this.gloss = source["gloss"];
+	        this.chineseGloss = source["chineseGloss"];
+	        this.lexicalIds = source["lexicalIds"];
+	        this.primaryId = source["primaryId"];
+	        this.totalCount = source["totalCount"];
+	        this.otCount = source["otCount"];
+	        this.ntCount = source["ntCount"];
+	        this.lxxCount = source["lxxCount"];
+	        this.translations = this.convertValues(source["translations"], WordStudyCount);
+	        this.morphologies = this.convertValues(source["morphologies"], WordStudyCount);
+	        this.books = this.convertValues(source["books"], WordStudyBookCount);
+	        this.equivalents = this.convertValues(source["equivalents"], WordStudyEquivalent);
+	        this.missing = source["missing"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 
 }
 
@@ -1369,6 +1611,32 @@ export namespace install {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.ok = source["ok"];
 	        this.error = source["error"];
+	    }
+	}
+	export class ModuleInfo {
+	    category: string;
+	    name: string;
+	    targetRel: string;
+	    zipRel: string;
+	    sizeBytes: number;
+	    installed: boolean;
+	    core?: boolean;
+	    custom?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ModuleInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.category = source["category"];
+	        this.name = source["name"];
+	        this.targetRel = source["targetRel"];
+	        this.zipRel = source["zipRel"];
+	        this.sizeBytes = source["sizeBytes"];
+	        this.installed = source["installed"];
+	        this.core = source["core"];
+	        this.custom = source["custom"];
 	    }
 	}
 	export class Report {

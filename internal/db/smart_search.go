@@ -32,16 +32,35 @@ type smartBibleIndex struct {
 	avgDocLen float64
 }
 
+const smartBibleMax = 3
+
 var (
 	smartBibleMu    sync.RWMutex
 	smartBibleCache = map[string]*smartBibleIndex{}
+	smartBibleOrder []string
 )
 
 // ClearSmartSearchCaches releases cached BM25 Bible indexes.
 func ClearSmartSearchCaches() {
 	smartBibleMu.Lock()
 	smartBibleCache = map[string]*smartBibleIndex{}
+	smartBibleOrder = nil
 	smartBibleMu.Unlock()
+}
+
+func touchSmartOrderLocked(key string) {
+	for i, k := range smartBibleOrder {
+		if k == key {
+			smartBibleOrder = append(smartBibleOrder[:i], smartBibleOrder[i+1:]...)
+			break
+		}
+	}
+	smartBibleOrder = append(smartBibleOrder, key)
+	for len(smartBibleOrder) > smartBibleMax {
+		evict := smartBibleOrder[0]
+		smartBibleOrder = smartBibleOrder[1:]
+		delete(smartBibleCache, evict)
+	}
 }
 
 var englishStopWords = map[string]bool{
@@ -152,6 +171,7 @@ func loadSmartBibleIndex(bibleDBPath string) *smartBibleIndex {
 
 	smartBibleMu.Lock()
 	smartBibleCache[bibleDBPath] = idx
+	touchSmartOrderLocked(bibleDBPath)
 	smartBibleMu.Unlock()
 	return idx
 }
@@ -418,23 +438,177 @@ func expandChineseMoedictTerms(zhConn *sql.DB, tok string, add func(string, floa
 	}
 }
 
-// SearchBibleSmart performs offline BM25 + WordNet lemma/synonym search over a
-// Bible SQLite database, returning the top-K most relevant verse references.
+// SmartExpansionGroup reports how a query term was expanded for Smart Search.
+type SmartExpansionGroup struct {
+	Term       string   `json:"term"`
+	Expansions []string `json:"expansions"`
+}
+
+// SmartSearchMeta carries highlight terms and expansion groups back to the UI.
+type SmartSearchMeta struct {
+	ExactTerms    []string              `json:"exact_terms,omitempty"`
+	ExpandedTerms []string              `json:"expanded_terms,omitempty"`
+	Groups        []SmartExpansionGroup `json:"groups,omitempty"`
+}
+
+var commonOriginalTerms = map[string]string{
+	"chesed":   "H2617",
+	"hesed":    "H2617",
+	"shalom":   "H7965",
+	"ruach":    "H7307",
+	"elohim":   "H430",
+	"yhwh":     "H3068",
+	"yahweh":   "H3068",
+	"torah":    "H8451",
+	"berith":   "H1285",
+	"kabod":    "H3519",
+	"kadosh":   "H6918",
+	"tsedeq":   "H6664",
+	"agape":    "G26",
+	"logos":    "G3056",
+	"charis":   "G5485",
+	"pistis":   "G4102",
+	"pneuma":   "G4151",
+	"ekklesia": "G1577",
+	"metanoia": "G3341",
+	"sozo":     "G4982",
+	"soteria":  "G4991",
+	"dikaios":  "G1342",
+	"euangelion": "G2098",
+	"parakletos": "G3875",
+	"kyrios":   "G2962",
+	"christos": "G5547",
+}
+
+func isHebrewOrGreekRune(r rune) bool {
+	return unicode.Is(unicode.Hebrew, r) || unicode.Is(unicode.Greek, r)
+}
+
+func hasOrigScript(s string) bool {
+	for _, r := range s {
+		if isHebrewOrGreekRune(r) {
+			return true
+		}
+	}
+	return false
+}
+
+func isStrongToken(s string) bool {
+	if len(s) < 2 || len(s) > 6 {
+		return false
+	}
+	c := s[0]
+	if c != 'h' && c != 'g' && c != 'H' && c != 'G' {
+		return false
+	}
+	for i := 1; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func lookupOriginalMorphVerses(englishDBPath, tok string) (label string, coords [][3]int) {
+	if englishDBPath == "" {
+		return "", nil
+	}
+	dataDir := filepath.Dir(filepath.Dir(englishDBPath))
+	morphDB := filepath.Join(dataDir, "morphology.sqlite")
+	if _, err := os.Stat(morphDB); err != nil {
+		return "", nil
+	}
+	low := strings.ToLower(strings.TrimSpace(tok))
+	strong := ""
+	if code, ok := commonOriginalTerms[low]; ok {
+		strong = code
+	} else if isStrongToken(low) {
+		strong = strings.ToUpper(low)
+	}
+	isOrig := hasOrigScript(tok)
+	if strong == "" && !isOrig {
+		return "", nil
+	}
+
+	conn, err := OpenReadOnly(morphDB)
+	if err != nil {
+		return "", nil
+	}
+	var rows *sql.Rows
+	if strong != "" {
+		label = strong
+		rows, err = conn.Query(
+			`SELECT DISTINCT Book, Chapter, Verse FROM morphology WHERE LexicalEntry LIKE ? LIMIT 500`,
+			"%"+strong+",%",
+		)
+	} else {
+		label = tok
+		rows, err = conn.Query(
+			`SELECT DISTINCT Book, Chapter, Verse FROM morphology WHERE Lexeme = ? OR Word = ? LIMIT 500`,
+			tok, tok,
+		)
+	}
+	if err != nil {
+		return "", nil
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var b, c, v int
+		if rows.Scan(&b, &c, &v) == nil && b > 0 && c > 0 && v > 0 {
+			coords = append(coords, [3]int{b, c, v})
+		}
+	}
+	return label, coords
+}
+
+// SearchBibleSmart performs offline BM25 + WordNet/MOEDict lemma/synonym search
+// over a Bible SQLite database, returning the top-K most relevant verse references.
 func SearchBibleSmart(bibleDBPath, englishDBPath, query string, topK int, bookFilter []int) []parser.VerseRef {
+	refs, _ := SearchBibleSmartWithMeta(bibleDBPath, englishDBPath, query, topK, bookFilter)
+	return refs
+}
+
+// SearchBibleSmartWithMeta performs offline Smart Search and also returns the
+// exact/expanded highlight terms and per-term expansion groups (supporting -term exclusions).
+func SearchBibleSmartWithMeta(bibleDBPath, englishDBPath, query string, topK int, bookFilter []int) ([]parser.VerseRef, SmartSearchMeta) {
+	var meta SmartSearchMeta
 	query = strings.TrimSpace(query)
 	if query == "" || bibleDBPath == "" {
-		return nil
+		return nil, meta
 	}
 	if topK <= 0 {
 		topK = 20
 	}
 	idx := loadSmartBibleIndex(bibleDBPath)
 	if idx == nil || len(idx.docs) == 0 {
-		return nil
+		return nil, meta
 	}
-	groups := buildSmartQueryGroups(englishDBPath, query)
+
+	// Parse -term exclusions (e.g. "Jesus weep -cry")
+	excluded := map[string]bool{}
+	var cleanParts []string
+	for _, field := range strings.Fields(query) {
+		if strings.HasPrefix(field, "-") && len(field) > 1 {
+			ex := strings.ToLower(strings.TrimPrefix(field, "-"))
+			excluded[ex] = true
+		} else {
+			cleanParts = append(cleanParts, field)
+		}
+	}
+	cleanQuery := strings.Join(cleanParts, " ")
+	if cleanQuery == "" {
+		return nil, meta
+	}
+
+	groups := buildSmartQueryGroups(englishDBPath, cleanQuery)
 	if len(groups) == 0 {
-		return nil
+		return nil, meta
+	}
+
+	// Build verse coordinate lookup for original-language morphology hits
+	coordToDoc := map[[3]int]int{}
+	for i, d := range idx.docs {
+		coordToDoc[[3]int{d.book, d.chapter, d.verse}] = i
 	}
 
 	var allowedBooks map[int]bool
@@ -455,11 +629,66 @@ func SearchBibleSmart(bibleDBPath, englishDBPath, query string, topK int, bookFi
 
 	docScore := make(map[int]float64, 512)
 	docConcepts := make(map[int]int, 512)
+	seenExact := map[string]bool{}
+	seenExp := map[string]bool{}
 
 	for _, g := range groups {
+		// Identify original exact token (weight == 1.0)
+		exactTok := ""
+		for t, w := range g.terms {
+			if w >= 1.0 {
+				exactTok = t
+				if !seenExact[t] {
+					seenExact[t] = true
+					meta.ExactTerms = append(meta.ExactTerms, t)
+				}
+				break
+			}
+		}
+
+		// Record active expansions that exist in this Bible's index
+		var expList []string
+		for t, w := range g.terms {
+			if w >= 1.0 || excluded[t] {
+				continue
+			}
+			if len(idx.postings[t]) > 0 {
+				expList = append(expList, t)
+			}
+		}
+		sort.Slice(expList, func(i, j int) bool {
+			wi, wj := g.terms[expList[i]], g.terms[expList[j]]
+			if wi != wj {
+				return wi > wj
+			}
+			return expList[i] < expList[j]
+		})
+		if len(expList) > 6 {
+			expList = expList[:6]
+		}
+
+		// Original-language morphology boost (chesed/agape/H2617/G26/Hebrew/Greek)
+		origLabel, origCoords := lookupOriginalMorphVerses(englishDBPath, exactTok)
+		if origLabel != "" && len(origCoords) > 0 && !excluded[strings.ToLower(origLabel)] {
+			expList = append([]string{origLabel}, expList...)
+		}
+
+		if exactTok != "" && len(expList) > 0 {
+			meta.Groups = append(meta.Groups, SmartExpansionGroup{Term: exactTok, Expansions: expList})
+			for _, e := range expList {
+				if !seenExp[e] && !seenExact[e] && !isStrongToken(e) {
+					seenExp[e] = true
+					meta.ExpandedTerms = append(meta.ExpandedTerms, e)
+				}
+			}
+		}
+
 		// Best BM25 contribution for this concept per verse (avoids synonym inflation).
 		groupBest := make(map[int]float64, 128)
 		for term, weight := range g.terms {
+			if excluded[term] {
+				continue
+			}
 			postings := idx.postings[term]
 			if len(postings) == 0 {
 				continue
@@ -483,6 +712,27 @@ func SearchBibleSmart(bibleDBPath, englishDBPath, query string, topK int, bookFi
 				}
 			}
 		}
+
+		// Add original-language morphology matches into this concept group
+		if len(origCoords) > 0 && !excluded[strings.ToLower(origLabel)] {
+			df := float64(len(origCoords))
+			idf := math.Log((N-df+0.5)/(df+0.5) + 1.0)
+			if idf < 1.5 {
+				idf = 1.5
+			}
+			for _, bcv := range origCoords {
+				if allowedBooks != nil && !allowedBooks[bcv[0]] {
+					continue
+				}
+				if docIdx, ok := coordToDoc[bcv]; ok {
+					contrib := idf * 1.15
+					if contrib > groupBest[docIdx] {
+						groupBest[docIdx] = contrib
+					}
+				}
+			}
+		}
+
 		for docIdx, score := range groupBest {
 			docScore[docIdx] += score
 			docConcepts[docIdx]++
@@ -490,7 +740,7 @@ func SearchBibleSmart(bibleDBPath, englishDBPath, query string, topK int, bookFi
 	}
 
 	if len(docScore) == 0 {
-		return nil
+		return nil, meta
 	}
 
 	type scoredDoc struct {
@@ -500,7 +750,6 @@ func SearchBibleSmart(bibleDBPath, englishDBPath, query string, topK int, bookFi
 	ranked := make([]scoredDoc, 0, len(docScore))
 	for docIdx, s := range docScore {
 		concepts := docConcepts[docIdx]
-		// Reward verses that match multiple distinct concepts from the query.
 		if concepts > 1 {
 			s *= 1.0 + 0.35*float64(concepts-1)
 		}
@@ -529,5 +778,5 @@ func SearchBibleSmart(bibleDBPath, englishDBPath, query string, topK int, bookFi
 		d := idx.docs[r.docIdx]
 		out[i] = parser.VerseRef{Book: d.book, Chapter: d.chapter, Verse: d.verse}
 	}
-	return out
+	return out, meta
 }

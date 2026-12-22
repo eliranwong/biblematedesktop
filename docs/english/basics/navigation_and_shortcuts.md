@@ -37,6 +37,7 @@ The **Quick Search** box in the top toolbar is a universal command bar. Type any
 | `.resources` | Lists all discovered Bible, commentary, lexicon, and reference codes |
 | `.shortcuts` / `.keys` | Opens the Keyboard Shortcuts cheatsheet dialog |
 | `.print` | Prints the active Bible/Tool content for the current layout |
+| `> command` | Opens the **Command Palette** (`Ctrl+K` / `Cmd+K`) to run actions like `> Dark Mode`, `> Focus Mode`, `> Study Hub`, `> Memory Verses`, `> Passage Overview`, `> Add Verse Note`, or `> Settings` |
 
 ---
 
@@ -89,6 +90,7 @@ Press `Ctrl+/` / `Cmd+/` (or `?` outside text inputs), type `.shortcuts` / `.key
 | `Alt + Left` | Global | Navigate Back in reading history |
 | `Alt + Right` | Global | Navigate Forward in reading history |
 | `Ctrl + F` / `Cmd + F` | Global | Focus and select the Quick Search box |
+| `Ctrl + K` / `Cmd + K` | Global | Open the **Command Palette** (`>` in Quick Search) |
 | `Ctrl + B` / `Cmd + B` | Global | Switch layout to **Bible Area Only** |
 | `Ctrl + T` / `Cmd + T` | Global | Switch layout to **Tool Area Only** |
 | `Ctrl + Y` / `Cmd + Y` | Global | Switch layout to **Bible + Tool Areas** |
@@ -105,3 +107,8 @@ Press `Ctrl+/` / `Cmd+/` (or `?` outside text inputs), type `.shortcuts` / `.key
 | `Arrow Up` / `Arrow Down` | Agents `/` Menu | Navigate slash-command suggestions |
 | `Tab` / `Enter` | Agents `/` Menu | Insert selected slash command |
 | `Arrow Up` | Tool Input Boxes | Restore previous search/reference query |
+
+### Touch & Mobile Gestures
+- **Swipe Left / Right** in the Bible reader to jump to the **Next / Previous Chapter** (automatically disabled while text is selected).
+- **Contextual Selection Action Bar**: Selecting text on mobile/narrow screens shows a floating pill with one-tap **Lookup**, **Search**, **Copy**, and **Verse Note** actions.
+- **Mini Audio Player Bar**: When **Keep Audio** is enabled and Bible Audio or Podcast is playing in the background, a compact floating bar provides Play/Pause, `-10s`/`+10s`, playback speed, and Stop controls.

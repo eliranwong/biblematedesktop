@@ -14,6 +14,8 @@ Changes in the Settings dialog take effect after clicking **Save** (theme colors
 |---|---|---|---|
 | **Language** | `ui_language` | `"eng"` | Interface language: **English** (`"eng"`), **繁體中文** (`"tc"`), or **简体中文** (`"sc"`). Updates menus, toolbars, tool labels, book names, dialogs, and localized default commentaries. |
 | **Font Size (%)** | `font_size` | `100` | Global text scale slider from `50%` to `200%` (step `5%`). |
+| **Line Height** | `line_height` | `1.6` | Reading line-height slider from `1.2` to `2.2` (step `0.1`) for Bible and study text. |
+| **Reading Width** | `max_reading_width` | `0` (`Full`) | Optional maximum prose column width (`480px`–`1200px`, or `0` for full width) for comfortable reading on wide displays. |
 | **Primary** | `primary_color` | `"#827e67"` | Primary theme color (accepts hex input or interactive color picker). |
 | **Secondary** | `secondary_color` | `"#b8b158"` | Secondary highlight/accent theme color. |
 | **Negative** | `negative_color` | `"#ff384f"` | Negative / alert accent color. |
@@ -29,7 +31,7 @@ Changes in the Settings dialog take effect after clicking **Save** (theme colors
 | **Note marks** | `notes` | `true` | Place a mark beside a verse that has a saved note. |
 | **Keep Audio** | `keep_audio_playing` | `false` | Keep **Bible Audio** and **Bible Podcast** (including inside **Multi-Tool Workspace**) playing when switching to other tabs in the Tool Area, until another recording starts. |
 | **Focus Button** | `show_focus_button` | `false` *(desktop)* / `true` *(mobile)* | Show or hide the draggable floating **Focus Mode** button (does not toggle Focus Mode itself). |
-| **Word Lookup** | `show_english_lookup_button` | `false` | Show or hide the draggable floating **`abc`** button for offline English/Chinese [Word Lookup & Offline TTS](../tools/tool_word_lookup.md) (also triggered via `Ctrl+E` / `Cmd+E`). |
+| **Selection Bar** | `selection_action_bar` | `true` | Show a compact icon-only quick-action bar whenever text is selected in the Bible Area or Tool Area (ignored inside input fields and note editors). Actions in order: **Share** *(mobile)*, **Copy**, **Lookup** (`abc`, [Word Lookup & Offline TTS](../tools/tool_word_lookup.md), also via `Ctrl+E` / `Cmd+E`), **Search Bible**, **Search Tools** menu (**Parallels → Lexicons**), **Verse Note** (auto-appends to the selected verse's note and opens the editor), **Quote in Agents** (quotes the exact selected verse), and **Close**. Adapts automatically to desktop and mobile layouts. |
 | **English Accent** | `english_accent` | `"american"` | Preferred English pronunciation accent (`American` / `British`) for offline TTS across macOS, Windows, Linux (Piper), and Mobile. |
 | **Chinese Accent** | `chinese_accent` | `"mandarin"` | Preferred Chinese pronunciation accent (`Mandarin` / `Cantonese`) for offline TTS across macOS, Windows, Linux (Piper / Sherpa-ONNX), and Mobile. |
 | **Fullscreen** | *(window state)* | `false` | Expand the window to fill the screen; toggle again to exit fullscreen. Also available directly from the **Fullscreen** button in the top toolbar. |
@@ -49,8 +51,8 @@ Controls how many closest articles or verses are kept for offline fuzzy/phonetic
 
 | Option | Key | Default | Range | Description |
 |---|---|---|---|---|
-| **Similar articles** | `top_similar_entries` | `5` | `3`–`30` | Maximum number of closest reference articles returned by fuzzy/phonetic fallback search. |
-| **Similar verses** | `top_similar_verses` | `20` | `5`–`100` | Maximum number of closest verses returned by Smart Bible Search. |
+| **Similar articles** | `top_similar_entries` | `20` | `3`–`100` | Maximum number of closest reference articles returned by fuzzy/phonetic fallback search. |
+| **Similar verses** | `top_similar_verses` | `20` | `5`–`200` | Maximum number of closest verses returned by Smart Bible Search. |
 
 ---
 
@@ -107,6 +109,18 @@ Notes can sync two-way through Google Drive using your own Google Cloud OAuth de
 | **Check for library updates** | *(action button)* | — | Immediately check and download available library updates (`data`, plus `data_custom` when a valid **Developer Data Token** is set). |
 | **Check for app updates** | *(action button)* | — | Immediately check for a newer published desktop release. |
 | **More Audio** | *(action button)* | — | Opens the **More Audio** dialog to download additional Bible audio recordings (`NET`, `AHGB`, `BHS5`, and `OGNT` are installed automatically). By default only missing or updated files are downloaded; turn on **Replace** to overwrite existing files. Includes private audio sets when a valid **Developer Data Token** is configured. |
+| **Manage Modules** | *(action button)* | — | Opens the **Manage Modules** dialog to install or delete individual **Bibles**, **Commentaries**, and **Books** dynamically discovered from `eliranwong/biblematedata` — and from `accordbible/data_custom` (marked with a `Custom` badge) when a valid **Developer Data Token** is configured. Both Desktop and Mobile use **Selective / On-Demand** downloads: Core + starter modules install automatically, existing installed modules upgrade during library checks, and any uninstalled public or custom Bible/Commentary downloads automatically on demand when requested. |
+
+#### Core Data vs. Selective / On-Demand Data
+
+BibleMate classifies files dynamically by folder (no hardcoded lists), keeping interconnected study databases always available while letting large leaf modules install on demand or be deleted to save space:
+
+| Category | Included Files | Behavior |
+|---|---|---|
+| **Core Data** *(always downloaded & updated)* | Starter Bibles (`bibles/NET.bible`, `bibles/KJV.bible`), starter Commentary (`commentaries/cAIC.commentary`), `cross-reference.sqlite`, `indexes2.sqlite`, `study_titles.sqlite`, `collections3.sqlite`, `images.sqlite`, `morphology.sqlite`, `morphologyLXX.sqlite`, `mapping_BHSA_LXX.sqlite`, `tagged_translations*.sqlite`, `data/*` (dictionaries, encyclopedias, topics/people/places, book analysis, chapter summaries), `lexicons/*`, `lookup/*` (`english.sqlite`, `chinese.sqlite`), `clauses/*`, `clauses_lxx/*`, `original/*` | Downloaded automatically on first launch and kept up to date by **Check for library updates**. Cannot be deleted via Manage Modules. |
+| **Selective / On-Demand Data** *(public & custom)* | All other `bibles/*.bible`, all other `commentaries/*.commentary`, all `books/*.book`, plus all `bibles/*`, `commentaries/*`, and `books/*` in `accordbible/data_custom` (when a valid Developer Data Token is set) | Skipped during initial bulk sync when not yet installed; upgraded automatically once installed; downloaded automatically on demand when opened by any feature; installable/deletable anytime in **Settings → Manage Modules**. |
+| **On-Demand Media & Voices** | Bible Audio sets (`More Audio`), Bible Podcast, and Linux neural TTS voice models (`~/biblemate/data/tts/`) | Downloaded only when requested; Bible Audio sets can be deleted via **Settings → Delete**. |
+| **Retired *(never downloaded)*** | `vectors/*` | Automatically skipped (replaced by `study_titles.sqlite` + offline Smart Search). |
 | **Replace** | `replace_audio` | `false` | Toggle next to **More Audio**. When on, audio downloads overwrite existing audio files in place; when off (default), only missing or updated files are downloaded. Hidden while **Delete** is on. |
 | **Delete** | *(session toggle)* | off | Toggle next to **Replace**. When on, **More Audio** becomes **Installed Audio** and lists only installed audio sets (with sizes); selecting one shows a confirmation with the space to be freed, then deletes it. If no audio is installed, a notice appears and the toggle returns to off; it also switches off automatically after the last audio set is deleted. Works offline and also covers private audio sets. |
 | **Developer Data Token** | `developer_data_token` | `""` | Optional read-only GitHub Fine-grained PAT (`Contents: Read-only`) for downloading experimental developer datasets (`data_custom`) and private audio repositories. Verified automatically on blur; when valid, **Data updates at launch**, **Check for data updates**, and **More Audio** include custom resources. |
@@ -142,6 +156,8 @@ Some workspace, tool, and state preferences are managed directly in their respec
 | `layout` | `2` | `1`=Bible Area Only, `2`=Bible + Tool Areas, `3`=Tool Area Only |
 | `layout_swap_button` | `true` | Show floating layout swap button |
 | `bible_select_button` | `true` | Show floating Go / Bible select button |
+| `selection_action_bar` | `true` | Show the **Selection Bar** popup (`Share` on mobile, `Copy`, `Lookup`, `Search Bible`, `Search Tools`, `Verse Note` auto-append, `Quote in Agents`) whenever text is selected (ignores inputs/editors) |
+| `highlight_labels` | `{}` | Custom inductive study category names for each highlight color (e.g. *Promises*, *Commands*, *Theology*, *Key Verses*), shown in Verse Tools and Study Hub |
 | `multitool_cols` | `2` | Multi-Tool columns (1–5) |
 | `multitool_height_scale` | `1.0` | Multi-Tool pane height scale (`0.5`–`2.5`) |
 | `multitool_custom_presets` | `{}` | Saved custom Multi-Tool layouts |

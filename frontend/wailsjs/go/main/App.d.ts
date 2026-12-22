@@ -36,6 +36,8 @@ export function DefaultSettings():Promise<config.UserSettings>;
 
 export function DeleteBibleAudio(arg1:string):Promise<Record<string, any>>;
 
+export function DeleteDataModule(arg1:string,arg2:string,arg3:boolean):Promise<number>;
+
 export function DeleteTopicNote(arg1:string):Promise<void>;
 
 export function DeleteWorkspaceFile(arg1:string):Promise<void>;
@@ -200,6 +202,8 @@ export function GetVerseCollections(arg1:number,arg2:number,arg3:number):Promise
 
 export function GetVerseIndexSection(arg1:number,arg2:number,arg3:number,arg4:string):Promise<Array<db.StudyChip>>;
 
+export function GetWordStudy(arg1:string):Promise<db.WordStudyReport>;
+
 export function GetWorkspaceBackends():Promise<Record<string, string>>;
 
 export function GetXrefs(arg1:string,arg2:number,arg3:number,arg4:number,arg5:string):Promise<Record<string, any>>;
@@ -213,6 +217,8 @@ export function HasStudyArticle(arg1:string,arg2:number):Promise<boolean>;
 export function ImportNotesArchive():Promise<number>;
 
 export function InstallBibleAudio(arg1:string):Promise<install.Report>;
+
+export function InstallDataModule(arg1:string,arg2:string,arg3:boolean):Promise<string>;
 
 export function LinkNoteHTML(arg1:string):Promise<string>;
 
@@ -230,6 +236,8 @@ export function ListEXLBTitles(arg1:string,arg2:number,arg3:number):Promise<Arra
 
 export function ListEncyclopediaTitles(arg1:string,arg2:number,arg3:number):Promise<Array<db.StudyHit>>;
 
+export function ListInstallableModules(arg1:string,arg2:boolean):Promise<Array<install.ModuleInfo>>;
+
 export function ListLexiconTopics(arg1:string,arg2:string,arg3:number,arg4:number):Promise<Array<db.LexiconHit>>;
 
 export function ListMapPlaces():Promise<Array<main.MapPlace>>;
@@ -245,6 +253,8 @@ export function ListWorkspaceFiles():Promise<Array<main.WorkspaceNode>>;
 export function LookupChineseWord(arg1:string):Promise<db.ChineseLookupResult>;
 
 export function LookupEnglishWord(arg1:string):Promise<db.WordNetLookupResult>;
+
+export function LookupOriginalWord(arg1:string):Promise<db.OriginalLookupResult>;
 
 export function NotesSyncStatus():Promise<notes.SyncStatus>;
 
@@ -320,6 +330,8 @@ export function SpeakChinese(arg1:string,arg2:string):Promise<tts.SpeakResult>;
 
 export function SpeakEnglish(arg1:string,arg2:string):Promise<tts.SpeakResult>;
 
+export function SpeakOriginal(arg1:string,arg2:string):Promise<tts.SpeakResult>;
+
 export function StreamAIChat(arg1:string,arg2:Array<ai.Message>):Promise<string>;
 
 export function StreamWorkspacePrompt(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<void>;
@@ -329,3 +341,5 @@ export function SyncNotesNow():Promise<notes.SyncReport>;
 export function TakePendingDeepLink():Promise<deeplink.Link>;
 
 export function VerifyDeveloperDataToken(arg1:string):Promise<install.CustomAccessResult>;
+
+export function WarmOriginalLookup():Promise<void>;
