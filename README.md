@@ -37,7 +37,7 @@
   - `OPB` — Original Parallel Bible (original text alongside 2 OT + 2 NT clause translations)
   - `ODB` — Original Discourse Bible (dynamic clause injection, main-verb underlining, speech/quotation styling, 1 OT + 1 NT translation)
   - `OLB` — Original Linguistic Bible (interactive `c1`/`°°` clause highlighting)
-- **Instant Hover Tooltips & Audio**: Sub-2ms in-memory lookups for Hebrew/Greek morphology (`morphology.sqlite`), Strong's lexicons, study notes, and BHS5/OGNT word & lexeme pronunciation audio.
+- **Instant Hover Tooltips & Audio**: Sub-2ms in-memory lookups for Hebrew/Greek morphology (`morphology.sqlite`, `morphologyLXX.sqlite`), Strong's lexicons, study notes, and `AHB`/`AGNT`/`ARLXX`/`ARLXX-a` word & lexeme pronunciation audio (with on-demand downloads).
 - **Mutual Highlighting**: Hovering a Hebrew or Greek word highlights its clause, matching Strong's/lexical occurrences across parallel panes, and the focal word.
 
 ### Complete Study Tools & Search
@@ -46,7 +46,7 @@
 - **Morphology & Indexes**: Per-word morphology cards with tag filtering and parsing breakdowns; **Book, Chapter, and Verse Indexes** with People Relationship Graphs, Chapter Maps, and Original/Translation Vocabulary (with `1x` hapax and `2-3x` rare word badges).
 - **Comparison**: Sticky **Chapter Comparison** table (Verse-by-Verse with English & Chinese word-diff highlighting, or Side-by-Side) and **Verse Comparison** across up to 6 translations.
 - **Search**: Literal, Regular Expression, and **Semantic Search** (via local Ollama `paraphrase-multilingual` embeddings), plus Promises, Parallels, Topics, Characters, Locations, **Bible Names** (2,619+ names), **Relationships** (interactive Family Graph), **Maps** (OpenStreetMap + Leaflet with distance measurement), **Dictionaries**, **Encyclopedias**, **Lexicons**, **Chronology**, **Timelines**, **365-Day Reading Plan**, and **Reference Books** (`.book`).
-- **Audio & Podcasts**: Numeric-sorted **Bible Audio** (including BHS5/OGNT word-by-word verse playback, `0.75×`–`2×` speed, loop, and on-demand downloads) and **Bible Podcast** (classic Mac `.m3u` playlist support, chapter 0 overviews, auto-advance).
+- **Audio & Podcasts**: Numeric-sorted **Bible Audio** (including `AHB`/`AGNT`/`ARLXX`/`ARLXX-a` word-by-word and verse-by-verse playback, `0.75×`–`2×` speed, loop, and on-demand downloads) and **Bible Podcast** (classic Mac `.m3u` playlist support, chapter 0 overviews, auto-advance).
 
 ### Local-First Notes, Native Exports & Deep Links
 - **Markdown Notes & Sync**: Verse, chapter, and book notes plus a global **Notepad** saved locally in `~/biblemate/notes/`, with live reference linking, note indicators in the Bible text, optional two-way **Google Drive** sync, and `.zip` archive import/export.
@@ -61,7 +61,7 @@
 
 ## Download & Install
 
-Prebuilt binaries are available on [GitHub Releases](https://github.com/eliranwong/biblematedesktop/releases) ([latest release](https://github.com/eliranwong/biblematedesktop/releases/latest)) and in [`build/bin/`](build/bin/README.md):
+Prebuilt binaries are available on [GitHub Releases](https://github.com/eliranwong/biblematedesktop/releases) (**Latest:** [`v2026.12.22`](https://github.com/eliranwong/biblematedesktop/releases/tag/v2026.12.22)) and in [`build/bin/`](build/bin/README.md):
 
 | Platform | Architecture | Download / Install |
 | :--- | :--- | :--- |
@@ -89,7 +89,7 @@ This downloads `BibleMateAI`, installs it to `~/.local/bin/`, and sets up the ap
 
 ### 1. First Launch & Automatic Library Setup
 When you launch **BibleMate AI Desktop**, it automatically checks `~/biblemate/data/`:
-- If libraries are missing or updated on GitHub, the built-in **Library Setup** downloads and unpacks the Bible databases, podcast playlists, default audio (`NET`, `AHGB`, `BHS5`, `OGNT`), and agent workspace into `~/biblemate/`.
+- If libraries are missing or updated on GitHub, the built-in **Library Setup** downloads and unpacks the Bible databases, podcast playlists, audio (`NET`, `AHGB`, `AHB`, `AGNT`, `ARLXX`, `ARLXX-a`, etc.), and agent workspace into `~/biblemate/`.
 - Existing libraries are recognized automatically without re-downloading.
 - If you are offline and libraries are already present, the app launches immediately using your local files.
 
