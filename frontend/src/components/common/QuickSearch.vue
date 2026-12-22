@@ -111,7 +111,6 @@ const toolTitles: Record<string, string> = {
   topics: 'Topics',
   characters: 'Characters',
   locations: 'Locations',
-  names: 'Names',
   dictionaries: 'Dictionaries',
   encyclopedias: 'Encyclopedias',
   lexicons: 'Lexicons',
